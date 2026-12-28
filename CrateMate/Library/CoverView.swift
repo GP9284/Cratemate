@@ -4,13 +4,21 @@ import SwiftUI
 struct CoverView: View {
     let record: Record
 
+    /// The cover's main colour, whether it's real or made up.
+    static func color(of record: Record) -> MainColor {
+        guard let cover = record.cover, cover.imageID != nil else {
+            return MadeUpCover(title: record.title, artist: record.artist).background
+        }
+        return cover.mainColor ?? MainColor(rawValue: 0x808080)
+    }
+
     var body: some View {
         Color.clear
             .aspectRatio(1, contentMode: .fit)
             .overlay {
                 if let cover = record.cover, let imageID = cover.imageID {
                     ThumbnailView(imageID: imageID, contentMode: .fill) {
-                        cover.mainColor?.color ?? .gray
+                        Self.color(of: record).color
                     }
                 } else {
                     MadeUpCover(title: record.title, artist: record.artist)
@@ -40,8 +48,9 @@ struct MadeUpCover: View {
         return Self.sleeves[sum % Self.sleeves.count]
     }
 
+    var background: MainColor { MainColor(rawValue: sleeve.background) }
+
     var body: some View {
-        let background = MainColor(rawValue: sleeve.background)
         GeometryReader { geometry in
             let side = geometry.size.width
             ZStack(alignment: .topLeading) {

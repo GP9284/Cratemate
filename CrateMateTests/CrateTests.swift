@@ -54,6 +54,42 @@ struct CrateTests {
         #expect(LibraryPlace().index(in: records) == nil)
     }
 
+    @Test func wallOpensAtYourPlaceAndFollowsScrolling() async throws {
+        let container = try ModelContainer(
+            for: Record.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
+        )
+        let records = (0..<100).map { Record(title: "Record \($0)", artist: "") }
+        for record in records { container.mainContext.insert(record) }
+        try container.mainContext.save()
+        let place = LibraryPlace(recordID: records[40].persistentModelID)
+
+        let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(
+            rootView: WallView(records: records, sort: .artist, columns: 4, place: place) { _ in }
+        )
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+
+        func findScrollView(in view: UIView) -> UIScrollView? {
+            view as? UIScrollView ?? view.subviews.lazy.compactMap(findScrollView).first
+        }
+        func wait(until condition: () -> Bool) async throws {
+            for _ in 0..<50 where !condition() { try await Task.sleep(for: .milliseconds(100)) }
+        }
+        let side = window.bounds.width / 4
+        try await wait(until: { (findScrollView(in: window)?.contentOffset.y ?? 0) > side })
+        let scrollView = try #require(findScrollView(in: window))
+        let top = scrollView.contentOffset.y + scrollView.adjustedContentInset.top
+        #expect(abs(top - side * 10) < 2)
+        #expect(place.index(in: records) == 40)
+
+        // Scrolling back to the top leaves record 40 behind.
+        scrollView.setContentOffset(CGPoint(x: 0, y: -scrollView.adjustedContentInset.top), animated: false)
+        try await wait(until: { place.index(in: records) == 0 })
+        #expect(place.index(in: records) == 0)
+    }
+
     // Temporary: prints small pictures of the library, to check how it looks.
     @Test func photographTheLibrary() async throws {
         let library = try await SampleLibrary(recordCount: 60)

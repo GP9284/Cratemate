@@ -146,11 +146,10 @@ struct CrateStack: View, Animatable {
         let behind = max(distance, 0), fallen = max(-distance, 0)
         return CoverView(record: record)
             .overlay(alignment: .top) {
-                // Real covers don't always have their title at the top.
-                if record.cover?.imageID != nil {
-                    SleeveTitle(record: record, height: step + 4, side: side)
-                        .opacity(min(behind, 1))
-                }
+                // Real covers don't always have their title at the top. Taller than
+                // the gap it shows through, as sleeves further back are drawn smaller.
+                SleeveTitle(record: record, gap: step, height: step * 1.4, side: side)
+                    .opacity(min(behind, 1))
             }
             .frame(width: side, height: side)
             .shadow(color: .black.opacity(0.35), radius: 7, y: -3)
@@ -169,17 +168,19 @@ struct CrateStack: View, Animatable {
 /// The strip of a sleeve that shows above the one in front.
 private struct SleeveTitle: View {
     let record: Record
+    let gap: CGFloat
     let height: CGFloat
     let side: CGFloat
 
     var body: some View {
-        let color = record.cover?.mainColor ?? MainColor(rawValue: 0x26232B)
+        let color = CoverView.color(of: record)
         Text(record.title)
-            .font(.custom("SofiaSansCondensed-ExtraBold", fixedSize: min(24, height * 0.55)))
+            .font(.custom("SofiaSansCondensed-ExtraBold", fixedSize: min(24, gap * 0.6)))
             .lineLimit(1)
             .foregroundStyle(color.ink)
             .padding(.horizontal, side * 0.06)
-            .frame(maxWidth: .infinity, minHeight: height, maxHeight: height, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: gap, maxHeight: gap, alignment: .leading)
+            .frame(height: height, alignment: .top)
             .background(color.color)
     }
 }
@@ -204,8 +205,7 @@ private struct CrateFront: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
-            .background(Color.paper)
-            .shadow(color: .woodInk.opacity(0.35), radius: 2, y: 2)
+            .background { Color.paper.shadow(color: .woodInk.opacity(0.35), radius: 2, y: 2) }
             // The sleeve above already reads this out.
             .accessibilityHidden(true)
 

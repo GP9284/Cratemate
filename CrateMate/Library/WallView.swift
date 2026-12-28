@@ -13,6 +13,8 @@ struct WallView: View {
     @State private var scroll = ScrollPosition()
     /// The row being scrolled to by the app. The place isn't updated until it's on screen.
     @State private var destination: Int?
+    /// Scrolling is reported before the view appears, when it's still at the top.
+    @State private var hasAppeared = false
 
     private var layout: WallLayout {
         WallLayout(count: records.count, columns: columns, showsLargeCover: sort == .newest)
@@ -45,7 +47,10 @@ struct WallView: View {
             .onScrollPhaseChange { _, phase in
                 if phase == .interacting { destination = nil }
             }
-            .onAppear { scrollToPlace(side: side) }
+            .onAppear {
+                scrollToPlace(side: side)
+                hasAppeared = true
+            }
             .onChange(of: columns) { scrollToPlace(side: side) }
             .onChange(of: sort) {
                 place.recordID = nil
@@ -64,6 +69,7 @@ struct WallView: View {
 
     /// Only moves the place when its record has scrolled out of sight.
     private func keepPlace(visibleRows: ClosedRange<Int>) {
+        guard hasAppeared else { return }
         if let destination {
             if visibleRows.contains(destination) { self.destination = nil }
             return
