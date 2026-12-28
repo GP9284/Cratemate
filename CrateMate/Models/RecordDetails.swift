@@ -18,6 +18,21 @@ enum Condition: String, CaseIterable, Sendable {
     static let mediaGrades: [Condition] = [
         .mint, .nearMint, .veryGoodPlus, .veryGood, .goodPlus, .good, .fair, .poor,
     ]
+
+    var name: String {
+        switch self {
+        case .mint: String(localized: "Mint (M)")
+        case .nearMint: String(localized: "Near mint (NM)")
+        case .veryGoodPlus: String(localized: "Very good plus (VG+)")
+        case .veryGood: String(localized: "Very good (VG)")
+        case .goodPlus: String(localized: "Good plus (G+)")
+        case .good: String(localized: "Good (G)")
+        case .fair: String(localized: "Fair (F)")
+        case .poor: String(localized: "Poor (P)")
+        case .generic: String(localized: "Generic sleeve")
+        case .noSleeve: String(localized: "No sleeve")
+        }
+    }
 }
 
 enum Rating: Int, CaseIterable, Sendable {
