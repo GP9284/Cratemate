@@ -11,10 +11,8 @@ struct WallView: View {
     let open: (Record) -> Void
 
     @State private var scroll = ScrollPosition()
-    /// The row being scrolled to by the app. The place isn't updated until it's on screen.
-    @State private var destination: Int?
-    /// Scrolling is reported before the view appears, when it's still at the top.
-    @State private var hasAppeared = false
+    /// Whether the user has scrolled since the app last did. The place only follows the user.
+    @State private var isUserScrolling = false
 
     private var layout: WallLayout {
         WallLayout(count: records.count, columns: columns, showsLargeCover: sort == .newest)
@@ -42,38 +40,31 @@ struct WallView: View {
                     offset: scroll.contentOffset.y + scroll.contentInsets.top, height: geometry.size.height, side: side
                 )
             } action: { _, rows in
-                keepPlace(visibleRows: rows)
+                print("SCROLL rows \(rows) user \(isUserScrolling)")
+                if isUserScrolling { keepPlace(visibleRows: rows) }
             }
             .onScrollPhaseChange { _, phase in
-                if phase == .interacting { destination = nil }
+                print("SCROLL phase \(phase)")
+                if phase != .idle { isUserScrolling = true }
             }
-            .onAppear {
-                scrollToPlace(side: side)
-                hasAppeared = true
-            }
+            .onAppear { scrollToPlace(side: side) }
             .onChange(of: columns) { scrollToPlace(side: side) }
             .onChange(of: sort) {
                 place.recordID = nil
-                destination = nil
+                isUserScrolling = false
                 scroll.scrollTo(edge: .top)
             }
         }
     }
 
     private func scrollToPlace(side: CGFloat) {
-        guard let index = place.index(in: records), layout.row(of: index) > 0 else { return }
-        let row = layout.row(of: index)
-        destination = row
-        scroll.scrollTo(y: CGFloat(row) * side)
+        guard let index = place.index(in: records) else { return }
+        isUserScrolling = false
+        scroll.scrollTo(y: CGFloat(layout.row(of: index)) * side)
     }
 
     /// Only moves the place when its record has scrolled out of sight.
     private func keepPlace(visibleRows: ClosedRange<Int>) {
-        guard hasAppeared else { return }
-        if let destination {
-            if visibleRows.contains(destination) { self.destination = nil }
-            return
-        }
         if let index = place.index(in: records), visibleRows.contains(layout.row(of: index)) { return }
         guard !records.isEmpty else { return }
         place.recordID = records[layout.firstIndex(inRow: visibleRows.lowerBound)].persistentModelID

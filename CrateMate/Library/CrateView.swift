@@ -149,7 +149,8 @@ struct CrateStack: View, Animatable {
                 // Real covers don't always have their title at the top. Taller than
                 // the gap it shows through, as sleeves further back are drawn smaller.
                 SleeveTitle(record: record, gap: step, height: step * 1.4, side: side)
-                    .opacity(min(behind, 1))
+                    // Fades quickly, so it isn't seen on top of the cover's own title.
+                    .opacity(min(1, max(0, (behind - 0.6) * 5)))
             }
             .frame(width: side, height: side)
             .shadow(color: .black.opacity(0.35), radius: 7, y: -3)
