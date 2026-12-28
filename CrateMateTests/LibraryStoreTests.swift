@@ -113,7 +113,8 @@ final class LibraryStoreTests {
             }
         }
         try withLibrary { context in
-            #expect(try context.fetchCount(FetchDescriptor<Record>()) == 2)
+            let count = try context.fetchCount(FetchDescriptor<Record>())
+            #expect(count == 2)
         }
     }
 
@@ -130,14 +131,17 @@ final class LibraryStoreTests {
             crate.records = [record, other]
         }
         try withLibrary { context in
-            #expect(try context.fetchCount(FetchDescriptor<Photo>()) == 3)
+            let photoCount = try context.fetchCount(FetchDescriptor<Photo>())
+            #expect(photoCount == 3)
             let records = try context.fetch(FetchDescriptor<Record>())
             context.delete(try #require(records.first { $0.title == "Mezzanine" }))
         }
         try withLibrary { context in
-            #expect(try onlyRecord(in: context).title == "Maxinquaye")
-            #expect(try context.fetchCount(FetchDescriptor<Photo>()) == 1)
-            let crate = try #require(try context.fetch(FetchDescriptor<Crate>()).first)
+            let record = try onlyRecord(in: context)
+            #expect(record.title == "Maxinquaye")
+            let photoCount = try context.fetchCount(FetchDescriptor<Photo>())
+            #expect(photoCount == 1)
+            let crate = try #require(context.fetch(FetchDescriptor<Crate>()).first)
             #expect(crate.records?.map(\.title) == ["Maxinquaye"])
         }
     }
@@ -153,12 +157,14 @@ final class LibraryStoreTests {
             }
         }
         try withLibrary { context in
-            #expect(try onlyRecord(in: context).crates?.count == 2)
+            let record = try onlyRecord(in: context)
+            #expect(record.crates?.count == 2)
             let crates = try context.fetch(FetchDescriptor<Crate>())
             context.delete(try #require(crates.first { $0.name == "Hip hop" }))
         }
         try withLibrary { context in
-            #expect(try onlyRecord(in: context).crates?.map(\.name) == ["Favourites"])
+            let record = try onlyRecord(in: context)
+            #expect(record.crates?.map(\.name) == ["Favourites"])
         }
     }
 
