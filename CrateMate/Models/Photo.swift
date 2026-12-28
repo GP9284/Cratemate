@@ -22,17 +22,26 @@ extension SchemaV1 {
         var order: Int = 0
         var dateTaken: Date?
 
+        /// Set with `setImage`.
         @Attribute(.externalStorage)
-        var imageData: Data?
+        private(set) var imageData: Data?
+        /// Changes whenever the image does, so an old thumbnail is never shown for a new image.
+        private(set) var imageID: UUID?
 
         var record: Record?
 
-        init(subject: PhotoSubject, imageData: Data?, order: Int = 0, discSide: String? = nil, dateTaken: Date? = nil) {
+        init(subject: PhotoSubject, image: StoredImage?, order: Int = 0, discSide: String? = nil, dateTaken: Date? = nil) {
             self.subjectCode = subject.rawValue
-            self.imageData = imageData
+            self.imageData = image?.data
+            self.imageID = image.map { _ in UUID() }
             self.order = order
             self.discSide = discSide
             self.dateTaken = dateTaken
+        }
+
+        func setImage(_ image: StoredImage?) {
+            imageData = image?.data
+            imageID = image.map { _ in UUID() }
         }
     }
 }

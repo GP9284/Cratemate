@@ -1,0 +1,69 @@
+import SwiftData
+import SwiftUI
+
+/// Makes small versions of photos for lists, and keeps them in memory and on disk.
+///
+/// The files live in the system's caches folder: they aren't backed up or
+/// synced, and any that are missing are made again from the saved photo.
+actor ThumbnailStore {
+    static let maxPixels = 600
+
+    private let container: ModelContainer
+    private let folder: URL
+    // NSCache is safe to use from any thread.
+    private nonisolated(unsafe) let memory = NSCache<NSUUID, UIImage>()
+
+    init(container: ModelContainer, folder: URL = .cachesDirectory.appending(path: "Thumbnails")) {
+        self.container = container
+        self.folder = folder
+        memory.totalCostLimit = 100_000_000
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    }
+
+    /// The thumbnail, if it's already in memory. Lets a list show it without a flicker.
+    nonisolated func cachedThumbnail(for imageID: UUID) -> UIImage? {
+        memory.object(forKey: imageID as NSUUID)
+    }
+
+    /// Loads or makes a thumbnail. The photo must have been saved first.
+    ///
+    /// Requests run one at a time, so cancelled ones, such as covers that have
+    /// scrolled past, are dropped cheaply when their turn comes.
+    func thumbnail(for imageID: UUID) -> UIImage? {
+        if let image = cachedThumbnail(for: imageID) { return image }
+        guard !Task.isCancelled else { return nil }
+
+        return autoreleasepool {
+            guard let thumbnail = readFile(for: imageID) ?? makeThumbnail(for: imageID) else { return nil }
+            let image = UIImage(cgImage: thumbnail)
+            memory.setObject(image, forKey: imageID as NSUUID, cost: thumbnail.bytesPerRow * thumbnail.height)
+            return image
+        }
+    }
+
+    private func file(for imageID: UUID) -> URL {
+        folder.appending(path: "\(imageID.uuidString).heic")
+    }
+
+    private func readFile(for imageID: UUID) -> CGImage? {
+        guard let data = try? Data(contentsOf: file(for: imageID)) else { return nil }
+        return ImageCoding.decode(data, maxPixels: Self.maxPixels)
+    }
+
+    private func makeThumbnail(for imageID: UUID) -> CGImage? {
+        // A new context each time, so full-size images don't build up in memory.
+        let context = ModelContext(container)
+        let id: UUID? = imageID
+        var photos = FetchDescriptor<Photo>(predicate: #Predicate { $0.imageID == id })
+        photos.fetchLimit = 1
+        guard let data = try? context.fetch(photos).first?.imageData,
+              let thumbnail = ImageCoding.decode(data, maxPixels: Self.maxPixels)
+        else { return nil }
+        try? ImageCoding.encode(thumbnail, quality: 0.7)?.write(to: file(for: imageID), options: .atomic)
+        return thumbnail
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var thumbnails: ThumbnailStore?
+}
