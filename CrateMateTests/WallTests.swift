@@ -75,46 +75,4 @@ struct WallTests {
     func fontsAreInTheApp(name: String) {
         #expect(UIFont(name: name, size: 12) != nil)
     }
-
-    // Temporary: prints small pictures of the wall, to check how it looks.
-    @Test func photographTheWall() async throws {
-        let library = try await SampleLibrary(recordCount: 60)
-        let context = library.container.mainContext
-        let names = [("Night Ferry", "The Harbour Lights"), ("Slow Machines", "Otto Vale"), ("The Rise and Fall of a Glass Orchard", "Ines Moreau and the Wolves"), ("Concrete Garden", "Block Nine")]
-        for (index, name) in names.enumerated() { context.insert(record(name.0, by: name.1, added: 9e9 - Double(index))) }
-        try context.save()
-        let empty = try ModelContainer(for: Record.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none))
-        let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
-
-        for (name, container, sort, columns, style, size) in [
-            ("dark-newest", library.container, "newest", 3, UIUserInterfaceStyle.dark, DynamicTypeSize.large),
-            ("light-colour", library.container, "color", 3, .light, .large),
-            ("dark-newest-4", library.container, "newest", 4, .dark, .xLarge),
-            ("light-largetext", library.container, "newest", 2, .light, .accessibility3),
-            ("light-empty", empty, "newest", 3, .light, .large),
-        ] {
-            UserDefaults.standard.set(sort, forKey: "wallSort")
-            UserDefaults.standard.set(columns, forKey: "wallColumns")
-            let window = UIWindow(windowScene: scene)
-            window.overrideUserInterfaceStyle = style
-            window.rootViewController = UIHostingController(rootView: LibraryView()
-                .dynamicTypeSize(size).modelContainer(container).environment(\.thumbnails, library.thumbnails))
-            window.makeKeyAndVisible()
-            try await Task.sleep(for: .seconds(3))
-            let format = UIGraphicsImageRendererFormat()
-            format.scale = 1
-            let data = UIGraphicsImageRenderer(bounds: window.bounds, format: format).jpegData(withCompressionQuality: 0.6) { _ in
-                window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
-            }.base64EncodedString()
-            var index = 0, rest = Substring(data)
-            while !rest.isEmpty {
-                print("PHOTO \(name) \(index) \(rest.prefix(2000)) END")
-                rest = rest.dropFirst(2000)
-                index += 1
-            }
-            window.isHidden = true
-        }
-        UserDefaults.standard.removeObject(forKey: "wallSort")
-        UserDefaults.standard.removeObject(forKey: "wallColumns")
-    }
 }
