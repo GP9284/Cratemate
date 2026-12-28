@@ -80,7 +80,7 @@ struct WallTests {
     @Test func photographTheWall() async throws {
         let library = try await SampleLibrary(recordCount: 60)
         let context = library.container.mainContext
-        let names = [("Night Ferry", "The Harbour Lights"), ("Slow Machines", "Otto Vale"), ("Glass Orchard", "Ines Moreau"), ("Concrete Garden", "Block Nine")]
+        let names = [("Night Ferry", "The Harbour Lights"), ("Slow Machines", "Otto Vale"), ("The Rise and Fall of a Glass Orchard", "Ines Moreau and the Wolves"), ("Concrete Garden", "Block Nine")]
         for (index, name) in names.enumerated() { context.insert(record(name.0, by: name.1, added: 9e9 - Double(index))) }
         try context.save()
         let empty = try ModelContainer(for: Record.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none))
@@ -89,7 +89,7 @@ struct WallTests {
         for (name, container, sort, columns, style, size) in [
             ("dark-newest", library.container, "newest", 3, UIUserInterfaceStyle.dark, DynamicTypeSize.large),
             ("light-colour", library.container, "color", 3, .light, .large),
-            ("dark-artist-4", library.container, "artist", 4, .dark, .large),
+            ("dark-newest-4", library.container, "newest", 4, .dark, .xLarge),
             ("light-largetext", library.container, "newest", 2, .light, .accessibility3),
             ("light-empty", empty, "newest", 3, .light, .large),
         ] {
