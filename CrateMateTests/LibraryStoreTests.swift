@@ -31,10 +31,10 @@ final class LibraryStoreTests {
         return records[0]
     }
 
-    @Test func recordKeepsEveryDetailAfterRelaunch() throws {
+    @Test func recordKeepsEveryDetailAfterRelaunch() async throws {
         let checkedAt = Date(timeIntervalSince1970: 1_000_000)
         let valuation = Valuation(amount: Decimal(string: "24.99")!, currencyCode: "GBP", source: .user, checkedAt: checkedAt)
-        let image = Data(repeating: 7, count: 2_000_000)
+        let image = try await StoredImage(compressing: TestImage.jpeg(width: 2000, height: 2000))
 
         try withLibrary { context in
             let record = Record(title: "Blue Lines", artist: "Massive Attack")
@@ -52,7 +52,7 @@ final class LibraryStoreTests {
             record.discogsReleaseID = 1
             record.discogsInstanceID = 2
             context.insert(record)
-            record.photos?.append(Photo(subject: .disc, imageData: image, order: 3, discSide: "A", dateTaken: checkedAt))
+            record.photos?.append(Photo(subject: .disc, image: image, order: 3, discSide: "A", dateTaken: checkedAt))
         }
 
         try withLibrary { context in
@@ -78,7 +78,8 @@ final class LibraryStoreTests {
             #expect(photo.discSide == "A")
             #expect(photo.order == 3)
             #expect(photo.dateTaken == checkedAt)
-            #expect(photo.imageData == image)
+            #expect(photo.imageData == image.data)
+            #expect(photo.imageID != nil)
         }
     }
 
@@ -126,8 +127,8 @@ final class LibraryStoreTests {
             context.insert(record)
             context.insert(other)
             context.insert(crate)
-            record.photos = [Photo(subject: .front, imageData: nil), Photo(subject: .back, imageData: nil)]
-            other.photos = [Photo(subject: .front, imageData: nil)]
+            record.photos = [Photo(subject: .front, image: nil), Photo(subject: .back, image: nil)]
+            other.photos = [Photo(subject: .front, image: nil)]
             crate.records = [record, other]
         }
         try withLibrary { context in

@@ -1,0 +1,42 @@
+import Foundation
+
+/// An image that has been resized and compressed, ready to save.
+///
+/// `Photo` only accepts this type, so an original straight from the camera
+/// can't end up in the library by mistake.
+struct StoredImage: Equatable, Sendable {
+    enum Failure: Error {
+        case unreadable
+        case couldNotCompress
+    }
+
+    /// Large enough to zoom in and read liner notes.
+    static let maxPixels = 3000
+
+    let data: Data
+
+    // Compressing blocks its thread, so it gets one of its own. On Swift's shared
+    // threads, a few images at once could stop all other async work. One at a
+    // time also keeps memory use down.
+    private static let queue = DispatchQueue(label: "StoredImage", qos: .userInitiated)
+
+    /// Works away from the main thread. Location and other hidden details in
+    /// the original are not kept.
+    init(compressing original: Data) async throws {
+        data = try await withCheckedThrowingContinuation { continuation in
+            Self.queue.async {
+                continuation.resume(with: Result { try autoreleasepool { try Self.compress(original) } })
+            }
+        }
+    }
+
+    private static func compress(_ original: Data) throws -> Data {
+        guard let image = ImageCoding.decode(original, maxPixels: maxPixels) else {
+            throw Failure.unreadable
+        }
+        guard let data = ImageCoding.encode(image, quality: 0.8) else {
+            throw Failure.couldNotCompress
+        }
+        return data
+    }
+}

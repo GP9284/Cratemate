@@ -3,7 +3,13 @@ import SwiftUI
 
 @main
 struct CrateMateApp: App {
-    private let library = Result { try LibraryStore.open() }
+    private let library: Result<ModelContainer, any Error>
+    private let thumbnails: ThumbnailStore?
+
+    init() {
+        library = Result { try LibraryStore.open() }
+        thumbnails = (try? library.get()).map { ThumbnailStore(container: $0) }
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -11,6 +17,7 @@ struct CrateMateApp: App {
             case .success(let container):
                 LibraryView()
                     .modelContainer(container)
+                    .environment(\.thumbnails, thumbnails)
             case .failure(let error):
                 ContentUnavailableView(
                     "Your library couldn't be opened",
