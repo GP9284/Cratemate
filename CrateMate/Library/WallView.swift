@@ -60,7 +60,11 @@ private struct WallTile: View {
         Color.clear
             .aspectRatio(1, contentMode: .fit)
             .overlay {
-                ThumbnailView(imageID: record.cover?.imageID, contentMode: .fill) {
+                if let cover = record.cover, let imageID = cover.imageID {
+                    ThumbnailView(imageID: imageID, contentMode: .fill) {
+                        cover.mainColor?.color ?? .wallControl
+                    }
+                } else {
                     MadeUpCover(title: record.title, artist: record.artist)
                 }
             }
@@ -94,11 +98,14 @@ struct MadeUpCover: View {
             let side = geometry.size.width
             ZStack(alignment: .topLeading) {
                 background.color
-                Circle()
-                    .fill(MainColor(rawValue: sleeve.disc).color)
-                    .overlay { Circle().fill(background.color).frame(width: side * 0.09) }
-                    .frame(width: side * 0.7, height: side * 0.7)
-                    .position(x: side * 0.72, y: side * 0.82)
+                // Large text needs the whole sleeve.
+                if textScale < 1.15 {
+                    Circle()
+                        .fill(MainColor(rawValue: sleeve.disc).color)
+                        .overlay { Circle().fill(background.color).frame(width: side * 0.09) }
+                        .frame(width: side * 0.7, height: side * 0.7)
+                        .position(x: side * 0.72, y: side * 0.94)
+                }
                 VStack(alignment: .leading, spacing: 0) {
                     Text(title)
                         .font(.custom("SofiaSansCondensed-ExtraBold", fixedSize: max(side * 0.12, 15) * textScale))

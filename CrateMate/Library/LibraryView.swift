@@ -88,12 +88,15 @@ struct LibraryView: View {
                 ForEach(WallSort.allCases, id: \.self) { Text($0.name).tag($0) }
             }
         } label: {
-            Text(sort.name)
-                .font(.text(size: 16, bold: true))
-                .padding(.horizontal, 16)
-                .frame(minHeight: 44)
-                .foregroundStyle(Color.wallBackground)
-                .background(Color.wallInk, in: .capsule)
+            HStack(spacing: 6) {
+                Text(sort.name)
+                Image(systemName: "chevron.down").imageScale(.small)
+            }
+            .font(.text(size: 16, bold: true))
+            .padding(.horizontal, 16)
+            .frame(minHeight: 44)
+            .foregroundStyle(Color.wallBackground)
+            .background(Color.wallInk, in: .capsule)
         }
         .accessibilityLabel("Sort by")
         .accessibilityValue(sort.name)
@@ -116,8 +119,10 @@ struct LibraryView: View {
     private var emptyLibrary: some View {
         ContentUnavailableView {
             Label("No records yet", systemImage: "opticaldisc")
+                .font(.title(size: 30, relativeTo: .title))
         } description: {
             Text("Add the first one from your collection.")
+                .font(.text(size: 17))
         } actions: {
             Button { isAdding = true } label: {
                 Text("Add a record")
