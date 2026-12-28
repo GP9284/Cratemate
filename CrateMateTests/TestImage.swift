@@ -11,9 +11,9 @@ enum TestImage {
     }
 
     /// A solid circle on a transparent background, like a cut-out disc.
-    static func cutOutDisc(size: Int) -> Data {
+    static func cutOutDisc(size: Int, color: UIColor = .black) -> Data {
         draw(width: size, height: size, opaque: false) { context in
-            UIColor.black.setFill()
+            color.setFill()
             context.cgContext.fillEllipse(in: CGRect(x: 0, y: 0, width: size, height: size))
         }.pngData()!
     }
@@ -41,14 +41,14 @@ enum TestImage {
 
     /// Red, green, blue and alpha, from 0 to 255.
     static func pixel(x: Int, y: Int, of image: CGImage) -> [UInt8] {
-        var pixel = [UInt8](repeating: 0, count: 4)
         let context = CGContext(
-            data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+            data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
             space: CGColorSpace(name: CGColorSpace.sRGB)!,
             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
         )!
         context.draw(image, in: CGRect(x: -x, y: y - image.height + 1, width: image.width, height: image.height))
-        return pixel
+        let bytes = context.data!.assumingMemoryBound(to: UInt8.self)
+        return (0..<4).map { bytes[$0] }
     }
 
     private static func draw(
