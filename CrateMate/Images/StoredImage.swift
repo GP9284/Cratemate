@@ -1,4 +1,4 @@
-import Foundation
+import UIKit
 
 /// An image that has been resized and compressed, ready to save.
 ///
@@ -23,9 +23,23 @@ struct StoredImage: Equatable, Sendable {
     /// Works away from the main thread. Location and other hidden details in
     /// the original are not kept.
     init(compressing original: Data) async throws {
-        data = try await withCheckedThrowingContinuation { continuation in
-            Self.queue.async {
-                continuation.resume(with: Result { try autoreleasepool { try Self.compress(original) } })
+        data = try await Self.onQueue { try Self.compress(original) }
+    }
+
+    /// A small copy to show on screen before the image has been saved.
+    func preview(maxPixels: Int) async throws -> UIImage {
+        try await Self.onQueue { [data] in
+            guard let image = ImageCoding.decode(data, maxPixels: maxPixels) else { throw Failure.unreadable }
+            return UIImage(cgImage: image)
+        }
+    }
+
+    private static func onQueue<Value: Sendable>(
+        _ work: @escaping @Sendable () throws -> Value
+    ) async throws -> Value {
+        try await withCheckedThrowingContinuation { continuation in
+            queue.async {
+                continuation.resume(with: Result { try autoreleasepool { try work() } })
             }
         }
     }

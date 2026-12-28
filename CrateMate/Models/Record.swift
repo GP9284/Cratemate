@@ -46,6 +46,22 @@ extension SchemaV1 {
 }
 
 extension Record {
+    /// The first photo of the front of the sleeve.
+    var cover: Photo? {
+        (photos ?? []).filter { $0.subject == .front }.min { $0.order < $1.order }
+    }
+
+    /// Deletes the record and its photos. Its crates are kept.
+    func deleteFromLibrary(in context: ModelContext) throws {
+        context.delete(self)
+        do {
+            try context.save()
+        } catch {
+            context.rollback()
+            throw error
+        }
+    }
+
     var sleeveCondition: Condition? {
         get { sleeveConditionCode.flatMap(Condition.init) }
         set { sleeveConditionCode = newValue?.rawValue }
