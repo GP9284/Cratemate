@@ -7,6 +7,7 @@ struct CrateMateApp: App {
     private let thumbnails: ThumbnailStore?
 
     init() {
+        Font.registerAppFonts()
         library = Result { try LibraryStore.open() }
         thumbnails = (try? library.get()).map { ThumbnailStore(container: $0) }
     }

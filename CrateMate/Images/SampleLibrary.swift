@@ -22,6 +22,8 @@ struct SampleLibrary {
         for index in 0..<recordCount {
             let record = Record(title: "Record \(index + 1)", artist: "Artist \(index % 100 + 1)")
             container.mainContext.insert(record)
+            // One in 25 has no cover.
+            guard index % 25 != 24 else { continue }
             record.photos = [Photo(subject: .front, image: covers[index % covers.count])]
         }
         try container.mainContext.save()
@@ -44,27 +46,12 @@ struct SampleLibrary {
     }
 }
 
-private struct SampleGrid: View {
-    @Query private var photos: [Photo]
-
-    var body: some View {
-        ScrollView {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 110))]) {
-                ForEach(photos) { photo in
-                    ThumbnailView(imageID: photo.imageID) { Color.gray.opacity(0.2) }
-                        .aspectRatio(1, contentMode: .fit)
-                }
-            }
-        }
-    }
-}
-
-private struct SampleGridLoader: View {
+private struct SampleLibraryView: View {
     @State private var library: SampleLibrary?
 
     var body: some View {
         if let library {
-            SampleGrid()
+            LibraryView()
                 .modelContainer(library.container)
                 .environment(\.thumbnails, library.thumbnails)
         } else {
@@ -75,6 +62,6 @@ private struct SampleGridLoader: View {
 }
 
 #Preview("Scroll 1,000 covers") {
-    SampleGridLoader()
+    SampleLibraryView()
 }
 #endif

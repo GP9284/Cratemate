@@ -123,6 +123,7 @@ final class RecordDraftTests {
         draft.cover = .new(second)
         try draft.save(to: record, in: context)
         #expect(record.cover?.imageData == second.data)
+        #expect(record.cover?.mainColor == second.mainColor)
         #expect(record.cover?.imageID != firstID)
         #expect(record.photos?.count == 1)
 
