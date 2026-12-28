@@ -14,6 +14,7 @@ struct StoredImage: Equatable, Sendable {
     static let maxPixels = 3000
 
     let data: Data
+    let mainColor: MainColor?
 
     // Compressing blocks its thread, so it gets one of its own. On Swift's shared
     // threads, a few images at once could stop all other async work. One at a
@@ -23,7 +24,7 @@ struct StoredImage: Equatable, Sendable {
     /// Works away from the main thread. Location and other hidden details in
     /// the original are not kept.
     init(compressing original: Data) async throws {
-        data = try await Self.onQueue { try Self.compress(original) }
+        (data, mainColor) = try await Self.onQueue { try Self.compress(original) }
     }
 
     /// A small copy to show on screen before the image has been saved.
@@ -44,13 +45,13 @@ struct StoredImage: Equatable, Sendable {
         }
     }
 
-    private static func compress(_ original: Data) throws -> Data {
+    private static func compress(_ original: Data) throws -> (Data, MainColor?) {
         guard let image = ImageCoding.decode(original, maxPixels: maxPixels) else {
             throw Failure.unreadable
         }
         guard let data = ImageCoding.encode(image, quality: 0.8) else {
             throw Failure.couldNotCompress
         }
-        return data
+        return (data, MainColor(of: image))
     }
 }

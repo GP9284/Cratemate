@@ -27,5 +27,6 @@ Press **Cmd+U** in Xcode. GitHub also builds the app and runs the tests on every
 
 - `CrateMate/`: the app
 - `CrateMateTests/`: unit tests
+- `CrateMate/Fonts/`: Sofia Sans, used under the [SIL Open Font License](CrateMate/Fonts/OFL.txt)
 
 Xcode picks up files added to these folders automatically.

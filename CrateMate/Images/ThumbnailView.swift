@@ -3,6 +3,7 @@ import SwiftUI
 /// Shows a photo's thumbnail, or a placeholder until there is one.
 struct ThumbnailView<Placeholder: View>: View {
     let imageID: UUID?
+    var contentMode = ContentMode.fit
     @ViewBuilder let placeholder: Placeholder
 
     @Environment(\.thumbnails) private var thumbnails
@@ -19,7 +20,7 @@ struct ThumbnailView<Placeholder: View>: View {
             if let image {
                 Image(uiImage: image)
                     .resizable()
-                    .scaledToFit()
+                    .aspectRatio(contentMode: contentMode)
             } else {
                 placeholder
             }

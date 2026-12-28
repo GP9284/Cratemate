@@ -27,6 +27,8 @@ extension SchemaV1 {
         private(set) var imageData: Data?
         /// Changes whenever the image does, so an old thumbnail is never shown for a new image.
         private(set) var imageID: UUID?
+        /// Use `mainColor`. Worked out once, when the image is set.
+        private(set) var mainColorCode: Int?
 
         var record: Record?
 
@@ -34,6 +36,7 @@ extension SchemaV1 {
             self.subjectCode = subject.rawValue
             self.imageData = image?.data
             self.imageID = image.map { _ in UUID() }
+            self.mainColorCode = image?.mainColor?.rawValue
             self.order = order
             self.discSide = discSide
             self.dateTaken = dateTaken
@@ -42,11 +45,15 @@ extension SchemaV1 {
         func setImage(_ image: StoredImage?) {
             imageData = image?.data
             imageID = image.map { _ in UUID() }
+            mainColorCode = image?.mainColor?.rawValue
         }
     }
 }
 
 extension Photo {
+    /// The most common colour in the image.
+    var mainColor: MainColor? { mainColorCode.map(MainColor.init) }
+
     var subject: PhotoSubject {
         get { PhotoSubject(rawValue: subjectCode) ?? .other }
         set { subjectCode = newValue.rawValue }
