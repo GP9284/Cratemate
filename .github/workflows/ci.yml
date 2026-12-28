@@ -16,7 +16,7 @@ jobs:
   test:
     name: Build and test
     runs-on: macos-26
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
 
@@ -29,7 +29,10 @@ jobs:
           echo "SIMULATOR_ID=$id" >> "$GITHUB_ENV"
 
       - name: Build and test
+        timeout-minutes: 8
         run: |
+          # If the tests freeze, show what the app was doing before the step times out.
+          (sleep 300; sample CrateMate 2 -mayDie -file sample.txt; cat sample.txt) &
           xcodebuild test \
             -project CrateMate.xcodeproj \
             -scheme CrateMate \

@@ -8,6 +8,11 @@ import SwiftUI
 actor ThumbnailStore {
     static let maxPixels = 600
 
+    // Reading and decoding block, so the actor runs on its own queue and not on
+    // Swift's shared threads.
+    private let queue = DispatchSerialQueue(label: "ThumbnailStore", qos: .userInitiated)
+    nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
+
     private let container: ModelContainer
     private let folder: URL
     // NSCache is safe to use from any thread.
