@@ -53,7 +53,7 @@ extension Color {
     static let woodInk = Color(light: 0x2A1708, dark: 0x2A1708)
     static let paper = Color(light: 0xFFFDF8, dark: 0xFFFDF8)
 
-    private init(light: Int, dark: Int) {
+    fileprivate init(light: Int, dark: Int) {
         self.init(uiColor: UIColor { traits in
             UIColor(MainColor(rawValue: traits.userInterfaceStyle == .dark ? dark : light).color)
         })
