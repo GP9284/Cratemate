@@ -41,6 +41,7 @@ struct LibraryView: View {
     @State private var opened: Record?
     @State private var deleting: Record?
     @State private var problem: String?
+    @State private var isReviewing = false
     /// Only filled in while something needs it.
     @State private var plays: PlayTotals?
     @Namespace private var recordTransition
@@ -88,7 +89,10 @@ struct LibraryView: View {
                 crates: crates, crate: crate, records: records, resultCount: shown.count,
                 crateID: $crateID, mode: $mode, sort: newSort, columns: $columns,
                 filter: $filter, isSearching: $isSearching
-            ) { sheet = $0 }
+            ) { sheet = $0 } review: { isReviewing = true }
+            if let year = YearReview.offeredYear(on: .now), !isSearching {
+                YearReviewOffer(year: year) { isReviewing = true }
+            }
             Group {
                 if records.isEmpty {
                     empty
@@ -128,6 +132,7 @@ struct LibraryView: View {
             }
             .navigationTransition(.zoom(sourceID: record.persistentModelID, in: recordTransition))
         }
+        .fullScreenCover(isPresented: $isReviewing) { YearReviewView() }
         .problemAlert($problem)
         .sheet(item: $sheet) { sheet in
             switch sheet {

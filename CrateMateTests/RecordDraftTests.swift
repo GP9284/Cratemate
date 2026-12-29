@@ -187,7 +187,7 @@ final class RecordDraftTests {
         for screen in [
             AnyView(LibraryView()), AnyView(RecordEditor()), AnyView(RecordEditor(record: record)),
             AnyView(RecordView(record: record) {}), AnyView(PlayEditor(record: record)), AnyView(PlayEditor(play: play)),
-            AnyView(PlayHistoryView()), AnyView(PlayHistoryView(record: record)), AnyView(ManageCratesView()),
+            AnyView(PlayHistoryView()), AnyView(PlayHistoryView(record: record)), AnyView(ManageCratesView()), AnyView(YearReviewView()),
         ] {
             let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
             window.rootViewController = UIHostingController(rootView: screen.modelContainer(container))
