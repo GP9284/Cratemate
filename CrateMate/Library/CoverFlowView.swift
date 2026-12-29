@@ -32,7 +32,7 @@ struct CoverFlowView: View {
 
             if records.count > 1 {
                 Slider(
-                    value: Binding(get: { flick.position }, set: flick.skim),
+                    value: Binding(get: { flick.position }, set: { flick.skim($0) }),
                     in: 0...Double(records.count - 1)
                 ) {
                     Text("Skim through the library")
@@ -134,10 +134,11 @@ private struct ReflectedCover: View {
                 .scaleEffect(y: -1)
                 .frame(height: side * reflection, alignment: .top)
                 .clipped()
-                // Solid, so covers further back don't show through.
                 .overlay {
                     LinearGradient(colors: [background.opacity(0.62), background], startPoint: .top, endPoint: .bottom)
                 }
         }
+        // Solid, so covers further back don't show through.
+        .background(background)
     }
 }
