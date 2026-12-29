@@ -1,0 +1,103 @@
+// The rules for records: what one holds, what can be saved, and how they're sorted.
+
+const TEXT_FIELDS = ['artist', 'title', 'label', 'catalogueNumber', 'format', 'notes'];
+
+/** An empty year is fine. Anything else must be a four-digit year. */
+export function isYearValid(year) {
+  return year.trim() === '' || /^[1-9]\d{3}$/.test(year.trim());
+}
+
+export function canSave(draft) {
+  return draft.artist.trim() !== '' && draft.title.trim() !== '' && isYearValid(draft.year);
+}
+
+/** The record with the typed details in it. Typing into a sample makes it the user's own. */
+export function applyDraft(record, draft) {
+  const result = { ...record, isSample: false };
+  for (const field of TEXT_FIELDS) result[field] = draft[field].trim();
+  result.year = draft.year.trim() === '' ? null : Number(draft.year);
+  return result;
+}
+
+export function newRecord() {
+  return {
+    id: crypto.randomUUID(), artist: '', title: '', year: null, label: '', catalogueNumber: '',
+    format: '', notes: '', dateAdded: Date.now(), coverID: null, coverColor: null, isSample: false,
+  };
+}
+
+/** A record read from a file, keeping only what's expected. Null if it isn't a record. */
+export function cleanRecord(raw) {
+  if (typeof raw !== 'object' || raw === null || typeof raw.id !== 'string' || raw.id === '') return null;
+  const record = { ...newRecord(), id: raw.id, isSample: raw.isSample === true };
+  for (const field of TEXT_FIELDS) if (typeof raw[field] === 'string') record[field] = raw[field].trim();
+  if (!record.artist || !record.title) return null;
+  if (isYearValid(String(raw.year ?? ''))) record.year = raw.year ? Number(raw.year) : null;
+  if (Number.isFinite(raw.dateAdded)) record.dateAdded = raw.dateAdded;
+  if (typeof raw.coverID === 'string') record.coverID = raw.coverID;
+  if (Number.isInteger(raw.coverColor)) record.coverColor = raw.coverColor & 0xffffff;
+  return record;
+}
+
+export const SORTS = { color: 'Colour', newest: 'Newest', artist: 'Artist', title: 'Title', year: 'Year' };
+
+/** "The Beatles" is found under B. */
+const sortName = (name) => name.replace(/^the /i, '');
+const words = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+const missing = (value) => (value === null ? Infinity : value);
+
+export function sortRecords(records, sort) {
+  // Records without a year or a cover go last.
+  const key = {
+    color: (r) => missing(r.coverColor === null ? null : colorPosition(r.coverColor)),
+    newest: (r) => -r.dateAdded,
+    artist: (r) => sortName(r.artist),
+    title: (r) => sortName(r.title),
+    year: (r) => missing(r.year),
+  }[sort];
+  const compare = (a, b) => (typeof a === 'string' ? words.compare(a, b) : a < b ? -1 : a > b ? 1 : 0);
+  return records.map((record) => ({ record, key: key(record) }))
+    .sort((a, b) => compare(a.key, b.key) || words.compare(a.record.title, b.record.title))
+    .map(({ record }) => record);
+}
+
+const channels = (color) => [color >> 16 & 255, color >> 8 & 255, color & 255];
+export const cssColor = (color) => `rgb(${channels(color).join(' ')})`;
+
+/** The most common colour in an image, for sorting and tinting. `data` is RGBA. */
+export function mainColor(data) {
+  // Similar colours are counted together, then the largest group is averaged.
+  const groups = new Map();
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] <= 200) continue;
+    const key = Math.floor(data[i] / 43) * 36 + Math.floor(data[i + 1] / 43) * 6 + Math.floor(data[i + 2] / 43);
+    const group = groups.get(key) ?? { key, count: 0, sum: [0, 0, 0] };
+    group.count += 1;
+    for (let c = 0; c < 3; c++) group.sum[c] += data[i + c];
+    groups.set(key, group);
+  }
+  const main = [...groups.values()].sort((a, b) => b.count - a.count || b.key - a.key)[0];
+  if (!main) return null;
+  const [red, green, blue] = main.sum.map((sum) => Math.floor(sum / main.count));
+  return red << 16 | green << 8 | blue;
+}
+
+/** Black or white, whichever is easier to read on this colour. */
+export function inkOn(color) {
+  const [red, green, blue] = channels(color).map((value) => {
+    value /= 255;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue > 0.179 ? '#000' : '#fff';
+}
+
+/** Runs through the rainbow from red to pink, then greys from black to white. */
+function colorPosition(color) {
+  const [red, green, blue] = channels(color);
+  const highest = Math.max(red, green, blue), range = highest - Math.min(red, green, blue);
+  if (range < 40) return 1000 + highest;
+  const sixth = highest === red ? (green - blue) / range
+    : highest === green ? (blue - red) / range + 2 : (red - green) / range + 4;
+  // Starting a little before pure red keeps all the reds together.
+  return (sixth * 60 + 380) % 360;
+}

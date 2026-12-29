@@ -1,6 +1,8 @@
 # CrateMate
 
-Vinyl organiser for iPhone, built with Swift and SwiftUI.
+Vinyl organiser for iPhone and iPad.
+
+CrateMate is moving to a web app, which is in [`web/`](web/README.md). The rest of this page is about the original iPhone app, built with Swift and SwiftUI.
 
 The plan is in the [roadmap](https://github.com/GP9284/Cratemate/issues/17).
 

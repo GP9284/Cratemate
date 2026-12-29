@@ -2,8 +2,11 @@ name: CI
 
 on:
   pull_request:
+    # The web app has its own checks, which don't need a Mac.
+    paths-ignore: ['web/**', '.github/workflows/web.yml', '**.md']
   push:
     branches: [main]
+    paths-ignore: ['web/**', '.github/workflows/web.yml', '**.md']
 
 permissions:
   contents: read

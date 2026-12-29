@@ -1,0 +1,51 @@
+// Small helpers for building the screens.
+
+/** Makes an element. Text is always added as text, so nothing typed in can become part of the page. */
+export function h(tag, props = {}, ...children) {
+  const element = document.createElement(tag);
+  for (const [name, value] of Object.entries(props)) {
+    if (value === undefined || value === null || value === false) continue;
+    if (name.startsWith('on')) element.addEventListener(name.slice(2), value);
+    else if (name === 'style') for (const [key, v] of Object.entries(value)) element.style.setProperty(key, v);
+    else element.setAttribute(name, value === true ? '' : value);
+  }
+  element.append(...children.flat().filter((child) => child !== null && child !== undefined && child !== false));
+  return element;
+}
+
+const ICONS = {
+  plus: 'M12 5v14M5 12h14', more: 'M5 12h.01M12 12h.01M19 12h.01', up: 'M5 15l7-7 7 7', down: 'M5 9l7 7 7-7', back: 'M15 5l-7 7 7 7',
+};
+
+export function icon(name) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', ICONS[name]);
+  svg.append(path);
+  return svg;
+}
+
+/**
+ * Shows a screen over the current one. `canClose` can refuse Escape or the back button's request to leave.
+ * `close` on the dialog always closes it.
+ */
+export function openDialog(className, label, content, { canClose = () => true, onClose = () => {} } = {}) {
+  const dialog = h('dialog', { class: className, 'aria-label': label }, content);
+  dialog.addEventListener('cancel', (event) => {
+    // Choosing no file also sends "cancel", from the file button inside.
+    if (event.target !== dialog) return;
+    event.preventDefault();
+    if (canClose()) dialog.close();
+  });
+  dialog.addEventListener('close', () => {
+    dialog.remove();
+    onClose();
+  });
+  document.body.append(dialog);
+  dialog.showModal();
+  return dialog;
+}
+
+export const count = (number, word) => `${number} ${word}${number === 1 ? '' : 's'}`;
