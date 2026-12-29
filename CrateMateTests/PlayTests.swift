@@ -92,11 +92,12 @@ final class PlayTests {
         for day in 1...3 { try often.logPlay(of: ["A"], on: date(Double(day)), in: context) }
         try lately.logPlay(of: ["A"], on: date(9), in: context)
         let records = [never, lately, often]
-        #expect(LibrarySort.mostPlayed.sort(records).map(\.title) == ["Often", "Lately", "Never"])
-        #expect(LibrarySort.recentlyPlayed.sort(records).map(\.title) == ["Lately", "Often", "Never"])
+        let totals = PlayTotals(try context.fetch(FetchDescriptor<Play>()))
+        #expect(LibrarySort.mostPlayed.sort(records, plays: totals).map(\.title) == ["Often", "Lately", "Never"])
+        #expect(LibrarySort.recentlyPlayed.sort(records, plays: totals).map(\.title) == ["Lately", "Often", "Never"])
 
         let filter = LibraryFilter(neverPlayed: true)
-        #expect(filter.apply(to: records).map(\.title) == ["Never"])
+        #expect(filter.apply(to: records, plays: totals).map(\.title) == ["Never"])
         #expect(filter.hasChoices && filter.summary == "Never played")
     }
 
@@ -150,22 +151,15 @@ final class PlayTests {
         // A new context has nothing loaded, like the app just after opening.
         let fresh = ModelContext(container)
         let records = try fresh.fetch(FetchDescriptor<Record>())
-        let first = ContinuousClock().measure { _ = LibrarySort.recentlyPlayed.sort(records) }
-        let again = (0..<5).map { _ in ContinuousClock().measure { _ = LibrarySort.recentlyPlayed.sort(records) } }.min()!
-        print("Sorting 1,000 records by 5,000 plays took \(first), then \(again)")
-        for (name, paths) in [("nothing", []), ("photos", [\.photos]), ("photos and plays", [\.photos, \.plays])] as [(String, [PartialKeyPath<Record>])] {
-            let other = ModelContext(container)
-            var descriptor = FetchDescriptor<Record>()
-            descriptor.relationshipKeyPathsForPrefetching = paths
-            var found: [Record] = []
-            let fetch = try ContinuousClock().measure { found = try other.fetch(descriptor) }
-            let sort = ContinuousClock().measure { _ = LibrarySort.recentlyPlayed.sort(found) }
-            print("Sorting 1,000 records fetched with \(name): fetch \(fetch), sort \(sort)")
-        }
-        #expect(again < .milliseconds(300))
+        var plays: [Play] = [], totals = PlayTotals()
+        let fetch = try ContinuousClock().measure { plays = try fresh.fetch(FetchDescriptor<Play>()) }
+        let count = ContinuousClock().measure { totals = PlayTotals(plays) }
+        let sort = ContinuousClock().measure { _ = LibrarySort.recentlyPlayed.sort(records, plays: totals) }
+        print("Sorting 1,000 records by 5,000 plays: fetch \(fetch), count \(count), sort \(sort)")
+        #expect(totals.count(for: records[0]) == 5)
+        #expect(sort < .milliseconds(300))
     }
 
-    // Temporary: prints small pictures of the library, to check how it looks.
     @Test func photographTheLibrary() async throws {
         let library = try await SampleLibrary(recordCount: 60)
         ScreenLibrary.keep(library.container)
@@ -217,14 +211,17 @@ final class PlayTests {
         context.insert(sold)
         try sold.logPlay(of: ["B"], in: context)
         try sold.deleteFromLibrary(in: context)
-        let real = try #require(sorted.first { $0.cover != nil })
         defaults.set("wall", forKey: "libraryMode")
-        try await photograph("1-played", ScrollView { VStack(alignment: .leading) { RecordView(record: played) {}.frame(height: 1200) } }.defaultScrollAnchor(.bottom), .light)
-        try await photograph("2-new", RecordView(record: real) {}, .dark)
-        try await photograph("3-large", ScrollView { RecordView(record: played) {}.frame(height: 1500) }.defaultScrollAnchor(.bottom), .light, .accessibility3)
-        try await photograph("4-history", PlayHistoryView(), .light)
-        try await photograph("5-one", PlayHistoryView(record: played), .dark)
-        try await photograph("6-choose", PlayEditor(record: played), .light)
+        let color = CoverView.color(of: played)
+        try await photograph("1-logged", PlayButtons(record: played, color: color, logged: played.plays?.first).padding().foregroundStyle(color.ink).background(color.color), .light)
+        try await photograph("2-loggedlarge", PlayButtons(record: played, color: color, logged: played.plays?.first).padding().foregroundStyle(color.ink).background(color.color), .light, .accessibility3)
+        defaults.set("mostPlayed", forKey: "librarySort")
+        try await photograph("3-most", LibraryView(), .light)
+        defaults.set("recentlyPlayed", forKey: "librarySort")
+        try await photograph("4-recent", LibraryView(), .dark)
+        defaults.set("newest", forKey: "librarySort")
+        try await photograph("5-never", LibraryView(filter: LibraryFilter(neverPlayed: true)), .light)
+        try await photograph("6-editor", RecordEditor(record: played), .light)
         for key in ["libraryMode", "librarySort"] { defaults.removeObject(forKey: key) }
     }
 }

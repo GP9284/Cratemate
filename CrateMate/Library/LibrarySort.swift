@@ -22,7 +22,10 @@ enum LibrarySort: String, CaseIterable {
         }
     }
 
-    func sort(_ records: [Record]) -> [Record] {
+    var needsPlays: Bool { self == .mostPlayed || self == .recentlyPlayed }
+
+    /// - Parameter plays: Only used when `needsPlays`.
+    func sort(_ records: [Record], plays: PlayTotals = PlayTotals()) -> [Record] {
         switch self {
         case .newest:
             records.sorted { ($0.dateAdded, $1.title) > ($1.dateAdded, $0.title) }
@@ -37,10 +40,10 @@ enum LibrarySort: String, CaseIterable {
             // Records without a cover go last.
             Self.sort(records, by: { $0.cover?.mainColor?.sortPosition ?? .infinity }, compare: Self.compare)
         case .mostPlayed:
-            Self.sort(records, by: { -($0.plays?.count ?? 0) }, compare: Self.compare)
+            Self.sort(records, by: { -plays.count(for: $0) }, compare: Self.compare)
         case .recentlyPlayed:
             // Records that have never been played go last.
-            Self.sort(records, by: { -($0.plays?.map(\.date).max() ?? .distantPast).timeIntervalSince1970 }, compare: Self.compare)
+            Self.sort(records, by: { -(plays.lastPlayed($0) ?? .distantPast).timeIntervalSince1970 }, compare: Self.compare)
         }
     }
 

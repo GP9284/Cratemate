@@ -23,14 +23,15 @@ struct LibraryFilter: Hashable {
         self = LibraryFilter(search: search)
     }
 
-    func apply(to records: [Record]) -> [Record] {
+    /// - Parameter plays: Only used when `neverPlayed` is on.
+    func apply(to records: [Record], plays: PlayTotals = PlayTotals()) -> [Record] {
         guard isActive else { return records }
         let search = RecordSearch(search)
         return records.filter { record in
             (genre.map { genre in record.genres.contains { Self.isSame($0, genre) } } ?? true)
                 && (decade.map { $0 == record.year.map(Self.decade(of:)) } ?? true)
                 && (format.map { Self.isSame(record.format, $0) } ?? true)
-                && (!neverPlayed || record.plays?.isEmpty != false)
+                && (!neverPlayed || plays.count(for: record) == 0)
                 && search.matches(record)
         }
     }

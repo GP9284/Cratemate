@@ -12,6 +12,12 @@ struct PlayButtons: View {
     @State private var problem: String?
     @Environment(\.modelContext) private var context
 
+    init(record: Record, color: MainColor, logged: Play? = nil) {
+        self.record = record
+        self.color = color
+        _loggedID = State(initialValue: logged?.persistentModelID)
+    }
+
     private enum Sheet: Identifiable {
         case add
         case edit(Play)
