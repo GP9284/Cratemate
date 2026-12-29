@@ -38,3 +38,15 @@ jobs:
             -scheme CrateMate \
             -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
             CODE_SIGNING_ALLOWED=NO
+
+      - name: Show why the app crashed
+        if: failure()
+        run: |
+          for report in ~/Library/Logs/DiagnosticReports/CrateMate*.ips; do
+            [ -e "$report" ] || { echo "No crash report"; exit 0; }
+            # The first line is a summary, and the rest is the report itself.
+            tail -n +2 "$report" | jq -r '
+              "CRASH \(.exception.type) \(.termination.indicator // "")", (.asi // {} | .[][]),
+              (.usedImages as $images | .threads[] | select(.triggered) | .frames[:45][] |
+                "  \($images[.imageIndex].name // "?")  \(.symbol // "?")  \(.sourceFile // ""):\(.sourceLine // "")")'
+          done
