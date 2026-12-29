@@ -10,6 +10,29 @@ enum TestImage {
         }.jpegData(compressionQuality: 0.9)!
     }
 
+    /// A four-cornered sleeve lying on a plain surface. The corners are fractions of the photo,
+    /// clockwise from the top left. `extra` draws on top, in pixels.
+    static func sleeve(
+        _ corners: [CGPoint], color: UIColor = .red, on surface: UIColor = .darkGray,
+        width: Int = 1500, height: Int = 2000, worn: CGFloat = 0, extra: (CGContext) -> Void = { _ in }
+    ) -> Data {
+        draw(width: width, height: height, opaque: true) { context in
+            surface.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+            let points = corners.map { CGPoint(x: $0.x * CGFloat(width), y: $0.y * CGFloat(height)) }
+            let path = CGMutablePath()
+            path.move(to: CGPoint(x: (points[3].x + points[0].x) / 2, y: (points[3].y + points[0].y) / 2))
+            for index in 0..<4 {
+                path.addArc(tangent1End: points[index], tangent2End: points[(index + 1) % 4], radius: worn)
+            }
+            path.closeSubpath()
+            context.cgContext.addPath(path)
+            context.cgContext.setFillColor(color.cgColor)
+            context.cgContext.fillPath()
+            extra(context.cgContext)
+        }.jpegData(compressionQuality: 0.9)!
+    }
+
     /// A solid circle on a transparent background, like a cut-out disc.
     static func cutOutDisc(size: Int, color: UIColor = .black) -> Data {
         draw(width: size, height: size, opaque: false) { context in

@@ -1,3 +1,4 @@
+import ImageIO
 import SwiftData
 import SwiftUI
 import Testing
@@ -105,16 +106,32 @@ struct ScanTests {
         #expect((record.photos ?? []).count == 2)
     }
 
-    @Test func scansAreCutToTheGuide() async throws {
+    /// A plain picture has no edges to find.
+    @Test func scansWithNoEdgesAreCutToTheGuide() async throws {
         let original = TestImage.rotatedPhotoWithLocation(width: 1600, height: 1200)
-        let cut = try await StoredImage(compressing: original, croppedToSquare: 0.9)
-        let picture = try #require(ImageCoding.decode(cut.data, maxPixels: StoredImage.maxPixels))
+        let cut = try await StoredImage.cutOut(original, isSquare: true, guide: 0.9)
+        #expect(!cut.wasFound)
+        let picture = try #require(ImageCoding.decode(cut.image.data, maxPixels: StoredImage.maxPixels))
         #expect(picture.width == 1080 && picture.height == 1080)
+        #expect(TestImage.properties(of: cut.image.data)[kCGImagePropertyGPSDictionary] == nil)
 
         // Big camera photos keep their detail.
-        let large = try await StoredImage(compressing: TestImage.jpeg(width: 4032, height: 3024), croppedToSquare: 0.92)
-        let largePicture = try #require(ImageCoding.decode(large.data, maxPixels: StoredImage.maxPixels))
-        #expect(largePicture.width > 2700 && largePicture.width <= StoredImage.maxPixels)
+        let large = try await StoredImage.cutOut(TestImage.jpeg(width: 4032, height: 3024), isSquare: true, guide: 0.86)
+        let largePicture = try #require(ImageCoding.decode(large.image.data, maxPixels: StoredImage.maxPixels))
+        #expect(largePicture.width > 2500 && largePicture.width <= StoredImage.maxPixels)
+    }
+
+    @Test func cornersMovedByHandReplaceTheGuess() async throws {
+        let red = try await image(), blue = try await image(.blue)
+        var flow = ScanFlow()
+        let source = ScanFlow.Source(original: Data(), corners: .whole, isGuess: true)
+        flow.take(red, preview: UIImage(), source: source)
+        flow.adjust(blue, preview: UIImage(), corners: .square(0.5, aspect: 1))
+        let shot = try #require(flow.pending)
+        #expect(shot.image == blue && shot.subject == .front)
+        #expect(shot.source?.corners == .square(0.5, aspect: 1))
+        #expect(shot.source?.isGuess == false)
+        #expect(flow.shots.isEmpty && flow.step == .front)
     }
 
     @Test func theSimulatorHasNoCamera() async {

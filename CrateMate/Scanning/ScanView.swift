@@ -3,8 +3,9 @@ import SwiftUI
 
 /// Photographs the front, back and inside of a sleeve. Nothing is saved here: the photos are handed back.
 struct ScanView: View {
-    /// How much of the camera's width the square guide covers. The photo is cut to match.
-    static let guide = 0.92
+    /// How much of the camera's width the square guide covers. The photo is cut to it
+    /// when the sleeve's edges can't be found.
+    static let guide = 0.86
 
     private let finished: ([ScanFlow.Shot]) -> Void
 
@@ -13,6 +14,8 @@ struct ScanView: View {
     @State private var state = CameraState.starting
     @State private var isWorking = false
     @State private var picked: PhotosPickerItem?
+    /// The uncut photo, while its corners are being moved.
+    @State private var adjusting: UIImage?
     @State private var isConfirmingClose = false
     @State private var problem: String?
     @Environment(\.dismiss) private var dismiss
@@ -32,6 +35,13 @@ struct ScanView: View {
             topBar
             if flow.isSummary {
                 summary
+            } else if let adjusting, let source = flow.pending?.source {
+                CornerEditor(photo: adjusting, corners: source.corners) {
+                    self.adjusting = nil
+                } done: { corners in
+                    Task { await adjust(source.original, to: corners) }
+                }
+                .disabled(isWorking)
             } else if let shot = flow.pending {
                 review(shot)
             } else {
@@ -121,7 +131,7 @@ struct ScanView: View {
 
     private var hint: String {
         switch flow.step {
-        case .front, .back: String(localized: "Fit the sleeve inside the square.")
+        case .front, .back: String(localized: "Fit the sleeve inside the square, with a little floor or table around it.")
         case .inside: String(localized: "Open the gatefold, or show an insert or label. Take as many as you like.")
         }
     }
@@ -202,6 +212,21 @@ struct ScanView: View {
                 .scaledToFit()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .accessibilityLabel("The photo you took")
+            if let source = shot.source {
+                if source.isGuess {
+                    Text("The edges weren't found. Adjust the corners if it needs cropping.")
+                        .font(.text(size: 16))
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 20)
+                }
+                Button("Adjust corners", systemImage: "crop") {
+                    Task { await startAdjusting(source.original) }
+                }
+                .font(.text(size: 17, bold: true))
+                .frame(minHeight: 44)
+                .disabled(isWorking)
+                .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+            }
             HStack(spacing: 12) {
                 wideButton("Retake", isProminent: false) { flow.retake() }
                 wideButton("Use photo", isProminent: true) { flow.keep() }
@@ -272,7 +297,7 @@ struct ScanView: View {
         defer { isWorking = false }
         do {
             let data = try await camera.capture()
-            try await take(data, cropping: flow.step.isSquare ? Self.guide : nil)
+            try await take(data, guide: Self.guide)
         } catch {
             problem = String(localized: "The photo couldn't be taken. Try again.")
         }
@@ -287,16 +312,37 @@ struct ScanView: View {
         }
         do {
             guard let data = try await picked.loadTransferable(type: Data.self) else { throw StoredImage.Failure.unreadable }
-            // Kept whole, as it wasn't framed with the guide.
-            try await take(data, cropping: nil)
+            try await take(data, guide: nil)
         } catch {
             problem = String(localized: "That photo couldn't be used. Try another one.")
         }
     }
 
-    private func take(_ data: Data, cropping: Double?) async throws {
-        let image = try await StoredImage(compressing: data, croppedToSquare: cropping)
-        flow.take(image, preview: try await image.preview(maxPixels: 1200))
+    private func take(_ data: Data, guide: Double?) async throws {
+        let cut = try await StoredImage.cutOut(data, isSquare: flow.step.isSquare, guide: guide)
+        let source = ScanFlow.Source(original: data, corners: cut.corners, isGuess: !cut.wasFound)
+        flow.take(cut.image, preview: try await cut.image.preview(maxPixels: 1200), source: source)
+    }
+
+    private func startAdjusting(_ original: Data) async {
+        do {
+            adjusting = try await StoredImage.preview(of: original, maxPixels: 1600)
+        } catch {
+            problem = String(localized: "The photo couldn't be opened. Try taking it again.")
+        }
+    }
+
+    private func adjust(_ original: Data, to corners: Corners) async {
+        guard !isWorking else { return }
+        isWorking = true
+        defer { isWorking = false }
+        do {
+            let image = try await StoredImage(cutting: original, to: corners, isSquare: flow.step.isSquare)
+            flow.adjust(image, preview: try await image.preview(maxPixels: 1200), corners: corners)
+            adjusting = nil
+        } catch {
+            problem = String(localized: "The photo couldn't be cropped. Try again.")
+        }
     }
 
     private func finish() {
