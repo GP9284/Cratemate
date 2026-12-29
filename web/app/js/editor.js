@@ -2,6 +2,7 @@
 import { pictureField } from './picture-field.js';
 import { applyDraft, canSave, isYearValid, newRecord } from './records.js';
 import { h, openDialog } from './ui.js';
+import { CURRENCIES, GRADES, chosenCurrency, discogsSearch, parseAmount } from './value.js';
 
 const FIELDS = [
   { name: 'artist', label: 'Artist', autocapitalize: 'words' },
@@ -29,12 +30,30 @@ export function openEditor(existing, save, { details = {}, getCover, note, showV
     input.value = original[name] ?? '';
     return [name, input];
   }));
+  const grade = (name) => {
+    const select = h('select', { id: `field-${name}` }, h('option', { value: '' }, 'Not graded'),
+      Object.entries(GRADES).map(([code, words]) => h('option', { value: code }, `${words} (${code})`)));
+    select.value = original[name] ?? '';
+    return select;
+  };
+  inputs.vinylCondition = grade('vinylCondition');
+  inputs.sleeveCondition = grade('sleeveCondition');
+  inputs.value = h('input', { id: 'field-value', inputmode: 'decimal', autocomplete: 'off', 'aria-describedby': 'value-problem' });
+  inputs.value.value = original.value === null || original.value === undefined ? ''
+    : Number.isInteger(original.value) ? original.value : original.value.toFixed(2);
+  const currency = original.valueCurrency ?? chosenCurrency();
+  inputs.valueCurrency = h('select', { 'aria-label': 'Currency of the value' },
+    [...new Set([...CURRENCIES, currency])].map((code) => h('option', { value: code }, code)));
+  inputs.valueCurrency.value = currency;
   const draft = () => Object.fromEntries(Object.entries(inputs).map(([name, input]) => [name, input.value]));
   const started = JSON.stringify(draft());
 
   const problem = h('p', { class: 'problem', role: 'alert' });
   const yearProblem = h('p', { class: 'problem', id: 'year-problem' });
   inputs.year.setAttribute('aria-describedby', 'year-problem');
+  const valueProblem = h('p', { class: 'problem', id: 'value-problem' });
+  // Opens beside the app, so what's typed here stays.
+  const discogs = h('a', { class: 'outline pill', target: '_blank', rel: 'noopener noreferrer' }, 'Look it up on Discogs');
   const saveButton = h('button', { class: 'text-button', type: 'submit', form: 'record-form' }, 'Save');
   const cover = pictureField('sleeve', original.coverID, () => refresh());
   const vinyl = pictureField('disc', original.vinylID, () => refresh());
@@ -45,6 +64,9 @@ export function openEditor(existing, save, { details = {}, getCover, note, showV
     if (!dialog) return;
     saveButton.disabled = isSaving || pictures.some((p) => p.isBusy) || !canSave(draft());
     yearProblem.textContent = isYearValid(inputs.year.value) ? '' : 'Enter the year as four digits, such as 1979.';
+    valueProblem.textContent = Number.isNaN(parseAmount(inputs.value.value)) ? 'Enter the value as a number, such as 25 or 12.50.' : '';
+    discogs.href = discogsSearch(draft());
+    discogs.hidden = !['artist', 'title', 'barcode'].some((name) => inputs[name].value.trim());
   }
 
   async function submit(event) {
@@ -79,7 +101,14 @@ export function openEditor(existing, save, { details = {}, getCover, note, showV
       h('h2', {}, existing ? 'Edit record' : 'Add record'), saveButton),
     h('form', { id: 'record-form', class: 'scroller', novalidate: true, onsubmit: submit, oninput: refresh },
       note && h('p', { class: 'status' }, note), problem, cover.element,
-      FIELDS.map(field), vinylHeading, vinyl.element, field(VINYL), field(NOTES),
+      FIELDS.map(field), vinylHeading, vinyl.element, field(VINYL),
+      h('h3', {}, 'Condition and value'),
+      field({ name: 'vinylCondition', label: 'Vinyl condition' }), field({ name: 'sleeveCondition', label: 'Sleeve condition' }),
+      h('div', { class: 'field' }, h('label', { for: 'field-value' }, 'Median value'),
+        h('div', { class: 'money' }, inputs.value, inputs.valueCurrency), valueProblem,
+        h('p', { class: 'note' }, 'The median is under Statistics on the record’s Discogs page.')),
+      h('div', { class: 'row' }, discogs),
+      field(NOTES),
       h('p', {}, 'Only the artist and title are needed. You can add the rest later.')),
   ], { canClose: canLeave, onClose: () => pictures.forEach((p) => p.stop()) });
   refresh();

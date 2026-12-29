@@ -10,6 +10,7 @@ import { SORTS, searchRecords, sortRecords } from './records.js';
 import { addSamples } from './samples.js';
 import { allRecords, deleteRecords, loadPhoto, loadThumb, saveRecord } from './store.js';
 import { count, h, icon, openDialog } from './ui.js';
+import { CURRENCIES, chooseCurrency, chosenCurrency, currencyName, totalText } from './value.js';
 import { openVersions } from './versions.js';
 import { wallView } from './wall.js';
 
@@ -43,8 +44,11 @@ function show() {
   // Safari and the Home Screen don't share what they've saved.
   const hint = isApple && !isOnHomeScreen && search === null && h('p', { class: 'hint' },
     'Tap Share, then Add to Home Screen, before adding records. Ones you add here in Safari won’t appear in the Home Screen app.');
+  // Under the title, where it has the whole width.
+  const total = search === null && totalText(records, chosenCurrency());
   main.replaceChildren(...[
     search === null ? titleBar() : searchBar(),
+    total && h('p', { class: 'total worth' }, total),
     records.length > 0 && h('div', { class: 'modes', role: 'group', 'aria-label': 'Library view' },
       Object.entries(MODES).map(([value, { name }]) => pill(name, value === mode, () => {
         mode = value;
@@ -66,7 +70,7 @@ const titleBar = () => h('header', { class: 'top' },
     show();
     main.querySelector('.search').focus();
   }),
-  roundButton('Sorting and backup', 'more', openMenu), roundButton('Add a record', 'plus', add));
+  roundButton('Settings', 'more', openMenu), roundButton('Add a record', 'plus', add));
 
 function searchBar() {
   const input = h('input', {
@@ -208,6 +212,12 @@ function openMenu() {
   const samples = records.filter((record) => record.isSample);
   const own = records.filter((record) => !record.isSample);
   const sorting = h('select', { id: 'sort', onchange: () => sortBy(sorting.value) }, Object.entries(SORTS).map(([value, name]) => h('option', { value, selected: value === sort }, name)));
+  const currency = h('select', { id: 'currency', 'aria-describedby': 'currency-note', onchange: () => {
+    chooseCurrency(currency.value);
+    // The total lists this currency first.
+    show();
+  } },
+    CURRENCIES.map((code) => h('option', { value: code, selected: code === chosenCurrency() }, currencyName(code))));
 
   // Made ahead of time, as iPhones only allow sharing straight after a tap.
   let file = null;
@@ -256,7 +266,11 @@ function openMenu() {
     await reload();
   }
 
-  const dialog = openDialog('sheet', 'Sorting and backup', [
+  const dialog = openDialog('sheet', 'Settings', [
+    // At the top, so closing it never needs a scroll.
+    h('div', { class: 'sheet-head' }, h('h2', {}, 'Settings'), h('button', { class: 'text-button', onclick: () => dialog.close() }, 'Done')),
+    h('div', { class: 'field' }, h('label', { for: 'currency' }, 'Currency'), currency,
+      h('p', { class: 'note', id: 'currency-note' }, 'Used for values you add from now on. Ones already saved keep their own currency.')),
     records.length > 0 && h('div', { class: 'field' }, h('label', { for: 'sort' }, 'Sort by'), sorting),
     h('p', {}, 'Your records are only kept on this device. Save a backup now and then, somewhere like iCloud Drive.'),
     backup,
@@ -277,7 +291,6 @@ function openMenu() {
       }
     } }, `Remove the ${count(samples.length, 'record')} added to try it out`),
     status,
-    h('button', { class: 'plain-button', onclick: () => dialog.close() }, 'Done'),
   ].filter(Boolean));
   prepare();
 }

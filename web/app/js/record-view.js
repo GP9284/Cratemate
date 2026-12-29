@@ -4,6 +4,7 @@ import { imageURL, thumbURL } from './images.js';
 import { cssColor, inkOn } from './records.js';
 import { loadPhoto } from './store.js';
 import { h, icon, openDialog } from './ui.js';
+import { conditionText, formatAmount } from './value.js';
 import { discBackground } from './vinyl.js';
 
 /** `source` is from `pullFrom`. `edit(record, options)`, `chooseVersion(record)` and `remove(record)` are the library's. */
@@ -66,14 +67,20 @@ export async function openRecord(record, source, { edit, chooseVersion, remove }
     dialog.close();
   }
 
+  const checked = record.valueDate
+    && new Date(record.valueDate).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  const worth = Number.isFinite(record.value)
+    && [formatAmount(record.value, record.valueCurrency), checked && `as of ${checked}`].filter(Boolean).join(', ');
+
   const details = [
+    ['Median value', worth], ['Condition', conditionText(record)],
     ['Vinyl', record.vinyl], ['Format', record.format], ['Label', record.label], ['Catalogue number', record.catalogueNumber],
     ['Barcode', record.barcode], ['Notes', record.notes],
   ].filter(([, value]) => value);
   const scroller = h('div', { class: 'scroller' }, album,
     h('div', { class: 'row vinyl-buttons' }, vinylButton, addPicture),
     h('h2', {}, record.title), h('p', { class: 'byline' }, byline(record)),
-    details.length > 0 && h('dl', {}, details.map(([name, value]) => h('div', { class: ['Notes', 'Vinyl'].includes(name) && 'across' }, h('dt', {}, name), h('dd', {}, value)))),
+    details.length > 0 && h('dl', {}, details.map(([name, value]) => h('div', { class: ['Median value', 'Notes', 'Vinyl'].includes(name) && 'across' }, h('dt', {}, name), h('dd', {}, value)))),
     h('div', { class: 'row' },
       record.albumID && h('button', { class: 'outline pill', onclick: () => chooseVersion(record, () => dialog.close()) }, 'Change version'),
       h('button', { class: 'outline pill', onclick: async () => {

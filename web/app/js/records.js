@@ -1,6 +1,8 @@
 // The rules for records: what one holds, what can be saved, and how they're sorted.
+import { GRADES, parseAmount } from './value.js';
 
 const TEXT_FIELDS = ['artist', 'title', 'label', 'catalogueNumber', 'format', 'barcode', 'vinyl', 'notes'];
+const CONDITIONS = ['vinylCondition', 'sleeveCondition'];
 
 /** An empty year is fine. Anything else must be a four-digit year. */
 export function isYearValid(year) {
@@ -8,7 +10,8 @@ export function isYearValid(year) {
 }
 
 export function canSave(draft) {
-  return draft.artist.trim() !== '' && draft.title.trim() !== '' && isYearValid(draft.year);
+  return draft.artist.trim() !== '' && draft.title.trim() !== '' && isYearValid(draft.year)
+    && !Number.isNaN(parseAmount(draft.value ?? ''));
 }
 
 /** The record with the typed details in it. Typing into a sample makes it the user's own. */
@@ -16,6 +19,14 @@ export function applyDraft(record, draft) {
   const result = { ...record, isSample: false };
   for (const field of TEXT_FIELDS) result[field] = draft[field].trim();
   result.year = draft.year.trim() === '' ? null : Number(draft.year);
+  for (const field of CONDITIONS) result[field] = draft[field] ?? '';
+
+  const value = parseAmount(draft.value ?? '');
+  const currency = value === null ? null : draft.valueCurrency;
+  // The date is for when the figure was looked up, so other changes leave it alone.
+  const isNewValue = value !== (record.value ?? null) || currency !== (record.valueCurrency ?? null);
+  Object.assign(result, { value, valueCurrency: currency });
+  result.valueDate = !isNewValue ? record.valueDate ?? null : value === null ? null : Date.now();
   return result;
 }
 
@@ -23,6 +34,7 @@ export function newRecord() {
   return {
     id: crypto.randomUUID(), artist: '', title: '', year: null, label: '', catalogueNumber: '',
     format: '', barcode: '', vinyl: '', notes: '', dateAdded: Date.now(),
+    vinylCondition: '', sleeveCondition: '', value: null, valueCurrency: null, valueDate: null,
     musicBrainzID: null, albumID: null, coverID: null, coverColor: null, vinylID: null, isSample: false,
   };
 }
@@ -35,6 +47,11 @@ export function cleanRecord(raw) {
   if (!record.artist || !record.title) return null;
   if (isYearValid(String(raw.year ?? ''))) record.year = raw.year ? Number(raw.year) : null;
   if (Number.isFinite(raw.dateAdded)) record.dateAdded = raw.dateAdded;
+  for (const field of CONDITIONS) if (Object.hasOwn(GRADES, raw[field])) record[field] = raw[field];
+  if (Number.isFinite(raw.value) && raw.value >= 0 && /^[A-Z]{3}$/.test(raw.valueCurrency)) {
+    Object.assign(record, { value: raw.value, valueCurrency: raw.valueCurrency });
+    if (Number.isFinite(raw.valueDate)) record.valueDate = raw.valueDate;
+  }
   for (const id of ['musicBrainzID', 'albumID', 'coverID', 'vinylID']) if (typeof raw[id] === 'string') record[id] = raw[id];
   if (Number.isInteger(raw.coverColor)) record.coverColor = raw.coverColor & 0xffffff;
   return record;
