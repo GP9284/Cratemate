@@ -156,7 +156,7 @@ export function openEditor(existing, save) {
     h('form', { id: 'record-form', class: 'scroller', novalidate: true, onsubmit: submit, oninput: refresh },
       picture, status, problem,
       h('div', { class: 'row' },
-        h('label', { class: 'wide wood-button file-button' }, 'Photograph sleeve', picker(true)),
+        h('label', { class: 'wide chosen-button file-button' }, 'Photograph sleeve', picker(true)),
         h('label', { class: 'wide outline file-button' }, 'Choose photo', picker(false))),
       h('div', { class: 'row' }, adjust, remove),
       FIELDS.map(field), field({ name: 'notes', label: 'Notes' }),

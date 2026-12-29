@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyDraft, canSave, cleanRecord, inkOn, isYearValid, mainColor, newRecord, sortRecords } from '../app/js/records.js';
+import { applyDraft, canSave, cleanRecord, inkOn, isYearValid, mainColor, newRecord, searchRecords, sortRecords } from '../app/js/records.js';
 
 const draft = (changes) => ({
   artist: 'Artist', title: 'Title', year: '', label: '', catalogueNumber: '', format: '', notes: '', ...changes,
@@ -69,4 +69,18 @@ test('records from a file only keep what is expected', () => {
   for (const bad of [null, 'text', {}, { id: '1', artist: 'A' }, { id: 1, artist: 'A', title: 'T' }]) {
     assert.equal(cleanRecord(bad), null);
   }
+});
+
+test('search looks everywhere, and ignores accents, capitals and punctuation', () => {
+  const records = [
+    record({ title: 'Debut', artist: 'Björk', label: 'One Little Indian' }),
+    record({ title: 'Powerage', artist: 'AC/DC', catalogueNumber: 'K 50483' }),
+    record({ title: 'Don\'t Stop', artist: 'Fleetwood Mac' }), record({ title: 'Myth Takes', artist: '!!!' }),
+  ];
+  const cases = {
+    bjork: ['Debut'], 'BJÖRK': ['Debut'], 'one little': ['Debut'], 'debut bjork': ['Debut'], acdc: ['Powerage'],
+    'ac/dc': ['Powerage'], 'ac dc': ['Powerage'], k50483: ['Powerage'], 'K 50483': ['Powerage'], dont: ['Don\'t Stop'],
+    'don’t': ['Don\'t Stop'], '!!!': ['Myth Takes'], '  ': titles(records), 'debut powerage': [],
+  };
+  for (const [search, expected] of Object.entries(cases)) assert.deepEqual(titles(searchRecords(records, search)), expected, search);
 });

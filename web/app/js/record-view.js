@@ -1,5 +1,5 @@
 // A record pulled out of the crate, on a background taken from its cover.
-import { byline, colorOf } from './crate.js';
+import { byline, colorOf } from './cover.js';
 import { imageURL, thumbURL } from './images.js';
 import { cssColor, inkOn } from './records.js';
 import { loadPhoto } from './store.js';

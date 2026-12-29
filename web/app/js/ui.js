@@ -15,6 +15,7 @@ export function h(tag, props = {}, ...children) {
 
 const ICONS = {
   plus: 'M12 5v14M5 12h14', more: 'M5 12h.01M12 12h.01M19 12h.01', up: 'M5 15l7-7 7 7', down: 'M5 9l7 7 7-7', back: 'M15 5l-7 7 7 7',
+  search: 'M10.5 4.5a6 6 0 1 0 0 12a6 6 0 1 0 0-12M15 15l5 5', grid: 'M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z',
 };
 
 export function icon(name) {

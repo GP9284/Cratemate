@@ -8,6 +8,8 @@
   --control: #b4d1d2;
   --ink: #10363e;
   --danger: #a3231a;
+  --chosen: #2a1708;
+  --chosen-ink: #fffdf8;
   /* The crate itself looks the same in light and dark. */
   --wood: #dba765;
   --wood-edge: #f0c78e;
@@ -16,7 +18,13 @@
   --title: 'Sofia Sans Condensed', sans-serif;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --background: #10363e; --control: #1d4a53; --ink: #fff; --danger: #ffb0a6; }
+  :root { --background: #10363e; --control: #1d4a53; --ink: #fff; --danger: #ffb0a6; --chosen: #dba765; --chosen-ink: #2a1708; }
+}
+[data-mode=coverFlow] { --background: #fbeaf1; --control: #f1d0de; --ink: #2a1230; --chosen: #b4326b; --chosen-ink: #fff; }
+[data-mode=wall] { --background: #fff; --control: #e7e4ec; --ink: #17151b; --chosen: #17151b; --chosen-ink: #fff; }
+@media (prefers-color-scheme: dark) {
+  [data-mode=coverFlow] { --background: #1f1024; --control: #3b2340; --ink: #fff; --chosen: #f59bb6; --chosen-ink: #2a1230; }
+  [data-mode=wall] { --background: #17151b; --control: #33303a; --ink: #fff; --chosen: #fff; --chosen-ink: #17151b; }
 }
 
 * { box-sizing: border-box; margin: 0; }
@@ -36,6 +44,7 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .round { width: 44px; height: 44px; border-radius: 50%; background: var(--control); display: grid; place-items: center; flex: none; }
 .wide { flex: 1; min-height: 52px; padding: 8px 18px; border-radius: 26px; font-weight: 700; font-size: 18px; line-height: 1.15; display: flex; align-items: center; justify-content: center; text-align: center; }
 .wood-button { background: var(--wood-ink); color: var(--paper); }
+.chosen-button { background: var(--chosen); color: var(--chosen-ink); }
 .outline { border: 2px solid currentColor; }
 .pill { min-height: 44px; padding: 0 18px; border-radius: 22px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; }
 .pill svg { width: 20px; margin-left: -6px; }
@@ -58,12 +67,27 @@ main { height: 100dvh; display: flex; flex-direction: column; padding-top: env(s
 .empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 20px; text-align: center; }
 .empty .wide { flex: none; }
 
+.modes, .wall-controls { display: flex; margin: 0 20px 8px; }
+.modes { border-radius: 22px; background: var(--control); }
+.modes .choice { flex: 1; padding: 0 6px; }
+.choice { min-height: 44px; padding: 0 13px; border-radius: 22px; font-weight: 700; font-size: 16px; white-space: nowrap; }
+.choice[aria-pressed=true] { background: var(--chosen); color: var(--chosen-ink); }
+.wall-controls { gap: 8px; }
+.sorts { flex: 1; min-width: 0; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+.search { flex: 1; min-width: 0; height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: var(--control); appearance: none; -webkit-appearance: none; }
+.search::placeholder { color: inherit; opacity: 0.75; }
+.results { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.total { padding: 0 20px 6px; font-weight: 700; font-size: 16px; }
+.no-matches { justify-content: flex-start; }
+
 /* Crate */
-.crate { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+/* A cover, or a record on a plain sleeve when there isn't one. */
+.cover { overflow: hidden; }
+.cover img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+.browser { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .stage { flex: 1; min-height: 0; position: relative; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
 .stage:focus-visible { outline-offset: -4px; }
-.sleeve { position: absolute; top: 0; overflow: hidden; transform-origin: top; box-shadow: 0 -3px 14px rgb(0 0 0 / 35%); will-change: transform; }
-.sleeve img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+.sleeve { position: absolute; top: 0; transform-origin: top; box-shadow: 0 -3px 14px rgb(0 0 0 / 35%); will-change: transform; }
 .sleeve-title { position: absolute; inset: 0 0 auto; padding: 0 6%; font-family: var(--title); font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .plain { background-image: radial-gradient(circle, #ddd 0 4%, #b4326b 4% 15%, #1b1b1f 15% 36%, transparent 36.5%) !important; }
 .crate-front {
@@ -80,6 +104,27 @@ main { height: 100dvh; display: flex; flex-direction: column; padding-top: env(s
 .crate-buttons .round, .crate-buttons .wide { height: 56px; border-radius: 28px; }
 .crate-buttons .round { width: 56px; }
 .crate-buttons, .label { width: 100%; max-width: 560px; margin-inline: auto; }
+
+/* Cover flow */
+.flow-cover { position: absolute; background: var(--background); will-change: transform; }
+.reflection { position: relative; margin-top: 2px; overflow: hidden; }
+.reflection .cover { transform: scaleY(-1); }
+.reflection::after { content: ''; position: absolute; inset: 0; background: linear-gradient(color-mix(in srgb, var(--background) 62%, transparent), var(--background)); }
+.flow-front { display: flex; flex-direction: column; gap: 12px; align-items: center; width: 100%; max-width: 600px; margin-inline: auto; padding: 0 20px max(14px, env(safe-area-inset-bottom)); }
+.flow-front > div { width: 100%; text-align: center; }
+.flow-front > div div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.flow-title { font: 800 38px/1.15 var(--title); }
+.flow-artist { font-weight: 700; font-size: 18px; }
+.flow-front input { width: 100%; height: 44px; margin: 0; accent-color: var(--chosen); touch-action: none; }
+.flow-front .wide { flex: none; width: 100%; min-height: 56px; border-radius: 28px; }
+
+/* Wall */
+.wall { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: env(safe-area-inset-bottom); }
+.tiles { display: grid; grid-template-columns: repeat(var(--columns), 1fr); }
+.tile { aspect-ratio: 1; min-width: 0; }
+.tile .cover { height: 100%; }
+.tile:focus-visible { outline-offset: -4px; }
+.tiles.large .tile:first-child { grid-area: span 2 / span 2; }
 
 /* Screens and sheets */
 dialog { border: 0; padding: 0; color: var(--ink); background: var(--background); }
