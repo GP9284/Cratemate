@@ -27,7 +27,8 @@ struct SleeveTests {
 
     /// What's really been saved.
     private func saved() throws -> [SleevePage] {
-        SleevePage.all(of: try #require(try ModelContext(container).fetch(FetchDescriptor<Record>()).first))
+        let records = try ModelContext(container).fetch(FetchDescriptor<Record>())
+        return SleevePage.all(of: try #require(records.first))
     }
 
     @Test func frontBackAndInsideAreAlwaysOffered() async throws {
@@ -98,7 +99,8 @@ struct SleeveTests {
         record.add([Scan(subject: .inside, image: large)])
         try context.save()
         let store = ThumbnailStore(container: container, folder: .temporaryDirectory.appending(path: UUID().uuidString))
-        let photo = try #require(await store.fullImage(for: try #require(SleevePage.all(of: record).first).imageID))
+        let page = try #require(SleevePage.all(of: record).first)
+        let photo = try #require(await store.fullImage(for: page.imageID))
         #expect(photo.size.width == 3000)
 
         let view = ZoomingScrollView()
