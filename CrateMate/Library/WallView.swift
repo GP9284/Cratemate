@@ -10,7 +10,6 @@ struct WallView: View {
     let place: LibraryPlace
     let open: (Record) -> Void
 
-    @State private var scroll = ScrollPosition()
     /// Whether the user has scrolled since the app last did. The place only follows the user.
     @State private var isUserScrolling = false
 
@@ -20,47 +19,46 @@ struct WallView: View {
 
     var body: some View {
         let layout = layout
-        GeometryReader { geometry in
-            let side = geometry.size.width / CGFloat(columns)
-            ScrollView {
-                VStack(spacing: 0) {
-                    if layout.hasLargeCover {
-                        LargeCoverLayout {
-                            ForEach(records.prefix(3), content: tile)
+        ScrollViewReader { scroller in
+            GeometryReader { geometry in
+                let side = geometry.size.width / CGFloat(columns)
+                ScrollView {
+                    VStack(spacing: 0) {
+                        if layout.hasLargeCover {
+                            LargeCoverLayout {
+                                ForEach(records.prefix(3), content: tile)
+                            }
+                        }
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: columns), spacing: 0) {
+                            ForEach(layout.hasLargeCover ? records.dropFirst(3) : records[...], content: tile)
                         }
                     }
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: columns), spacing: 0) {
-                        ForEach(layout.hasLargeCover ? records.dropFirst(3) : records[...], content: tile)
-                    }
                 }
-            }
-            .scrollPosition($scroll)
-            .onScrollGeometryChange(for: ClosedRange<Int>.self) { scroll in
-                WallLayout.fullyVisibleRows(
-                    offset: scroll.contentOffset.y + scroll.contentInsets.top, height: geometry.size.height, side: side
-                )
-            } action: { _, rows in
-                print("SCROLL rows \(rows) user \(isUserScrolling)")
-                if isUserScrolling { keepPlace(visibleRows: rows) }
-            }
-            .onScrollPhaseChange { _, phase in
-                print("SCROLL phase \(phase)")
-                if phase != .idle { isUserScrolling = true }
-            }
-            .onAppear { scrollToPlace(side: side) }
-            .onChange(of: columns) { scrollToPlace(side: side) }
-            .onChange(of: sort) {
-                place.recordID = nil
-                isUserScrolling = false
-                scroll.scrollTo(edge: .top)
+                .onScrollGeometryChange(for: ClosedRange<Int>.self) { scroll in
+                    WallLayout.fullyVisibleRows(
+                        offset: scroll.contentOffset.y + scroll.contentInsets.top, height: geometry.size.height, side: side
+                    )
+                } action: { _, rows in
+                    if isUserScrolling { keepPlace(visibleRows: rows) }
+                }
+                .onScrollPhaseChange { _, phase in
+                    if phase != .idle { isUserScrolling = true }
+                }
+                .onAppear { scrollToPlace(with: scroller) }
+                .onChange(of: columns) { scrollToPlace(with: scroller) }
+                .onChange(of: sort) {
+                    place.recordID = records.first?.persistentModelID
+                    scrollToPlace(with: scroller)
+                }
             }
         }
     }
 
-    private func scrollToPlace(side: CGFloat) {
-        guard let index = place.index(in: records) else { return }
+    /// Jumps once. Binding the scroll position instead stops it being scrolled by anything else.
+    private func scrollToPlace(with scroller: ScrollViewProxy) {
+        guard let recordID = place.recordID else { return }
         isUserScrolling = false
-        scroll.scrollTo(y: CGFloat(layout.row(of: index)) * side)
+        scroller.scrollTo(recordID, anchor: .top)
     }
 
     /// Only moves the place when its record has scrolled out of sight.
