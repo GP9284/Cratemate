@@ -80,7 +80,8 @@ struct ShareCardTests {
         let original = TestImage.rotatedPhotoWithLocation(width: 400, height: 300)
         let stored = try await StoredImage(compressing: original)
         let card = ShareCard(record: record, options: ShareOptions(), photo: UIImage(data: stored.data))
-        let file = try #require(SharedPicture(try #require(card.picture())))
+        let picture = try #require(card.picture())
+        let file = try #require(SharedPicture(picture))
 
         let source = try #require(CGImageSourceCreateWithData(file.data as CFData, nil))
         #expect(CGImageSourceGetType(source) as String? == "public.jpeg")
