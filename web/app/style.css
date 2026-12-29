@@ -78,6 +78,7 @@ main { height: 100dvh; display: flex; flex-direction: column; padding-top: env(s
 .search::placeholder { color: inherit; opacity: 0.75; }
 .results { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .total { padding: 0 20px 6px; font-weight: 700; font-size: 16px; }
+.worth { margin-top: -6px; padding-bottom: 10px; }
 .no-matches { justify-content: flex-start; }
 
 /* Crate */

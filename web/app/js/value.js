@@ -47,7 +47,25 @@ export function parseAmount(text) {
   return number <= 10_000_000 ? number : NaN;
 }
 
-export const formatAmount = (value, currency) => new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(value);
+export const formatAmount = (value, currency, options) =>
+  new Intl.NumberFormat(undefined, { style: 'currency', currency, ...options }).format(value);
+
+/** Such as "Worth about £320, 3 not valued". Empty until a record has a value. */
+export function totalText(records, first) {
+  const sums = new Map();
+  let unvalued = 0;
+  for (const { value, valueCurrency } of records) {
+    // Added in pennies, so they don't drift.
+    if (Number.isFinite(value)) sums.set(valueCurrency, (sums.get(valueCurrency) ?? 0) + Math.round(value * 100));
+    else unvalued += 1;
+  }
+  if (!sums.size) return '';
+  // Each currency is added up apart, with the chosen one first.
+  const total = [...sums].sort(([a], [b]) => (b === first) - (a === first) || a.localeCompare(b))
+    .map(([currency, pennies]) => formatAmount(pennies / 100, currency, { trailingZeroDisplay: 'stripIfInteger' }))
+    .join(' + ');
+  return `Worth about ${total}${unvalued ? `, ${unvalued} not valued` : ''}`;
+}
 
 /** Such as "Vinyl NM, sleeve VG+". Empty when neither is graded. */
 export function conditionText({ vinylCondition, sleeveCondition }) {

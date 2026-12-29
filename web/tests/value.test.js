@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { applyDraft, canSave, cleanRecord, newRecord } from '../app/js/records.js';
-import { conditionText, discogsSearch, parseAmount, usualCurrency } from '../app/js/value.js';
+import { conditionText, discogsSearch, formatAmount, parseAmount, totalText, usualCurrency } from '../app/js/value.js';
 
 const draft = (changes) => ({
   artist: 'Artist', title: 'Title', year: '', label: '', catalogueNumber: '', format: '', barcode: '', vinyl: '', notes: '',
@@ -53,6 +53,18 @@ test('condition reads well with only one grade', () => {
 
 test('the first currency comes from where the device is set to', () => {
   assert.deepEqual(['en-GB', 'en-US', 'fr-FR', 'ja', 'not a place'].map(usualCurrency), ['GBP', 'USD', 'EUR', 'JPY', 'GBP']);
+});
+
+test('the total adds each currency apart and counts records with no value', () => {
+  const worth = (value, valueCurrency = 'GBP') => ({ value, valueCurrency });
+  const whole = (amount, currency) => formatAmount(amount, currency, { trailingZeroDisplay: 'stripIfInteger' });
+  assert.equal(totalText([worth(0.1), worth(0.2)], 'GBP'), `Worth about ${whole(0.3, 'GBP')}`);
+  assert.equal(
+    totalText([worth(45, 'USD'), worth(300), worth(20), {}, { value: null }], 'USD'),
+    `Worth about ${whole(45, 'USD')} + ${whole(320, 'GBP')}, 2 not valued`,
+  );
+  assert.equal(totalText([{}, newRecord()], 'GBP'), '');
+  assert.equal(totalText([], 'GBP'), '');
 });
 
 test('Discogs is searched by barcode, or by name without one', () => {

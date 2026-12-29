@@ -24,6 +24,8 @@ Searching by photo reads the words on the sleeve or label. It doesn't recognise 
 
 Each record can have a grade for its vinyl and sleeve, and a median value. The value is typed in: Discogs lists the median under Statistics on a record's page, but doesn't give it out to apps, so the editor has a button that searches Discogs for the record. The currency is chosen in Settings, under the **⋯** button. Each value keeps the currency it was entered in, and nothing is converted.
 
+The total for the collection shows under **Library**, with how many records have no value. Different currencies are added up apart.
+
 ## Run it on a computer
 
 There's nothing to install or build. In this folder, `npm start` serves the app at http://localhost:8000, and `npm test` runs the tests. They need Python 3 and Node 22.

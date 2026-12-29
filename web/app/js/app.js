@@ -10,7 +10,7 @@ import { SORTS, searchRecords, sortRecords } from './records.js';
 import { addSamples } from './samples.js';
 import { allRecords, deleteRecords, loadPhoto, loadThumb, saveRecord } from './store.js';
 import { count, h, icon, openDialog } from './ui.js';
-import { CURRENCIES, chooseCurrency, chosenCurrency, currencyName } from './value.js';
+import { CURRENCIES, chooseCurrency, chosenCurrency, currencyName, totalText } from './value.js';
 import { openVersions } from './versions.js';
 import { wallView } from './wall.js';
 
@@ -44,8 +44,11 @@ function show() {
   // Safari and the Home Screen don't share what they've saved.
   const hint = isApple && !isOnHomeScreen && search === null && h('p', { class: 'hint' },
     'Tap Share, then Add to Home Screen, before adding records. Ones you add here in Safari won’t appear in the Home Screen app.');
+  // Under the title, where it has the whole width.
+  const total = search === null && totalText(records, chosenCurrency());
   main.replaceChildren(...[
     search === null ? titleBar() : searchBar(),
+    total && h('p', { class: 'total worth' }, total),
     records.length > 0 && h('div', { class: 'modes', role: 'group', 'aria-label': 'Library view' },
       Object.entries(MODES).map(([value, { name }]) => pill(name, value === mode, () => {
         mode = value;
@@ -209,7 +212,11 @@ function openMenu() {
   const samples = records.filter((record) => record.isSample);
   const own = records.filter((record) => !record.isSample);
   const sorting = h('select', { id: 'sort', onchange: () => sortBy(sorting.value) }, Object.entries(SORTS).map(([value, name]) => h('option', { value, selected: value === sort }, name)));
-  const currency = h('select', { id: 'currency', 'aria-describedby': 'currency-note', onchange: () => chooseCurrency(currency.value) },
+  const currency = h('select', { id: 'currency', 'aria-describedby': 'currency-note', onchange: () => {
+    chooseCurrency(currency.value);
+    // The total lists this currency first.
+    show();
+  } },
     CURRENCIES.map((code) => h('option', { value: code, selected: code === chosenCurrency() }, currencyName(code))));
 
   // Made ahead of time, as iPhones only allow sharing straight after a tap.
