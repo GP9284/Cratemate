@@ -23,8 +23,9 @@ struct StoredImage: Equatable, Sendable {
 
     /// Works away from the main thread. Location and other hidden details in
     /// the original are not kept.
-    init(compressing original: Data) async throws {
-        (data, mainColor) = try await Self.onQueue { try Self.compress(original) }
+    /// - Parameter square: Cuts a square from the middle, this much of the shorter side wide.
+    init(compressing original: Data, croppedToSquare square: Double? = nil) async throws {
+        (data, mainColor) = try await Self.onQueue { try Self.compress(original, square: square) }
     }
 
     /// A small copy to show on screen before the image has been saved.
@@ -45,9 +46,18 @@ struct StoredImage: Equatable, Sendable {
         }
     }
 
-    private static func compress(_ original: Data) throws -> (Data, MainColor?) {
-        guard let image = ImageCoding.decode(original, maxPixels: maxPixels) else {
+    private static func compress(_ original: Data, square: Double?) throws -> (Data, MainColor?) {
+        // Decoded larger when it's going to be cut down, to keep the detail.
+        guard var image = ImageCoding.decode(original, maxPixels: square == nil ? maxPixels : maxPixels * 4 / 3) else {
             throw Failure.unreadable
+        }
+        if let square {
+            let side = (Double(min(image.width, image.height)) * square).rounded(.down)
+            let middle = CGRect(
+                x: (Double(image.width) - side) / 2, y: (Double(image.height) - side) / 2, width: side, height: side
+            ).integral
+            guard let cropped = image.cropping(to: middle) else { throw Failure.unreadable }
+            image = cropped
         }
         guard let data = ImageCoding.encode(image, quality: 0.8) else {
             throw Failure.couldNotCompress
