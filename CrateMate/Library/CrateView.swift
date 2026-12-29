@@ -7,100 +7,17 @@ struct CrateView: View {
     let place: LibraryPlace
     let open: (Record) -> Void
 
-    /// Which sleeve is in front. Between two whole numbers, one is falling forward.
-    @State private var position: Double
-    /// Where the current drag began.
-    @State private var dragStart: Double?
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    init(records: [Record], place: LibraryPlace, open: @escaping (Record) -> Void) {
-        self.records = records
-        self.place = place
-        self.open = open
-        _position = State(initialValue: Double(place.index(in: records) ?? 0))
-    }
-
-    private var index: Int { CrateMotion.clamp(Int(position.rounded()), count: records.count) }
-
     var body: some View {
-        if !records.isEmpty {
-            VStack(spacing: 0) {
-                stack
-                CrateFront(
-                    record: records[index],
-                    previous: index > 0 ? { move(to: index - 1) } : nil,
-                    next: index < records.count - 1 ? { move(to: index + 1) } : nil,
-                    pullOut: { open(records[index]) }
-                )
-            }
-            .onChange(of: index, initial: true) { place.recordID = records[index].persistentModelID }
-            // Adding, deleting or sorting can move the current record.
-            .onChange(of: records) {
-                position = Double(place.index(in: records) ?? index)
-            }
+        FlickBrowser(records: records, place: place, direction: .down, open: open) { flick in
+            CrateStack(position: flick.position, records: records, reduceMotion: flick.reduceMotion, tap: flick.tap)
+        } controls: { flick in
+            CrateFront(
+                record: records[flick.index],
+                previous: flick.index > 0 ? { flick.move(flick.index - 1) } : nil,
+                next: flick.index < records.count - 1 ? { flick.move(flick.index + 1) } : nil,
+                pullOut: { open(records[flick.index]) }
+            )
         }
-    }
-
-    private var stack: some View {
-        CrateStack(position: position, records: records, reduceMotion: reduceMotion) { tapped in
-            if tapped == index { open(records[tapped]) } else { move(to: tapped) }
-        }
-        .contentShape(Rectangle())
-        .gesture(
-            DragGesture(minimumDistance: 7)
-                .onChanged { drag in
-                    let start = dragStart ?? position
-                    dragStart = start
-                    let moved = CrateMotion.position(from: start, drag: drag.translation.height, count: records.count)
-                    position = reduceMotion ? moved.rounded() : moved
-                }
-                .onEnded { drag in
-                    let start = dragStart ?? position
-                    dragStart = nil
-                    move(to: CrateMotion.landing(from: start, predictedDrag: drag.predictedEndTranslation.height, count: records.count))
-                }
-        )
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(records[index].title), \(records[index].artist)")
-        .accessibilityValue("\(index + 1) of \(records.count)")
-        .accessibilityHint("Opens the record. Swipe up or down to flick through.")
-        .accessibilityAddTraits(.isButton)
-        .accessibilityAction { open(records[index]) }
-        .accessibilityAdjustableAction { direction in
-            switch direction {
-            case .increment: move(to: index + 1)
-            case .decrement: move(to: index - 1)
-            @unknown default: break
-            }
-        }
-    }
-
-    private func move(to target: Int) {
-        let target = CrateMotion.clamp(target, count: records.count)
-        // Longer flicks take a little longer, so the sleeves can be seen going past.
-        let duration = min(0.38 + abs(Double(target) - position) * 0.03, 1)
-        withAnimation(reduceMotion ? nil : .timingCurve(0.2, 0.8, 0.3, 1, duration: duration)) {
-            position = Double(target)
-        }
-    }
-}
-
-/// How dragging moves through the crate.
-enum CrateMotion {
-    /// How far to drag for one sleeve.
-    static let dragPerSleeve = 80.0
-
-    static func clamp(_ index: Int, count: Int) -> Int {
-        max(0, min(count - 1, index))
-    }
-
-    static func position(from start: Double, drag: Double, count: Int) -> Double {
-        max(0, min(Double(count - 1), start + drag / dragPerSleeve))
-    }
-
-    /// Where to settle once the thumb lifts. A faster flick is predicted to travel further.
-    static func landing(from start: Double, predictedDrag: Double, count: Int) -> Int {
-        clamp(Int(position(from: start, drag: predictedDrag, count: count).rounded()), count: count)
     }
 }
 

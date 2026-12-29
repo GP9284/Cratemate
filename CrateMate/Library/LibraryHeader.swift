@@ -90,8 +90,10 @@ struct LibraryHeader: View {
             Text(title)
                 .font(.text(size: 16, bold: true))
                 .lineLimit(1)
-                .fixedSize()
-                .padding(.horizontal, 13)
+                // The switch shares out the width, so its text may have to shrink.
+                .minimumScaleFactor(fillsWidth ? 0.6 : 1)
+                .fixedSize(horizontal: !fillsWidth, vertical: false)
+                .padding(.horizontal, fillsWidth ? 6 : 13)
                 .frame(maxWidth: fillsWidth ? .infinity : nil, minHeight: 44)
                 .foregroundStyle(isChosen ? colors.chosenInk : colors.ink)
                 .background(isChosen ? colors.chosen : .clear, in: .capsule)

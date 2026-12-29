@@ -5,18 +5,36 @@ import Testing
 
 @MainActor
 struct CrateTests {
-    @Test func draggingDownMovesDeeperIntoTheCrate() {
-        #expect(CrateMotion.position(from: 3, drag: 80, count: 10) == 4)
-        #expect(CrateMotion.position(from: 3, drag: -40, count: 10) == 2.5)
+    @Test func draggingMovesThroughTheRecords() {
+        #expect(FlickDirection.down.records(for: CGSize(width: 500, height: 80)) == 1)
+        #expect(FlickDirection.left.records(for: CGSize(width: -150, height: 500)) == 2)
+        #expect(FlickMotion.position(from: 3, moved: -0.5, count: 10) == 2.5)
     }
 
     @Test func fasterFlicksGoFurtherAndStopAtTheEnds() {
-        #expect(CrateMotion.landing(from: 3, predictedDrag: 100, count: 100) == 4)
-        #expect(CrateMotion.landing(from: 3, predictedDrag: 1600, count: 100) == 23)
-        #expect(CrateMotion.landing(from: 3, predictedDrag: 99_999, count: 100) == 99)
-        #expect(CrateMotion.landing(from: 3, predictedDrag: -99_999, count: 100) == 0)
+        #expect(FlickMotion.landing(from: 3, moved: 1.2, count: 100) == 4)
+        #expect(FlickMotion.landing(from: 3, moved: 20, count: 100) == 23)
+        #expect(FlickMotion.landing(from: 3, moved: 9999, count: 100) == 99)
+        #expect(FlickMotion.landing(from: 3, moved: -9999, count: 100) == 0)
         // A slow, short drag settles back.
-        #expect(CrateMotion.landing(from: 3, predictedDrag: 20, count: 100) == 3)
+        #expect(FlickMotion.landing(from: 3, moved: 0.3, count: 100) == 3)
+    }
+
+    @Test func coverFlowTiltsBothSidesTheSameWay() {
+        /// Where a point on a 100-point cover is drawn, measured from the middle.
+        func x(_ x: CGFloat, distance: Double, reduceMotion: Bool = false) -> CGFloat {
+            let transform = CoverFlowStage.transform(distance: distance, side: 100, reduceMotion: reduceMotion)
+            let width = x * transform.m14 + transform.m44
+            return (x * transform.m11 + transform.m41) / width - 50
+        }
+        #expect(abs(x(0, distance: 0) + 50) < 0.001 && abs(x(100, distance: 0) - 50) < 0.001)
+        #expect(abs(x(50, distance: 1) + x(50, distance: -1)) < 0.001)
+        #expect(x(50, distance: 1) > 40)
+        #expect(x(50, distance: 2) > x(50, distance: 1))
+        // Tilted covers look narrower than flat ones.
+        let tilted = x(100, distance: 1) - x(0, distance: 1)
+        let flat = x(100, distance: 1, reduceMotion: true) - x(0, distance: 1, reduceMotion: true)
+        #expect(tilted > 0 && tilted < flat * 0.6)
     }
 
     @Test(arguments: [(2, false), (3, false), (3, true), (4, true)])
@@ -127,5 +145,57 @@ struct CrateTests {
 
     private func wait(until condition: () -> Bool) async throws {
         for _ in 0..<50 where !condition() { try await Task.sleep(for: .milliseconds(100)) }
+    }
+
+    // Temporary: prints small pictures of the library, to check how it looks.
+    @Test func photographTheLibrary() async throws {
+        let library = try await SampleLibrary(recordCount: 60)
+        let context = library.container.mainContext
+        let names = [("Night Ferry", "The Harbour Lights"), ("Slow Machines", "Otto Vale"), ("The Rise and Fall of a Glass Orchard", "Ines Moreau and the Wolves"), ("Concrete Garden", "Block Nine"), ("Low Tide Radio", "Marlow Keys"), ("Paper Tigers", "June"), ("Halfway Moon", "The Quiet Hours")]
+        for (index, name) in names.enumerated() {
+            let record = Record(title: name.0, artist: name.1)
+            record.year = 1970 + index
+            record.dateAdded = Date(timeIntervalSince1970: 9e9 - Double(index))
+            context.insert(record)
+        }
+        try context.save()
+        let sorted = LibrarySort.newest.sort(try context.fetch(FetchDescriptor<Record>()))
+        let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+        let defaults = UserDefaults.standard
+        defaults.set("newest", forKey: "librarySort")
+
+        func photograph(_ name: String, _ view: some View, _ style: UIUserInterfaceStyle, _ size: DynamicTypeSize = .large) async throws {
+            let window = UIWindow(windowScene: scene)
+            window.overrideUserInterfaceStyle = style
+            window.rootViewController = UIHostingController(rootView: view
+                .dynamicTypeSize(size).modelContainer(library.container).environment(\.thumbnails, library.thumbnails))
+            window.makeKeyAndVisible()
+            try await Task.sleep(for: .seconds(4))
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = 1
+            let data = UIGraphicsImageRenderer(bounds: window.bounds, format: format).jpegData(withCompressionQuality: 0.6) { _ in
+                window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+            }.base64EncodedString()
+            var index = 0, rest = Substring(data)
+            while !rest.isEmpty {
+                print("PHOTO \(name) \(index) \(rest.prefix(2000)) END")
+                rest = rest.dropFirst(2000)
+                index += 1
+            }
+            window.isHidden = true
+        }
+
+        defaults.set("coverFlow", forKey: "libraryMode")
+        func at(_ index: Int) -> LibraryPlace { LibraryPlace(recordID: sorted[index].persistentModelID) }
+        try await photograph("1-dark", LibraryView(place: at(4)), .dark)
+        try await photograph("2-light", LibraryView(place: at(12)), .light)
+        try await photograph("3-largetext", LibraryView(place: at(2)), .light, .accessibility3)
+        try await photograph("4-moving", CoverFlowStage(position: 3.4, records: sorted, reduceMotion: false) { _ in }
+            .frame(height: 460).background(LibraryColors.coverFlow.background), .dark)
+        try await photograph("5-reduced", CoverFlowStage(position: 3, records: sorted, reduceMotion: true) { _ in }
+            .frame(height: 460).background(LibraryColors.coverFlow.background), .dark)
+        defaults.set("crate", forKey: "libraryMode")
+        try await photograph("6-crate", LibraryView(place: at(3)), .dark)
+        for key in ["libraryMode", "librarySort"] { defaults.removeObject(forKey: key) }
     }
 }

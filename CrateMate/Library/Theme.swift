@@ -43,6 +43,14 @@ struct LibraryColors {
         chosen: .wood,
         chosenInk: .woodInk
     )
+
+    static let coverFlow = LibraryColors(
+        background: Color(light: 0xFBEAF1, dark: 0x1F1024),
+        control: Color(light: 0xF1D0DE, dark: 0x3B2340),
+        ink: Color(light: 0x2A1230, dark: 0xFFFFFF),
+        chosen: Color(light: 0xB4326B, dark: 0xF59BB6),
+        chosenInk: Color(light: 0xFFFFFF, dark: 0x2A1230)
+    )
 }
 
 extension Color {
