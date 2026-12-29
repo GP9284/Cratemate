@@ -18,13 +18,16 @@ struct RecordEditor: View {
     @State private var isConfirmingDelete = false
     @State private var problem: String?
 
-    @Query(sort: \Crate.order) private var crates: [Crate]
+    @Query(sort: [SortDescriptor(\Crate.order), SortDescriptor(\Crate.name)]) private var crates: [Crate]
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
 
-    /// - Parameter record: The record to edit. Leave out to add a new one.
-    init(record: Record? = nil) {
-        let draft = record.map(RecordDraft.init) ?? RecordDraft()
+    /// - Parameters:
+    ///   - record: The record to edit. Leave out to add a new one.
+    ///   - crate: Where a new record goes, unless it's switched off before saving.
+    init(record: Record? = nil, crate: Crate? = nil) {
+        var draft = record.map(RecordDraft.init) ?? RecordDraft()
+        if record == nil, let crate { draft.crateIDs = [crate.persistentModelID] }
         self.record = record
         original = draft
         savedCoverID = record?.cover?.imageID
@@ -239,16 +242,11 @@ struct RecordEditor: View {
     }
 
     private func addCrate() {
-        let name = newCrateName.trimmed
-        guard !name.isEmpty else { return }
-        let crate = Crate(name: name, order: (crates.map(\.order).max() ?? -1) + 1)
-        context.insert(crate)
         do {
-            // Saving gives the crate its permanent ID, which the draft remembers.
-            try context.save()
+            // It's saved straight away, so the draft can remember its permanent ID.
+            guard let crate = try Crate.add(named: newCrateName, in: context) else { return }
             draft.crateIDs.insert(crate.persistentModelID)
         } catch {
-            context.rollback()
             problem = String(localized: "The crate couldn't be added. \(error.localizedDescription)")
         }
     }

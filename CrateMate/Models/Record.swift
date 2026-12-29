@@ -53,13 +53,7 @@ extension Record {
 
     /// Deletes the record and its photos. Its crates are kept.
     func deleteFromLibrary(in context: ModelContext) throws {
-        context.delete(self)
-        do {
-            try context.save()
-        } catch {
-            context.rollback()
-            throw error
-        }
+        try context.saveOrUndo { context.delete(self) }
     }
 
     var sleeveCondition: Condition? {
