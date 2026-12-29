@@ -73,43 +73,10 @@ struct CrateTests {
     }
 }
 
-/// These put a window on the screen, so they take turns. One covered by another may not scroll.
+/// These put a window on the screen, so they take turns.
 @MainActor
 @Suite(.serialized)
 struct WallOnScreenTests {
-    // Temporary: finds out when scrolling doesn't run.
-    @Test(arguments: 0..<12) func diagnoseScrolling(run: Int) async throws {
-        let container = try ModelContainer(
-            for: Record.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
-        )
-        let records = (0..<100).map { Record(title: "Record \($0)", artist: "") }
-        for record in records { container.mainContext.insert(record) }
-        try container.mainContext.save()
-        let place = LibraryPlace(recordID: records[40].persistentModelID)
-        let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
-        let window = UIWindow(windowScene: scene)
-        window.rootViewController = UIHostingController(
-            rootView: WallView(records: records, sort: .artist, columns: 4, place: place) { _ in }
-        )
-        window.makeKeyAndVisible()
-        defer { window.isHidden = true }
-        let start = ContinuousClock.now
-        try await wait { top(of: window) > 900 }
-        let opened = ContinuousClock.now - start
-        // Odd runs give the jump time to settle.
-        if run % 2 == 1 { try await Task.sleep(for: .seconds(1)) }
-        let before = scene.activationState.rawValue
-        let scrollView = try #require(findScrollView(in: window))
-        scrollView.setContentOffset(CGPoint(x: 0, y: -scrollView.adjustedContentInset.top), animated: true)
-        var tops: [Int] = []
-        for _ in 0..<20 {
-            try await Task.sleep(for: .milliseconds(100))
-            tops.append(Int(top(of: window)))
-        }
-        let same = findScrollView(in: window) === scrollView
-        print("DIAG run \(run) opened \(opened) active \(before)->\(scene.activationState.rawValue) same \(same) place \(place.index(in: records) ?? -1) tops \(tops)")
-    }
-
     @Test func wallOpensAtYourPlaceAndFollowsScrolling() async throws {
         let container = try ModelContainer(
             for: Record.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
@@ -134,7 +101,14 @@ struct WallOnScreenTests {
 
         let scrollView = try #require(findScrollView(in: window))
         // Scrolling back to the top leaves record 40 behind. The place is then a record that can be seen.
-        scrollView.setContentOffset(CGPoint(x: 0, y: -scrollView.adjustedContentInset.top), animated: true)
+        // One request can be dropped while the app is still launching, so this asks again, as a person would.
+        var requests = 0
+        while top(of: window) > expected - 2, requests < 10 {
+            requests += 1
+            scrollView.setContentOffset(CGPoint(x: 0, y: -scrollView.adjustedContentInset.top), animated: true)
+            try await Task.sleep(for: .milliseconds(500))
+        }
+        print("The Wall scrolled after \(requests) request(s)")
         try await wait { top(of: window) < 1 && place.index(in: records) != 40 }
         #expect(top(of: window) < 1)
         let rowsOnScreen = Int(window.bounds.height / (window.bounds.width / 4))
