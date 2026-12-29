@@ -1,0 +1,141 @@
+import SwiftData
+import SwiftUI
+import Testing
+@testable import CrateMate
+
+@MainActor
+struct ScanTests {
+    private let container: ModelContainer
+    private var context: ModelContext { container.mainContext }
+
+    init() throws {
+        container = try ScreenLibrary.make()
+    }
+
+    private func image(_ color: UIColor = .red) async throws -> StoredImage {
+        try await StoredImage(compressing: TestImage.jpeg(width: 100, height: 100, color: color))
+    }
+
+    private func subjects(_ flow: ScanFlow) -> [PhotoSubject] { flow.shots.map(\.subject) }
+
+    @Test func goesFrontBackThenAsManyInsidesAsWanted() async throws {
+        let image = try await image()
+        var flow = ScanFlow()
+        for step in [ScanFlow.Step.front, .back, .inside, .inside] {
+            #expect(flow.step == step)
+            flow.take(image, preview: UIImage())
+            #expect(flow.pending != nil)
+            flow.keep()
+        }
+        #expect(!flow.isSummary)
+        flow.moveOn()
+        #expect(flow.isSummary)
+        #expect(subjects(flow) == [.front, .back, .inside, .inside])
+    }
+
+    @Test func anySideCanBeSkippedAndAPhotoTakenAgainBeforeUsingIt() async throws {
+        let image = try await image()
+        var flow = ScanFlow()
+        flow.moveOn()
+        flow.take(image, preview: UIImage())
+        flow.retake()
+        #expect(flow.pending == nil && flow.shots.isEmpty && flow.step == .back)
+        flow.take(image, preview: UIImage())
+        flow.keep()
+        flow.moveOn()
+        #expect(flow.isSummary)
+        #expect(subjects(flow) == [.back])
+    }
+
+    @Test func photosCanBeTakenAgainAddedAndRemovedFromTheSummary() async throws {
+        let red = try await image(), blue = try await image(.blue)
+        var flow = ScanFlow()
+        for _ in 0..<2 {
+            flow.take(red, preview: UIImage())
+            flow.keep()
+        }
+        flow.moveOn()
+
+        flow.retake(flow.shots[0])
+        #expect(!flow.isSummary && flow.step == .front)
+        flow.take(blue, preview: UIImage())
+        flow.keep()
+        #expect(flow.isSummary)
+        #expect(subjects(flow) == [.front, .back])
+        #expect(flow.shots[0].image == blue)
+
+        flow.add(.inside)
+        flow.take(red, preview: UIImage())
+        flow.keep()
+        #expect(flow.isSummary)
+        #expect(subjects(flow) == [.front, .back, .inside])
+
+        // Changing your mind keeps what was there.
+        flow.retake(flow.shots[1])
+        flow.moveOn()
+        #expect(flow.isSummary && flow.shots.count == 3)
+        flow.remove(flow.shots[0])
+        #expect(subjects(flow) == [.back, .inside])
+    }
+
+    @Test func aScannedFrontBecomesTheCoverOnlyIfThereIsNone() async throws {
+        let red = try await image(), blue = try await image(.blue)
+        var draft = RecordDraft()
+        draft.title = "Dummy"
+        draft.artist = "Portishead"
+        draft.scans = [Scan(subject: .back, image: blue), Scan(subject: .front, image: red)]
+        let record = try draft.save(to: nil, in: context)
+        #expect(record.cover?.imageData == red.data)
+        #expect(record.photoSummary == "Front, back")
+
+        try context.saveOrUndo { record.add([Scan(subject: .front, image: blue), Scan(subject: .inside, image: blue), Scan(subject: .inside, image: blue)]) }
+        #expect(record.cover?.imageData == red.data)
+        #expect(record.photoSummary == "2 front, back, 2 inside")
+        #expect(Set((record.photos ?? []).map(\.order)).count == 5)
+    }
+
+    @Test func aChosenCoverStaysAheadOfAScannedFront() async throws {
+        let red = try await image(), blue = try await image(.blue)
+        var draft = RecordDraft()
+        draft.title = "Dummy"
+        draft.artist = "Portishead"
+        draft.cover = .new(red)
+        draft.scans = [Scan(subject: .front, image: blue)]
+        let record = try draft.save(to: nil, in: context)
+        #expect(record.cover?.imageData == red.data)
+        #expect((record.photos ?? []).count == 2)
+    }
+
+    @Test func aCoverOnItsOwnIsNotListed() async throws {
+        let record = Record(title: "Dummy", artist: "Portishead")
+        context.insert(record)
+        #expect(record.photoSummary.isEmpty)
+        record.add([Scan(subject: .front, image: try await image())])
+        #expect(record.photoSummary.isEmpty)
+    }
+
+    @Test func scansAreCutToTheGuide() async throws {
+        let original = TestImage.rotatedPhotoWithLocation(width: 1600, height: 1200)
+        let cut = try await StoredImage(compressing: original, croppedToSquare: 0.9)
+        let picture = try #require(ImageCoding.decode(cut.data, maxPixels: StoredImage.maxPixels))
+        #expect(picture.width == 1080 && picture.height == 1080)
+
+        // Big camera photos keep their detail.
+        let large = try await StoredImage(compressing: TestImage.jpeg(width: 4032, height: 3024), croppedToSquare: 0.92)
+        let largePicture = try #require(ImageCoding.decode(large.data, maxPixels: StoredImage.maxPixels))
+        #expect(largePicture.width > 2700 && largePicture.width <= StoredImage.maxPixels)
+    }
+
+    @Test func theSimulatorHasNoCamera() async {
+        let camera = BackCamera()
+        #expect(await camera.start() == .unavailable)
+        await #expect(throws: CameraNotReady.self) { try await camera.capture() }
+        camera.stop()
+    }
+
+    /// Without this the app crashes when it asks for the camera.
+    @Test func saysWhyItWantsTheCamera() {
+        let reason = Bundle.main.object(forInfoDictionaryKey: "NSCameraUsageDescription") as? String
+        #expect(reason?.isEmpty == false)
+    }
+}

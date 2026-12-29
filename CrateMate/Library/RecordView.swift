@@ -11,6 +11,9 @@ struct RecordView: View {
     @State private var isChoosingCrates = false
     @State private var isConfirmingDelete = false
     @State private var isSharing = false
+    @State private var isScanning = false
+    @State private var problem: String?
+    @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -43,6 +46,10 @@ struct RecordView: View {
         .sheet(isPresented: $isEditing) { RecordEditor(record: record) }
         .sheet(isPresented: $isChoosingCrates) { RecordCratesView(record: record) }
         .sheet(isPresented: $isSharing) { ShareRecordView(record: record) }
+        .fullScreenCover(isPresented: $isScanning) {
+            ScanView { shots in addScans(shots) }
+        }
+        .problemAlert($problem)
     }
 
     private func buttons(ink: Color) -> some View {
@@ -71,6 +78,7 @@ struct RecordView: View {
             Menu {
                 Button("Edit", systemImage: "pencil") { isEditing = true }
                 Button("Choose crates", systemImage: "shippingbox") { isChoosingCrates = true }
+                Button("Scan sleeve", systemImage: "camera") { isScanning = true }
                 Divider()
                 Button("Delete record", systemImage: "trash", role: .destructive) { isConfirmingDelete = true }
             } label: {
@@ -93,6 +101,14 @@ struct RecordView: View {
         .padding(.horizontal, 20)
         .padding(.vertical, 10)
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+    }
+
+    private func addScans(_ shots: [ScanFlow.Shot]) {
+        do {
+            try context.saveOrUndo { record.add(shots.map { Scan(subject: $0.subject, image: $0.image) }) }
+        } catch {
+            problem = String(localized: "The photos couldn't be saved. \(error.localizedDescription)")
+        }
     }
 
     private var title: some View {
@@ -168,6 +184,7 @@ struct RecordDetail: Identifiable, Equatable {
             RecordDetail(name: String(localized: "Genres"), value: record.genres.joined(separator: ", ")),
             RecordDetail(name: String(localized: "Barcode"), value: record.barcode),
             RecordDetail(name: String(localized: "Crates"), value: crates.joined(separator: ", ")),
+            RecordDetail(name: String(localized: "Photos"), value: record.photoSummary),
         ].filter { !$0.value.isEmpty }
     }
 

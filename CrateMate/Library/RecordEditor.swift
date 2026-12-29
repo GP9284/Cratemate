@@ -13,6 +13,8 @@ struct RecordEditor: View {
     @State private var newCover: UIImage?
     @State private var isLoadingCover = false
     @State private var isConfirmingDiscard = false
+    @State private var isScanning = false
+    @State private var scannedFront: UIImage?
     @State private var problem: String?
 
     @Environment(\.modelContext) private var context
@@ -83,6 +85,12 @@ struct RecordEditor: View {
         // Swiping down can't show a warning, so it's off while there's something to lose.
         .interactiveDismissDisabled(hasChanges)
         .task(id: pickedPhoto) { await loadPickedPhoto() }
+        .fullScreenCover(isPresented: $isScanning) {
+            ScanView { shots in
+                draft.scans += shots.map { Scan(subject: $0.subject, image: $0.image) }
+                scannedFront = scannedFront ?? shots.first { $0.subject == .front }?.preview
+            }
+        }
         .problemAlert($problem)
     }
 
@@ -110,6 +118,13 @@ struct RecordEditor: View {
                     draft.cover = savedCoverID == nil ? .unchanged : .removed
                 }
             }
+            Button("Scan the sleeve") { isScanning = true }
+            if !draft.scans.isEmpty {
+                Button("Remove scanned photos (\(draft.scans.count))", role: .destructive) {
+                    draft.scans = []
+                    scannedFront = nil
+                }
+            }
         }
     }
 
@@ -118,6 +133,11 @@ struct RecordEditor: View {
             ProgressView()
         } else if case .new = draft.cover, let newCover {
             Image(uiImage: newCover)
+                .resizable()
+                .scaledToFit()
+        } else if !hasCover, let scannedFront {
+            // A scanned front becomes the cover when there isn't one.
+            Image(uiImage: scannedFront)
                 .resizable()
                 .scaledToFit()
         } else {
