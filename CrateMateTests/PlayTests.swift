@@ -121,6 +121,17 @@ final class PlayTests {
         #expect(PlayMonth.group(Array(plays), calendar: calendar).map(\.plays.count) == [1, 2, 1])
     }
 
+    @Test func aDeletedPlayCanStillBeDrawn() throws {
+        let record = try addRecord()
+        let play = try record.logPlay(of: ["A"], in: context)
+        try play.deleteFromHistory(in: context)
+
+        // Any of these would crash if it read the play.
+        _ = PlayRow(play: play, showsRecord: true).body
+        _ = PlayEditor(play: play)
+        #expect(PlayTotals([play]).count(for: record) == 0)
+    }
+
     /// Screens stay open while plays come and go.
     @Test func openHistoryFollowsChanges() async throws {
         let library = try ScreenLibrary.make()

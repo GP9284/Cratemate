@@ -29,6 +29,17 @@ struct PlayEditor: View {
 
     /// Changes a play. Its record may have been deleted.
     init(play: Play) {
+        // The sheet is made again while it closes after deleting its play.
+        guard !play.isGone else {
+            record = nil
+            self.play = play
+            title = ""
+            offered = []
+            saved = { _ in }
+            _date = State(initialValue: .now)
+            _sides = State(initialValue: [])
+            return
+        }
         record = play.record
         self.play = play
         title = play.shownTitle
