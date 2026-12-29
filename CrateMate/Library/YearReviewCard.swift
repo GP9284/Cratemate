@@ -24,19 +24,18 @@ struct YearReviewCard: View {
 
     /// Fills the screen behind the card, matching the cover where there is one.
     static func color(of card: YearReview.Card) -> MainColor {
-        let color = switch card {
-        case .totals: 0x1F2A44
-        case .topRecord(let played): return color(of: played)
-        case .topSide(let side): return color(of: side.record)
-        case .topArtist: 0x5A2A6B
-        case .topGenre: 0x1D5C4D
-        case .oneSided: 0xD8432F
-        case .busiestMonth: 0xF2B632
-        case .streak: 0xEF7A29
-        case .added: 0x2F8F9D
-        case .unplayed: 0xEFE3D3
+        switch card {
+        case .totals: MainColor(rawValue: 0x1F2A44)
+        case .topRecord(let played): color(of: played)
+        case .topSide(let side): color(of: side.record)
+        case .topArtist: MainColor(rawValue: 0x5A2A6B)
+        case .topGenre: MainColor(rawValue: 0x1D5C4D)
+        case .oneSided: MainColor(rawValue: 0xD8432F)
+        case .busiestMonth: MainColor(rawValue: 0xF2B632)
+        case .streak: MainColor(rawValue: 0xEF7A29)
+        case .added: MainColor(rawValue: 0x2F8F9D)
+        case .unplayed: MainColor(rawValue: 0xEFE3D3)
         }
-        return MainColor(rawValue: color)
     }
 
     private static func color(of played: YearReview.Played) -> MainColor {
