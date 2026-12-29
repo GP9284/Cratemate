@@ -1,0 +1,72 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { applyDraft, canSave, cleanRecord, inkOn, isYearValid, mainColor, newRecord, sortRecords } from '../app/js/records.js';
+
+const draft = (changes) => ({
+  artist: 'Artist', title: 'Title', year: '', label: '', catalogueNumber: '', format: '', notes: '', ...changes,
+});
+const record = (changes) => ({ ...newRecord(), artist: 'A', title: 'T', ...changes });
+const titles = (records) => records.map((r) => r.title);
+
+test('a record needs an artist and a title', () => {
+  assert.ok(canSave(draft()));
+  assert.ok(!canSave(draft({ artist: '  ' })));
+  assert.ok(!canSave(draft({ title: '' })));
+});
+
+test('a year is optional, but has to be four digits', () => {
+  for (const year of ['', ' ', '1979', ' 1979 ']) assert.ok(isYearValid(year), year);
+  for (const year of ['79', '19790', '0979', 'abcd', '1e10', '-197']) assert.ok(!isYearValid(year), year);
+});
+
+test('saving trims the details and keeps the rest of the record', () => {
+  const before = record({ coverID: 'cover', isSample: true });
+  const after = applyDraft(before, draft({ title: ' New ', year: ' 1979 ' }));
+  assert.equal(after.title, 'New');
+  assert.equal(after.year, 1979);
+  assert.equal(after.coverID, 'cover');
+  assert.equal(after.id, before.id);
+  assert.equal(after.isSample, false);
+});
+
+test('sorting by artist ignores "The", capitals and accents', () => {
+  const sorted = sortRecords([
+    record({ artist: 'Carol', title: '3' }), record({ artist: 'The Beats', title: '2' }), record({ artist: 'ábel', title: '1' }),
+  ], 'artist');
+  assert.deepEqual(titles(sorted), ['1', '2', '3']);
+});
+
+test('records without a year or cover go last, and ties go by title', () => {
+  const records = [
+    record({ title: 'None' }), record({ title: 'B', year: 1970, coverColor: 0x0000ff }),
+    record({ title: 'A', year: 1970, coverColor: 0xff0000 }), record({ title: 'Grey', year: 1999, coverColor: 0x808080 }),
+  ];
+  assert.deepEqual(titles(sortRecords(records, 'year')), ['A', 'B', 'Grey', 'None']);
+  assert.deepEqual(titles(sortRecords(records, 'color')), ['A', 'B', 'Grey', 'None']);
+});
+
+test('the newest record comes first', () => {
+  const records = [record({ title: 'Old', dateAdded: 1 }), record({ title: 'New', dateAdded: 2 })];
+  assert.deepEqual(titles(sortRecords(records, 'newest')), ['New', 'Old']);
+});
+
+test('the main colour is the most common one', () => {
+  const pixel = (r, g, b, a = 255) => [r, g, b, a];
+  assert.equal(mainColor([...pixel(255, 0, 0), ...pixel(253, 0, 0), ...pixel(0, 0, 255)]), 0xfe0000);
+  assert.equal(mainColor(pixel(255, 0, 0, 0)), null);
+});
+
+test('text is black on pale colours and white on dark ones', () => {
+  assert.equal(inkOn(0xffff00), '#000');
+  assert.equal(inkOn(0x10363e), '#fff');
+});
+
+test('records from a file only keep what is expected', () => {
+  const clean = cleanRecord({ id: '1', artist: 'A', title: 'T', year: 'soon', extra: 1, coverColor: 'red' });
+  assert.equal(clean.year, null);
+  assert.equal(clean.coverColor, null);
+  assert.ok(!('extra' in clean));
+  for (const bad of [null, 'text', {}, { id: '1', artist: 'A' }, { id: 1, artist: 'A', title: 'T' }]) {
+    assert.equal(cleanRecord(bad), null);
+  }
+});
