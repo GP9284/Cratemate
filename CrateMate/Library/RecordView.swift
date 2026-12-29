@@ -10,6 +10,7 @@ struct RecordView: View {
     @State private var isEditing = false
     @State private var isChoosingCrates = false
     @State private var isConfirmingDelete = false
+    @State private var isSharing = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -40,6 +41,7 @@ struct RecordView: View {
         .accessibilityAction(.escape) { dismiss() }
         .sheet(isPresented: $isEditing) { RecordEditor(record: record) }
         .sheet(isPresented: $isChoosingCrates) { RecordCratesView(record: record) }
+        .sheet(isPresented: $isSharing) { ShareRecordView(record: record) }
     }
 
     private func buttons(ink: Color) -> some View {
@@ -56,6 +58,15 @@ struct RecordView: View {
             }
             .buttonStyle(.plain)
             Spacer()
+            Button { isSharing = true } label: {
+                Image(systemName: "square.and.arrow.up")
+                    .font(.system(size: 18, weight: .bold))
+                    .frame(width: 44, height: 44)
+                    .overlay { Circle().strokeBorder(ink, lineWidth: 2) }
+                    .contentShape(.circle)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Share")
             Menu {
                 Button("Edit", systemImage: "pencil") { isEditing = true }
                 Button("Choose crates", systemImage: "shippingbox") { isChoosingCrates = true }
