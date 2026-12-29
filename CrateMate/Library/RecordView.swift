@@ -77,6 +77,7 @@ struct RecordView: View {
                 Button("Edit", systemImage: "pencil") { isEditing = true }
                 Button("Choose crates", systemImage: "shippingbox") { isChoosingCrates = true }
                 Button("Scan sleeve", systemImage: "camera") { scan = ScanRequest() }
+                Button("Scan the disc", systemImage: "record.circle") { scan = ScanRequest(step: .disc) }
                 if !record.shareablePhotos.isEmpty {
                     Button("Manage photos", systemImage: "photo.stack") { isManagingPhotos = true }
                 }

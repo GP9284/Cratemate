@@ -117,8 +117,9 @@ extension Record {
 
     /// Photos there's an image for: the front first, then the back, inside and discs.
     var shareablePhotos: [Photo] {
-        func place(_ photo: Photo) -> (Int, Int, String) {
-            (PhotoSubject.allCases.firstIndex(of: photo.subject) ?? 0, photo.order, photo.discSide ?? "")
+        // Disc photos go by side, whichever was taken first.
+        func place(_ photo: Photo) -> (Int, String, Int) {
+            (PhotoSubject.allCases.firstIndex(of: photo.subject) ?? 0, photo.discSide ?? "", photo.order)
         }
         return (photos ?? []).filter { !$0.isGone && $0.imageID != nil }.sorted { place($0) < place($1) }
     }

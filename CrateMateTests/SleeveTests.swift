@@ -31,12 +31,34 @@ struct SleeveTests {
         return SleevePage.all(of: try #require(records.first))
     }
 
-    @Test func frontBackAndInsideAreAlwaysOffered() async throws {
+    @Test func frontBackInsideAndDiscAreAlwaysOffered() async throws {
         let bare = try await record([])
-        #expect(SleeveView.sides(of: bare) == [.front, .back, .inside])
-        bare.add([Scan(subject: .disc, image: try await image())])
-        try context.save()
         #expect(SleeveView.sides(of: bare) == [.front, .back, .inside, .disc])
+        bare.add([Scan(subject: .other, image: try await image())])
+        try context.save()
+        #expect(SleeveView.sides(of: bare) == [.front, .back, .inside, .disc, .other])
+    }
+
+    @Test func discPhotosGoBySideAndASideHasOne() async throws {
+        let record = try await record([])
+        let red = try await image(), blue = try await image(.blue)
+        try record.add(
+            [Scan(subject: .disc, image: red, discSide: "B"), Scan(subject: .disc, image: red, discSide: "A")],
+            replacing: nil, in: context
+        )
+        let before = SleevePage.all(of: record)
+        #expect(before.map(\.title) == ["Disc, side A", "Disc, side B"])
+
+        // Photographed again.
+        try record.add([Scan(subject: .disc, image: blue, discSide: "B")], replacing: nil, in: context)
+        let after = try saved()
+        #expect(after.map(\.id) == before.map(\.id))
+        #expect(after[0].imageID == before[0].imageID && after[1].imageID != before[1].imageID)
+
+        // Replacing side B leaves side A alone.
+        try record.add([Scan(subject: .disc, image: red, discSide: "B")], replacing: after[1].id, in: context)
+        #expect(try saved().map(\.title) == ["Disc, side A", "Disc, side B"])
+        #expect(try saved()[0].imageID == before[0].imageID)
     }
 
     @Test func eachPhotoIsNamedBySide() async throws {
@@ -120,11 +142,16 @@ struct SleeveTests {
     }
 
     @Test func scanningOneSideEndsAtTheSummary() {
-        var flow = ScanRequest(step: .back).flow
+        let sides = ["A", "B"]
+        var flow = ScanRequest(step: .back).flow(sides: sides)
         #expect(flow.step == .back && !flow.isSummary)
         flow.moveOn()
         #expect(flow.isSummary)
-        #expect(ScanRequest().flow.step == .front)
+        #expect(ScanRequest().flow(sides: sides).step == .front)
+        #expect(ScanRequest(step: .disc).flow(sides: sides).side == "A")
+        #expect(ScanRequest(step: .disc, side: "B").flow(sides: sides).side == "B")
+        // A side the record no longer says it has.
+        #expect(ScanRequest(step: .disc, side: "C").flow(sides: sides).side == "C")
     }
 
     @Test func zoomingShowsEveryDetailOfTheSavedPhoto() async throws {

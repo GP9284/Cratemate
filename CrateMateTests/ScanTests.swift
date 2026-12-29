@@ -30,8 +30,46 @@ struct ScanTests {
         }
         #expect(!flow.isSummary)
         flow.moveOn()
+        #expect(flow.step == .disc && !flow.isSummary)
+        flow.moveOn()
         #expect(flow.isSummary)
         #expect(subjects(flow) == [.front, .back, .inside, .inside])
+    }
+
+    @Test func theDiscIsPhotographedOneSideAtATime() async throws {
+        let red = try await image(), blue = try await image(.blue)
+        var flow = ScanFlow(sides: ["A", "B", "C", "D"], startingAt: .disc)
+        for side in ["A", "B", "C", "D"] {
+            #expect(flow.side == side && flow.title == "Side \(side)")
+            flow.take(red, preview: UIImage())
+            flow.keep()
+        }
+        #expect(flow.isSummary && flow.sidesNotTaken.isEmpty)
+        #expect(flow.shots.map(\.discSide) == ["A", "B", "C", "D"])
+
+        flow.retake(flow.shots[2])
+        #expect(flow.side == "C")
+        flow.take(blue, preview: UIImage())
+        flow.keep()
+        #expect(flow.isSummary)
+        #expect(flow.shots.map(\.discSide) == ["A", "B", "C", "D"] && flow.shots[2].image == blue)
+
+        flow.remove(flow.shots[1])
+        #expect(flow.sidesNotTaken == ["B"])
+        flow.add(.disc, side: "B")
+        flow.take(red, preview: UIImage())
+        flow.keep()
+        #expect(flow.isSummary && flow.shots.last?.discSide == "B")
+    }
+
+    @Test func theDiscCanBeLeftOutOrStoppedPartWay() async throws {
+        var flow = ScanFlow(startingAt: .disc)
+        flow.take(try await image(), preview: UIImage())
+        flow.keep()
+        #expect(flow.side == "B")
+        flow.moveOn()
+        #expect(flow.isSummary)
+        #expect(flow.shots.map(\.name) == ["Side A"] && flow.sidesNotTaken == ["B"])
     }
 
     @Test func anySideCanBeSkippedAndAPhotoTakenAgainBeforeUsingIt() async throws {
@@ -44,6 +82,7 @@ struct ScanTests {
         flow.take(image, preview: UIImage())
         flow.keep()
         flow.moveOn()
+        flow.moveOn()
         #expect(flow.isSummary)
         #expect(subjects(flow) == [.back])
     }
@@ -55,6 +94,7 @@ struct ScanTests {
             flow.take(red, preview: UIImage())
             flow.keep()
         }
+        flow.moveOn()
         flow.moveOn()
 
         flow.retake(flow.shots[0])
@@ -124,12 +164,12 @@ struct ScanTests {
     @Test func cornersMovedByHandReplaceTheGuess() async throws {
         let red = try await image(), blue = try await image(.blue)
         var flow = ScanFlow()
-        let source = ScanFlow.Source(original: Data(), corners: .whole, isGuess: true)
+        let source = ScanFlow.Source(original: Data(), crop: .corners(.whole), isGuess: true)
         flow.take(red, preview: UIImage(), source: source)
-        flow.adjust(blue, preview: UIImage(), corners: .square(0.5, aspect: 1))
+        flow.adjust(blue, preview: UIImage(), crop: .corners(.square(0.5, aspect: 1)))
         let shot = try #require(flow.pending)
         #expect(shot.image == blue && shot.subject == .front)
-        #expect(shot.source?.corners == .square(0.5, aspect: 1))
+        #expect(shot.source?.crop == .corners(.square(0.5, aspect: 1)))
         #expect(shot.source?.isGuess == false)
         #expect(flow.shots.isEmpty && flow.step == .front)
     }

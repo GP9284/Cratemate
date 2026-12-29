@@ -107,6 +107,18 @@ struct SleeveCropTests {
         #expect(picture.width == 1200 && picture.height == 800)
     }
 
+    /// A photo from the library wasn't framed with the guide, so nothing is trimmed or stretched.
+    @Test func aPhotoThatIsNotCutKeepsItsShape() async throws {
+        let original = TestImage.jpeg(width: 1200, height: 800)
+        let guessed = try await StoredImage.cutOut(original, isSquare: true, guide: nil)
+        #expect(!guessed.wasFound && guessed.corners == .whole)
+        let byHand = try await StoredImage(cutting: original, to: .whole, isSquare: true)
+        for image in [guessed.image, byHand] {
+            let picture = try #require(ImageCoding.decode(image.data, maxPixels: StoredImage.maxPixels))
+            #expect(picture.width == 1200 && picture.height == 800)
+        }
+    }
+
     @Test func cuttingByHandUsesTheChosenCorners() async throws {
         let original = TestImage.jpeg(width: 1000, height: 800)
         let half = Corners(.zero, CGPoint(x: 0.5, y: 0), CGPoint(x: 0.5, y: 1), CGPoint(x: 0, y: 1))

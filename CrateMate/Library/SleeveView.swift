@@ -47,10 +47,10 @@ struct SleeveView: View {
         .fullScreenCover(item: $viewing) { SleeveViewer(record: record, start: $0.id) }
     }
 
-    /// Front, back and inside are always offered. Others only once there's a photo of one.
+    /// Front, back, inside and disc are always offered. Anything else only once there's a photo of it.
     static func sides(of record: Record) -> [PhotoSubject] {
         let taken = Set(record.shareablePhotos.map(\.subject))
-        return PhotoSubject.allCases.filter { [.front, .back, .inside].contains($0) || taken.contains($0) }
+        return PhotoSubject.allCases.filter { [.front, .back, .inside, .disc].contains($0) || taken.contains($0) }
     }
 
     @ViewBuilder private func face(_ subject: PhotoSubject, pages: [SleevePage]) -> some View {
@@ -86,7 +86,13 @@ struct SleeveView: View {
             }
             .padding(16)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(ink, style: StrokeStyle(lineWidth: 2, dash: [8, 6])) }
+            // Round for the disc, square for the sleeve.
+            .overlay {
+                GeometryReader { space in
+                    RoundedRectangle(cornerRadius: subject == .disc ? space.size.width / 2 : 6, style: .circular)
+                        .strokeBorder(ink, style: StrokeStyle(lineWidth: 2, dash: [8, 6]))
+                }
+            }
             .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         }
     }
@@ -190,17 +196,21 @@ struct SleevePage: Identifiable, Equatable {
     let id: PersistentIdentifier
     let imageID: UUID
     let subject: PhotoSubject
-    /// Such as "Back", or "Inside, 2 of 3".
+    let discSide: String?
+    /// Such as "Back", "Disc, side A" or "Inside, 2 of 3".
     let title: String
 
     static func all(of record: Record) -> [SleevePage] {
         let photos = record.shareablePhotos
         return photos.compactMap { photo in
             guard let imageID = photo.imageID else { return nil }
-            let alike = photos.filter { $0.subject == photo.subject }
+            let alike = photos.filter { $0.subject == photo.subject && $0.discSide == photo.discSide }
             let number = (alike.firstIndex { $0 === photo } ?? 0) + 1
             let title = alike.count > 1 ? String(localized: "\(photo.name), \(number) of \(alike.count)") : photo.name
-            return SleevePage(id: photo.persistentModelID, imageID: imageID, subject: photo.subject, title: title)
+            return SleevePage(
+                id: photo.persistentModelID, imageID: imageID, subject: photo.subject,
+                discSide: photo.discSide, title: title
+            )
         }
     }
 }

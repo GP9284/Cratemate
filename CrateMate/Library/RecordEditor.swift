@@ -86,8 +86,8 @@ struct RecordEditor: View {
         .interactiveDismissDisabled(hasChanges)
         .task(id: pickedPhoto) { await loadPickedPhoto() }
         .fullScreenCover(isPresented: $isScanning) {
-            ScanView { shots in
-                draft.scans += shots.map { Scan(subject: $0.subject, image: $0.image) }
+            ScanView(flow: ScanFlow(sides: Play.sides(ofDiscs: draft.discCount))) { shots in
+                draft.scans += shots.map { Scan(subject: $0.subject, image: $0.image, discSide: $0.discSide) }
                 scannedFront = scannedFront ?? shots.first { $0.subject == .front }?.preview
             }
         }

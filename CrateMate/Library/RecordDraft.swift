@@ -120,6 +120,8 @@ struct RecordDraft: Equatable {
 struct Scan: Equatable {
     let subject: PhotoSubject
     let image: StoredImage
+    /// Such as A or B. Only for the disc.
+    var discSide: String?
 }
 
 extension Record {
@@ -127,8 +129,17 @@ extension Record {
     func add(_ scans: [Scan]) {
         var order = (photos ?? []).map(\.order).max() ?? -1
         for scan in scans {
+            // A side of a disc has one photo, so a new one takes the old one's place.
+            if scan.subject == .disc, let side = scan.discSide,
+               let photo = (photos ?? []).first(where: { $0.subject == .disc && $0.discSide == side }) {
+                photo.setImage(scan.image)
+                photo.dateTaken = .now
+                continue
+            }
             order += 1
-            photos = (photos ?? []) + [Photo(subject: scan.subject, image: scan.image, order: order, dateTaken: .now)]
+            photos = (photos ?? []) + [Photo(
+                subject: scan.subject, image: scan.image, order: order, discSide: scan.discSide, dateTaken: .now
+            )]
         }
     }
 }
