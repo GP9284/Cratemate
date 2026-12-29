@@ -4,11 +4,13 @@ import SwiftUI
 /// The ways to look through the library. The raw values are saved, so don't change them.
 enum LibraryMode: String, CaseIterable {
     case crate
+    case coverFlow
     case wall
 
     var name: String {
         switch self {
         case .crate: String(localized: "Crate")
+        case .coverFlow: String(localized: "Cover flow")
         case .wall: String(localized: "Wall")
         }
     }
@@ -16,12 +18,13 @@ enum LibraryMode: String, CaseIterable {
     var colors: LibraryColors {
         switch self {
         case .crate: .crate
+        case .coverFlow: .coverFlow
         case .wall: .wall
         }
     }
 }
 
-/// The library. Cover flow joins the other two views later in issue #6.
+/// The library, as a crate, a cover flow or a wall.
 struct LibraryView: View {
     @Query(LibraryView.everyRecord) private var records: [Record]
     @AppStorage("libraryMode") private var mode = LibraryMode.crate
@@ -64,6 +67,8 @@ struct LibraryView: View {
                 switch mode {
                 case .crate:
                     CrateView(records: sorted, place: place) { editing = $0 }
+                case .coverFlow:
+                    CoverFlowView(records: sorted, place: place) { editing = $0 }
                 case .wall:
                     WallView(records: sorted, sort: sort, columns: columns, place: place) { editing = $0 }
                 }
