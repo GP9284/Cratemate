@@ -20,6 +20,7 @@ struct RecordDraft: Equatable {
     var newGenre = ""
     var notes = ""
     var barcode = ""
+    var discCount = 1
     var sleeveCondition: Condition?
     var mediaCondition: Condition?
     var crateIDs: Set<PersistentIdentifier> = []
@@ -37,6 +38,7 @@ struct RecordDraft: Equatable {
         genres = record.genres
         notes = record.notes
         barcode = record.barcode
+        discCount = record.discCount
         sleeveCondition = record.sleeveCondition
         mediaCondition = record.mediaCondition
         crateIDs = Set((record.crates ?? []).map(\.persistentModelID))
@@ -88,6 +90,7 @@ struct RecordDraft: Equatable {
         record.genres = draft.genres
         record.notes = notes.trimmed
         record.barcode = barcode.trimmed
+        record.discCount = discCount
         // Only when changed, so a condition from a newer version of the app isn't lost.
         if record.sleeveCondition != sleeveCondition { record.sleeveCondition = sleeveCondition }
         if record.mediaCondition != mediaCondition { record.mediaCondition = mediaCondition }

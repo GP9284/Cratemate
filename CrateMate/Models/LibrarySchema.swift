@@ -5,6 +5,7 @@ import SwiftData
 typealias Record = SchemaV1.Record
 typealias Photo = SchemaV1.Photo
 typealias Crate = SchemaV1.Crate
+typealias Play = SchemaV1.Play
 
 /// The first version of the library database.
 ///
@@ -16,7 +17,7 @@ typealias Crate = SchemaV1.Crate
 /// `LibraryMigrationPlan`.
 enum SchemaV1: VersionedSchema {
     static var versionIdentifier: Schema.Version { Schema.Version(1, 0, 0) }
-    static var models: [any PersistentModel.Type] { [Record.self, Photo.self, Crate.self] }
+    static var models: [any PersistentModel.Type] { [Record.self, Photo.self, Crate.self, Play.self] }
 }
 
 enum LibraryMigrationPlan: SchemaMigrationPlan {

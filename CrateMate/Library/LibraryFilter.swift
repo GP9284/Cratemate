@@ -7,14 +7,16 @@ struct LibraryFilter: Hashable {
     /// The first year, such as 1970.
     var decade: Int?
     var format: String?
+    var neverPlayed = false
 
     /// Whether anything apart from the search is narrowing the library.
-    var hasChoices: Bool { genre != nil || decade != nil || format != nil }
+    var hasChoices: Bool { genre != nil || decade != nil || format != nil || neverPlayed }
     var isActive: Bool { hasChoices || !search.trimmed.isEmpty }
 
     /// The choices as words, such as "Jazz, 1970s".
     var summary: String {
-        [genre, decade.map(Self.name(ofDecade:)), format].compactMap { $0 }.joined(separator: ", ")
+        [genre, decade.map(Self.name(ofDecade:)), format, neverPlayed ? String(localized: "Never played") : nil]
+            .compactMap { $0 }.joined(separator: ", ")
     }
 
     mutating func clearChoices() {
@@ -28,6 +30,7 @@ struct LibraryFilter: Hashable {
             (genre.map { genre in record.genres.contains { Self.isSame($0, genre) } } ?? true)
                 && (decade.map { $0 == record.year.map(Self.decade(of:)) } ?? true)
                 && (format.map { Self.isSame(record.format, $0) } ?? true)
+                && (!neverPlayed || record.plays?.isEmpty != false)
                 && search.matches(record)
         }
     }

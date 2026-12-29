@@ -134,6 +134,7 @@ struct RecordEditor: View {
                 .textInputAutocapitalization(.characters)
                 .autocorrectionDisabled()
             TextField("Format, such as LP or 7-inch", text: $draft.format)
+            Stepper("Discs: \(draft.discCount)", value: $draft.discCount, in: 1...Record.mostDiscs)
             TextField("Barcode", text: $draft.barcode)
                 .keyboardType(.numberPad)
         } header: {

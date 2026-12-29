@@ -14,6 +14,8 @@ extension SchemaV1 {
         var genres: [String] = []
         var notes: String = ""
         var barcode: String = ""
+        /// Decides which sides there are to play.
+        var discCount: Int = 1
         var dateAdded: Date = Date.now
 
         // Stored as plain values so they can be sorted, and so a value written
@@ -37,6 +39,10 @@ extension SchemaV1 {
 
         var crates: [Crate]? = []
 
+        /// Plays outlive the record. Use `logPlay` to add one.
+        @Relationship(deleteRule: .nullify, inverse: \Play.record)
+        var plays: [Play]? = []
+
         init(title: String, artist: String) {
             self.title = title
             self.artist = artist
@@ -51,9 +57,16 @@ extension Record {
         (photos ?? []).filter { $0.subject == .front }.min { $0.order < $1.order }
     }
 
-    /// Deletes the record and its photos. Its crates are kept.
+    /// Deletes the record and its photos. Its crates and plays are kept.
     func deleteFromLibrary(in context: ModelContext) throws {
-        try context.saveOrUndo { context.delete(self) }
+        try context.saveOrUndo {
+            // The copies are from when it was played, and it may have been renamed since.
+            for play in plays ?? [] {
+                play.title = title
+                play.artist = artist
+            }
+            context.delete(self)
+        }
     }
 
     var sleeveCondition: Condition? {

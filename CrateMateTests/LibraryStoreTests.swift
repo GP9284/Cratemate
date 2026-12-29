@@ -51,6 +51,7 @@ final class LibraryStoreTests {
             record.valuation = valuation
             record.discogsReleaseID = 1
             record.discogsInstanceID = 2
+            record.discCount = 2
             context.insert(record)
             record.photos?.append(Photo(subject: .disc, image: image, order: 3, discSide: "A", dateTaken: checkedAt))
         }
@@ -72,6 +73,7 @@ final class LibraryStoreTests {
             #expect(record.valuation == valuation)
             #expect(record.discogsReleaseID == 1)
             #expect(record.discogsInstanceID == 2)
+            #expect(record.discCount == 2)
 
             let photo = try #require(record.photos?.first)
             #expect(photo.subject == .disc)

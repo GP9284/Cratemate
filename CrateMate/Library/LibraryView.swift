@@ -124,6 +124,7 @@ struct LibraryView: View {
             switch sheet {
             case .add: RecordEditor(crate: crate)
             case .manageCrates: ManageCratesView()
+            case .plays: PlayHistoryView()
             case .chooseRecords(let crate): CrateRecordsView(crate: crate)
             }
         }
@@ -203,12 +204,14 @@ struct LibraryView: View {
 enum LibrarySheet: Identifiable {
     case add
     case manageCrates
+    case plays
     case chooseRecords(Crate)
 
     var id: AnyHashable {
         switch self {
         case .add: "add"
         case .manageCrates: "manageCrates"
+        case .plays: "plays"
         case .chooseRecords(let crate): crate.persistentModelID
         }
     }

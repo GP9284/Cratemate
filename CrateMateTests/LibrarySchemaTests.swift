@@ -7,7 +7,7 @@ struct LibrarySchemaTests {
     private let entities = Schema(versionedSchema: SchemaV1.self).entities
 
     @Test func containsEveryModel() {
-        #expect(Set(entities.map(\.name)) == ["Record", "Photo", "Crate"])
+        #expect(Set(entities.map(\.name)) == ["Record", "Photo", "Crate", "Play"])
     }
 
     @Test func attributesWorkWithICloud() {

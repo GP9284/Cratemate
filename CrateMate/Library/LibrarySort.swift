@@ -7,6 +7,8 @@ enum LibrarySort: String, CaseIterable {
     case title
     case year
     case color
+    case mostPlayed
+    case recentlyPlayed
 
     var name: String {
         switch self {
@@ -15,6 +17,8 @@ enum LibrarySort: String, CaseIterable {
         case .title: String(localized: "Title")
         case .year: String(localized: "Year")
         case .color: String(localized: "Colour")
+        case .mostPlayed: String(localized: "Most played")
+        case .recentlyPlayed: String(localized: "Recently played")
         }
     }
 
@@ -32,6 +36,11 @@ enum LibrarySort: String, CaseIterable {
         case .color:
             // Records without a cover go last.
             Self.sort(records, by: { $0.cover?.mainColor?.sortPosition ?? .infinity }, compare: Self.compare)
+        case .mostPlayed:
+            Self.sort(records, by: { -($0.plays?.count ?? 0) }, compare: Self.compare)
+        case .recentlyPlayed:
+            // Records that have never been played go last.
+            Self.sort(records, by: { -($0.plays?.map(\.date).max() ?? .distantPast).timeIntervalSince1970 }, compare: Self.compare)
         }
     }
 
