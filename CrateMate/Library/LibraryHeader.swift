@@ -6,25 +6,43 @@ struct LibraryHeader: View {
     let crates: [Crate]
     /// The crate being looked at, or `nil` for every record.
     let crate: Crate?
-    let hasRecords: Bool
+    /// Every record there is to look through, before searching and filtering.
+    let records: [Record]
+    let resultCount: Int
     @Binding var crateID: PersistentIdentifier?
     @Binding var mode: LibraryMode
     @Binding var sort: LibrarySort
     @Binding var columns: Int
+    @Binding var filter: LibraryFilter
+    @Binding var isSearching: Bool
     let show: (LibrarySheet) -> Void
+
+    @FocusState private var isTyping: Bool
 
     private var colors: LibraryColors { mode.colors }
 
     var body: some View {
         VStack(spacing: 8) {
-            HStack {
-                crateMenu
-                Spacer()
-                roundButton("Add a record", systemImage: "plus") { show(.add) }
+            if isSearching {
+                searchField
+            } else {
+                HStack(spacing: 8) {
+                    crateMenu
+                    Spacer(minLength: 0)
+                    if !records.isEmpty {
+                        roundButton("Search", systemImage: "magnifyingglass") {
+                            isSearching = true
+                            isTyping = true
+                        }
+                        filterMenu
+                    }
+                    roundButton("Add a record", systemImage: "plus") { show(.add) }
+                }
             }
-            if hasRecords {
+            if !records.isEmpty {
                 modeSwitch
                 if mode == .wall { wallControls }
+                if filter.isActive { results }
             }
         }
         .padding(.horizontal, 20)
@@ -76,16 +94,19 @@ struct LibraryHeader: View {
 
     private var wallControls: some View {
         HStack {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 4) {
-                    ForEach(LibrarySort.allCases, id: \.self) { choice in
-                        pill(choice.name, isChosen: choice == sort) { sort = choice }
-                            .accessibilityLabel("Sort by \(choice.name)")
+            ScrollViewReader { scroller in
+                ScrollView(.horizontal) {
+                    HStack(spacing: 4) {
+                        ForEach(LibrarySort.allCases, id: \.self) { choice in
+                            pill(choice.name, isChosen: choice == sort) { sort = choice }
+                                .accessibilityLabel("Sort by \(choice.name)")
+                                .id(choice)
+                        }
                     }
                 }
-                sortMenu
+                .scrollIndicators(.hidden)
+                .onAppear { scroller.scrollTo(sort) }
             }
-            Spacer()
             roundButton(
                 "Covers across",
                 systemImage: "square.grid.\(columns == 2 ? "2x2" : columns == 3 ? "3x3" : "4x3").fill"
@@ -96,25 +117,103 @@ struct LibraryHeader: View {
         }
     }
 
-    /// Used when large text leaves no room for the buttons.
-    private var sortMenu: some View {
+    /// The order, except on the Wall, which has its own buttons for it, and what to leave out.
+    private var filterMenu: some View {
         Menu {
-            Picker("Sort by", selection: $sort) {
-                ForEach(LibrarySort.allCases, id: \.self) { Text($0.name).tag($0) }
+            if mode != .wall {
+                Picker("Sort by", selection: $sort) {
+                    ForEach(LibrarySort.allCases, id: \.self) { Text($0.name).tag($0) }
+                }
+                .pickerStyle(.menu)
+            }
+            let choices = LibraryFilter.Choices(in: records)
+            Section("Show only") {
+                Picker("Genre", selection: $filter.genre) {
+                    Text("Any genre").tag(String?.none)
+                    ForEach(choices.genres, id: \.self) { Text($0).tag(Optional($0)) }
+                }
+                .disabled(choices.genres.isEmpty)
+                Picker("Decade", selection: $filter.decade) {
+                    Text("Any decade").tag(Int?.none)
+                    ForEach(choices.decades, id: \.self) { Text(LibraryFilter.name(ofDecade: $0)).tag(Optional($0)) }
+                }
+                .disabled(choices.decades.isEmpty)
+                Picker("Format", selection: $filter.format) {
+                    Text("Any format").tag(String?.none)
+                    ForEach(choices.formats, id: \.self) { Text($0).tag(Optional($0)) }
+                }
+                .disabled(choices.formats.isEmpty)
+            }
+            .pickerStyle(.menu)
+            if filter.hasChoices {
+                Button("Clear filters", systemImage: "xmark") { filter.clearChoices() }
             }
         } label: {
-            HStack(spacing: 6) {
-                Text(sort.name)
-                Image(systemName: "chevron.down").imageScale(.small)
-            }
-            .font(.text(size: 16, bold: true))
-            .padding(.horizontal, 16)
-            .frame(minHeight: 44)
-            .foregroundStyle(colors.chosenInk)
-            .background(colors.chosen, in: .capsule)
+            roundIcon("line.3.horizontal.decrease", isChosen: filter.hasChoices)
         }
-        .accessibilityLabel("Sort by")
-        .accessibilityValue(sort.name)
+        .accessibilityLabel(mode == .wall ? "Filter" : "Sort and filter")
+        .accessibilityValue(filter.summary)
+    }
+
+    private var searchField: some View {
+        HStack(spacing: 12) {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 16, weight: .bold))
+                    .accessibilityHidden(true)
+                TextField(
+                    "Search", text: $filter.search,
+                    prompt: Text("Search \(crate?.name ?? String(localized: "your library"))")
+                        .foregroundStyle(colors.ink.opacity(0.75))
+                )
+                .font(.text(size: 17))
+                .focused($isTyping)
+                .submitLabel(.search)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+                if !filter.search.isEmpty {
+                    Button {
+                        filter.search = ""
+                        isTyping = true
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .frame(width: 36, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel("Clear search")
+                }
+            }
+            .padding(.leading, 14)
+            .padding(.trailing, filter.search.isEmpty ? 14 : 4)
+            .frame(minHeight: 44)
+            .background(colors.control, in: .capsule)
+            Button {
+                filter.search = ""
+                isSearching = false
+            } label: {
+                Text("Cancel")
+                    .font(.text(size: 17, bold: true))
+                    .fixedSize()
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// Says what's narrowing the library, so records don't seem to be missing.
+    private var results: some View {
+        HStack(spacing: 6) {
+            Text("^[\(resultCount) record](inflect: true)")
+                .font(.text(size: 16, bold: true))
+                .fixedSize()
+            Text(filter.summary)
+                .font(.text(size: 16))
+                .lineLimit(1)
+            Spacer(minLength: 0)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.updatesFrequently)
     }
 
     private func pill(
@@ -140,14 +239,17 @@ struct LibraryHeader: View {
     private func roundButton(
         _ title: LocalizedStringKey, systemImage: String, action: @escaping () -> Void
     ) -> some View {
-        Button(action: action) {
-            Image(systemName: systemImage)
-                .font(.system(size: 18, weight: .bold))
-                .frame(width: 44, height: 44)
-                .background(colors.control, in: .circle)
-                .contentShape(.circle)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(title)
+        Button(action: action) { roundIcon(systemImage) }
+            .buttonStyle(.plain)
+            .accessibilityLabel(title)
+    }
+
+    private func roundIcon(_ systemImage: String, isChosen: Bool = false) -> some View {
+        Image(systemName: systemImage)
+            .font(.system(size: 18, weight: .bold))
+            .frame(width: 44, height: 44)
+            .foregroundStyle(isChosen ? colors.chosenInk : colors.ink)
+            .background(isChosen ? colors.chosen : colors.control, in: .circle)
+            .contentShape(.circle)
     }
 }

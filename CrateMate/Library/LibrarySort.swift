@@ -4,12 +4,16 @@ import Foundation
 enum LibrarySort: String, CaseIterable {
     case newest
     case artist
+    case title
+    case year
     case color
 
     var name: String {
         switch self {
         case .newest: String(localized: "Newest")
         case .artist: String(localized: "Artist")
+        case .title: String(localized: "Title")
+        case .year: String(localized: "Year")
         case .color: String(localized: "Colour")
         }
     }
@@ -20,11 +24,14 @@ enum LibrarySort: String, CaseIterable {
             records.sorted { ($0.dateAdded, $1.title) > ($1.dateAdded, $0.title) }
         case .artist:
             Self.sort(records, by: { Self.sortName($0.artist) }) { $0.localizedStandardCompare($1) }
+        case .title:
+            Self.sort(records, by: { Self.sortName($0.title) }) { $0.localizedStandardCompare($1) }
+        case .year:
+            // Oldest first. Records without a year go last.
+            Self.sort(records, by: { $0.year ?? .max }, compare: Self.compare)
         case .color:
             // Records without a cover go last.
-            Self.sort(records, by: { $0.cover?.mainColor?.sortPosition ?? .infinity }) {
-                $0 < $1 ? .orderedAscending : $0 > $1 ? .orderedDescending : .orderedSame
-            }
+            Self.sort(records, by: { $0.cover?.mainColor?.sortPosition ?? .infinity }, compare: Self.compare)
         }
     }
 
@@ -43,9 +50,13 @@ enum LibrarySort: String, CaseIterable {
             .map(\.record)
     }
 
+    private static func compare<Value: Comparable>(_ one: Value, _ other: Value) -> ComparisonResult {
+        one < other ? .orderedAscending : one > other ? .orderedDescending : .orderedSame
+    }
+
     /// "The Beatles" is found under B.
-    private static func sortName(_ artist: String) -> String {
-        guard let the = artist.range(of: "the ", options: [.anchored, .caseInsensitive]) else { return artist }
-        return String(artist[the.upperBound...])
+    private static func sortName(_ name: String) -> String {
+        guard let the = name.range(of: "the ", options: [.anchored, .caseInsensitive]) else { return name }
+        return String(name[the.upperBound...])
     }
 }

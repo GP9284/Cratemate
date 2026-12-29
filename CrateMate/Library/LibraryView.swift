@@ -32,6 +32,9 @@ struct LibraryView: View {
     @AppStorage("librarySort") private var sort = LibrarySort.color
     @AppStorage("wallColumns") private var columns = 3
     @State private var place: LibraryPlace
+    /// Not remembered, so the app never opens with records missing.
+    @State private var filter: LibraryFilter
+    @State private var isSearching: Bool
     /// `nil` shows every record.
     @State private var crateID: PersistentIdentifier?
     @State private var sheet: LibrarySheet?
@@ -41,9 +44,11 @@ struct LibraryView: View {
     @Namespace private var recordTransition
     @Environment(\.modelContext) private var context
 
-    init(place: LibraryPlace = LibraryPlace(), crateID: PersistentIdentifier? = nil) {
+    init(place: LibraryPlace = LibraryPlace(), crateID: PersistentIdentifier? = nil, filter: LibraryFilter = LibraryFilter()) {
         _place = State(initialValue: place)
         _crateID = State(initialValue: crateID)
+        _filter = State(initialValue: filter)
+        _isSearching = State(initialValue: !filter.search.isEmpty)
     }
 
     private static var everyRecord: FetchDescriptor<Record> {
@@ -68,20 +73,24 @@ struct LibraryView: View {
         crates.first { $0.persistentModelID == crateID }
     }
 
-    private var shownRecords: [Record] {
+    private var recordsInCrate: [Record] {
         if let crate { crate.records ?? [] } else { records }
     }
 
     var body: some View {
-        let shown = shownRecords
+        let records = recordsInCrate
+        let shown = filter.apply(to: records)
         VStack(spacing: 0) {
             LibraryHeader(
-                crates: crates, crate: crate, hasRecords: !shown.isEmpty,
-                crateID: $crateID, mode: $mode, sort: newSort, columns: $columns
+                crates: crates, crate: crate, records: records, resultCount: shown.count,
+                crateID: $crateID, mode: $mode, sort: newSort, columns: $columns,
+                filter: $filter, isSearching: $isSearching
             ) { sheet = $0 }
             Group {
-                if shown.isEmpty {
+                if records.isEmpty {
                     empty
+                } else if shown.isEmpty {
+                    noMatches
                 } else {
                     let sorted = sort.sort(shown)
                     switch mode {
@@ -94,9 +103,12 @@ struct LibraryView: View {
                     }
                 }
             }
-            // Starts afresh when moving between crates.
-            .id(crate?.persistentModelID)
+            // Starts afresh with a different set of records, at the same one if it's still there.
+            .id([crate?.persistentModelID, filter, sort] as [AnyHashable?])
+            .scrollDismissesKeyboard(.immediately)
         }
+        // The keyboard covers the records instead of squashing them.
+        .ignoresSafeArea(.keyboard)
         .foregroundStyle(mode.colors.ink)
         .background(mode.colors.background)
         .environment(\.recordTransition, recordTransition)
@@ -138,6 +150,28 @@ struct LibraryView: View {
                 sheet = .add
             }
         }
+    }
+
+    @ViewBuilder private var noMatches: some View {
+        Group {
+            if filter.hasChoices {
+                message("No records match", "Your filters may be hiding some.", button: "Clear filters") {
+                    filter.clearChoices()
+                }
+            } else if crate != nil {
+                message("Not in this crate", "It may be somewhere else in your library.", button: "Search all records") {
+                    crateID = nil
+                }
+            } else {
+                message("No records match", "Try an artist or a shorter word.", button: "Clear search") {
+                    filter.search = ""
+                }
+            }
+        }
+        // At the top, clear of the keyboard.
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .padding(.top, 20)
     }
 
     private func message(
