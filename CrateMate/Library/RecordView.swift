@@ -25,8 +25,9 @@ struct RecordView: View {
                         .shadow(color: .black.opacity(0.35), radius: 14, y: 10)
                         .frame(maxWidth: .infinity)
                     title
+                    RatingStars(record: record)
                     PlayButtons(record: record, color: color)
-                    // Rating and value go here, in their own issues.
+                    // Value goes here, in its own issue.
                     details(ink: color.ink)
                 }
                 .padding(.horizontal, 20)
