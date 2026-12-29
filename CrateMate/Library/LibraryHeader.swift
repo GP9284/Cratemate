@@ -1,23 +1,26 @@
+import SwiftData
 import SwiftUI
 
 /// The title, the switch between views, and the controls for the current one.
 struct LibraryHeader: View {
+    let crates: [Crate]
+    /// The crate being looked at, or `nil` for every record.
+    let crate: Crate?
     let hasRecords: Bool
+    @Binding var crateID: PersistentIdentifier?
     @Binding var mode: LibraryMode
     @Binding var sort: LibrarySort
     @Binding var columns: Int
-    let add: () -> Void
+    let show: (LibrarySheet) -> Void
 
     private var colors: LibraryColors { mode.colors }
 
     var body: some View {
         VStack(spacing: 8) {
             HStack {
-                Text("Library")
-                    .font(.title(size: 38))
-                    .accessibilityAddTraits(.isHeader)
+                crateMenu
                 Spacer()
-                roundButton("Add a record", systemImage: "plus", action: add)
+                roundButton("Add a record", systemImage: "plus") { show(.add) }
             }
             if hasRecords {
                 modeSwitch
@@ -27,6 +30,37 @@ struct LibraryHeader: View {
         .padding(.horizontal, 20)
         .padding(.vertical, 10)
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+    }
+
+    /// The title. Tapping it chooses what to look at.
+    private var crateMenu: some View {
+        Menu {
+            Picker("Show", selection: $crateID) {
+                Text("All records").tag(PersistentIdentifier?.none)
+                ForEach(crates) { Text($0.name).tag(Optional($0.persistentModelID)) }
+            }
+            .pickerStyle(.inline)
+            Divider()
+            if let crate {
+                Button("Choose records for this crate", systemImage: "checklist") { show(.chooseRecords(crate)) }
+            }
+            Button("Manage crates", systemImage: "shippingbox") { show(.manageCrates) }
+        } label: {
+            HStack(spacing: 8) {
+                Text(crate?.name ?? String(localized: "Library"))
+                    .font(.title(size: 38))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 16, weight: .bold))
+            }
+            .foregroundStyle(colors.ink)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel(crate?.name ?? String(localized: "Library"))
+        .accessibilityHint("Chooses which crate to show")
+        .accessibilityAddTraits(.isHeader)
     }
 
     private var modeSwitch: some View {

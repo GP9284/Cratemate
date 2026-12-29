@@ -27,15 +27,18 @@ enum LibraryMode: String, CaseIterable {
 /// The library, as a crate, a cover flow or a wall.
 struct LibraryView: View {
     @Query(LibraryView.everyRecord) private var records: [Record]
+    @Query(sort: [SortDescriptor(\Crate.order), SortDescriptor(\Crate.name)]) private var crates: [Crate]
     @AppStorage("libraryMode") private var mode = LibraryMode.crate
     @AppStorage("librarySort") private var sort = LibrarySort.color
     @AppStorage("wallColumns") private var columns = 3
     @State private var place: LibraryPlace
-    @State private var isAdding = false
-    @State private var editing: Record?
+    /// `nil` shows every record.
+    @State private var crateID: PersistentIdentifier?
+    @State private var sheet: LibrarySheet?
 
-    init(place: LibraryPlace = LibraryPlace()) {
+    init(place: LibraryPlace = LibraryPlace(), crateID: PersistentIdentifier? = nil) {
         _place = State(initialValue: place)
+        _crateID = State(initialValue: crateID)
     }
 
     private static var everyRecord: FetchDescriptor<Record> {
@@ -55,42 +58,78 @@ struct LibraryView: View {
         }
     }
 
+    /// The crate being looked at. Goes back to every record if it's deleted.
+    private var crate: Crate? {
+        crates.first { $0.persistentModelID == crateID }
+    }
+
+    private var shownRecords: [Record] {
+        if let crate { crate.records ?? [] } else { records }
+    }
+
     var body: some View {
+        let shown = shownRecords
         VStack(spacing: 0) {
             LibraryHeader(
-                hasRecords: !records.isEmpty, mode: $mode, sort: newSort, columns: $columns
-            ) { isAdding = true }
-            if records.isEmpty {
-                emptyLibrary
-            } else {
-                let sorted = sort.sort(records)
-                switch mode {
-                case .crate:
-                    CrateView(records: sorted, place: place) { editing = $0 }
-                case .coverFlow:
-                    CoverFlowView(records: sorted, place: place) { editing = $0 }
-                case .wall:
-                    WallView(records: sorted, sort: sort, columns: columns, place: place) { editing = $0 }
+                crates: crates, crate: crate, hasRecords: !shown.isEmpty,
+                crateID: $crateID, mode: $mode, sort: newSort, columns: $columns
+            ) { sheet = $0 }
+            Group {
+                if shown.isEmpty {
+                    empty
+                } else {
+                    let sorted = sort.sort(shown)
+                    switch mode {
+                    case .crate:
+                        CrateView(records: sorted, place: place) { sheet = .edit($0) }
+                    case .coverFlow:
+                        CoverFlowView(records: sorted, place: place) { sheet = .edit($0) }
+                    case .wall:
+                        WallView(records: sorted, sort: sort, columns: columns, place: place) { sheet = .edit($0) }
+                    }
                 }
             }
+            // Starts afresh when moving between crates.
+            .id(crate?.persistentModelID)
         }
         .foregroundStyle(mode.colors.ink)
         .background(mode.colors.background)
-        .sheet(isPresented: $isAdding) { RecordEditor() }
-        .sheet(item: $editing) { RecordEditor(record: $0) }
+        .sheet(item: $sheet) { sheet in
+            switch sheet {
+            case .add: RecordEditor(crate: crate)
+            case .edit(let record): RecordEditor(record: record)
+            case .manageCrates: ManageCratesView()
+            case .chooseRecords(let crate): CrateRecordsView(crate: crate)
+            }
+        }
     }
 
-    private var emptyLibrary: some View {
+    @ViewBuilder private var empty: some View {
+        if let crate, !records.isEmpty {
+            message("This crate is empty", "Choose records from your library to put in it.", button: "Choose records") {
+                sheet = .chooseRecords(crate)
+            }
+        } else {
+            message("No records yet", "Add the first one from your collection.", button: "Add a record") {
+                sheet = .add
+            }
+        }
+    }
+
+    private func message(
+        _ title: LocalizedStringKey, _ description: LocalizedStringKey, button: LocalizedStringKey,
+        action: @escaping () -> Void
+    ) -> some View {
         ContentUnavailableView {
-            Label("No records yet", systemImage: "opticaldisc")
+            Label(title, systemImage: "opticaldisc")
                 .font(.title(size: 30, relativeTo: .title))
         } description: {
-            Text("Add the first one from your collection.")
+            Text(description)
                 .font(.text(size: 17))
                 .foregroundStyle(mode.colors.ink)
         } actions: {
-            Button { isAdding = true } label: {
-                Text("Add a record")
+            Button(action: action) {
+                Text(button)
                     .font(.text(size: 18, bold: true))
                     .padding(.horizontal, 22)
                     .frame(minHeight: 50)
@@ -98,6 +137,23 @@ struct LibraryView: View {
                     .background(mode.colors.chosen, in: .capsule)
             }
             .buttonStyle(.plain)
+        }
+    }
+}
+
+/// The screens that open over the library.
+enum LibrarySheet: Identifiable {
+    case add
+    case edit(Record)
+    case manageCrates
+    case chooseRecords(Crate)
+
+    var id: AnyHashable {
+        switch self {
+        case .add: "add"
+        case .edit(let record): record.persistentModelID
+        case .manageCrates: "manageCrates"
+        case .chooseRecords(let crate): crate.persistentModelID
         }
     }
 }
