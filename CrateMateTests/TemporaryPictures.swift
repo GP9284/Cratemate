@@ -3,6 +3,7 @@ import AVFoundation
 import SwiftData
 import SwiftUI
 import Testing
+import Vision
 @testable import CrateMate
 
 private struct PretendCamera: ScanCamera {
@@ -14,6 +15,18 @@ private struct PretendCamera: ScanCamera {
 
 @MainActor
 struct TemporaryPictures {
+    /// Whether Apple's subject separation runs here at all.
+    @Test func trySubjectSeparation() throws {
+        let image = try #require(ImageCoding.decode(TestImage.disc(on: .brown), maxPixels: 1500))
+        let request = VNGenerateForegroundInstanceMaskRequest()
+        do {
+            try VNImageRequestHandler(cgImage: image).perform([request])
+            print("SUBJECT found \(request.results?.first?.allInstances.count ?? 0)")
+        } catch {
+            print("SUBJECT failed: \(error)")
+        }
+    }
+
     @Test func photographDiscs() async throws {
         let original = TestImage.disc(squash: 0.92, angle: 0.5, on: .brown)
         let library = try await SampleLibrary(recordCount: 2)
@@ -68,5 +81,12 @@ struct TemporaryPictures {
         ).foregroundStyle(.white).background(.black))
         try await photograph("e-record", sleeve(records[0]))
         try await photograph("f-nodisc", sleeve(records[1]), .accessibility3)
+        try await photograph("g-viewer", SleeveViewer(record: records[0], start: SleevePage.all(of: records[0])
+            .first { $0.subject == .disc }!.id))
+        try await photograph("h-list", NavigationStack { SleevePhotosView(record: records[0]) })
+        let disc = try #require(await library.thumbnails.largeImage(for: records[0].shareablePhotos
+            .first { $0.subject == .disc }!.imageID!))
+        let card = try #require(ShareCard(record: records[0], options: ShareOptions(), photo: disc).picture())
+        try await photograph("i-share", Image(uiImage: card).resizable().scaledToFit())
     }
 }

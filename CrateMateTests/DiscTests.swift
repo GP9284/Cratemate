@@ -64,6 +64,22 @@ struct DiscTests {
         expect(DiscFinder.find(in: image))
     }
 
+    @Test func findsAClearDiscAndASplatteredOne() throws {
+        let clear = try photo(TestImage.disc(color: UIColor(white: 1, alpha: 0.2), on: .darkGray))
+        expect(DiscFinder.find(in: clear))
+        let splattered = try photo(TestImage.disc(color: .white, on: .darkGray) { context in
+            // Dots scattered evenly over the disc, right up to its edge.
+            for dot in 20..<140 {
+                let angle = Double(dot) * 2.4, reach = 545 * (Double(dot) / 140).squareRoot()
+                context.setFillColor((dot.isMultiple(of: 2) ? UIColor.systemRed : .systemBlue).cgColor)
+                context.fillEllipse(in: CGRect(
+                    x: 750 + cos(angle) * reach - 22, y: 1000 + sin(angle) * reach - 22, width: 44, height: 44
+                ))
+            }
+        })
+        expect(DiscFinder.find(in: splattered))
+    }
+
     /// As on a 7-inch.
     @Test func aBigLabelIsNotTakenForTheDisc() throws {
         let image = try photo(TestImage.disc(label: .white, labelSize: 0.55))
