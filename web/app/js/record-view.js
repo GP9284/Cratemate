@@ -21,7 +21,7 @@ export function openRecord(record, { edit, remove }) {
     }).catch(() => {});
   }
   const details = [
-    ['Label', record.label], ['Catalogue number', record.catalogueNumber], ['Format', record.format], ['Notes', record.notes],
+    ['Label', record.label], ['Catalogue number', record.catalogueNumber], ['Format', record.format], ['Barcode', record.barcode], ['Notes', record.notes],
   ].filter(([, value]) => value);
 
   const dialog = openDialog('screen record', record.title, [

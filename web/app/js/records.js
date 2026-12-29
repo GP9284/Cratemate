@@ -1,6 +1,6 @@
 // The rules for records: what one holds, what can be saved, and how they're sorted.
 
-const TEXT_FIELDS = ['artist', 'title', 'label', 'catalogueNumber', 'format', 'notes'];
+const TEXT_FIELDS = ['artist', 'title', 'label', 'catalogueNumber', 'format', 'barcode', 'notes'];
 
 /** An empty year is fine. Anything else must be a four-digit year. */
 export function isYearValid(year) {
@@ -22,7 +22,7 @@ export function applyDraft(record, draft) {
 export function newRecord() {
   return {
     id: crypto.randomUUID(), artist: '', title: '', year: null, label: '', catalogueNumber: '',
-    format: '', notes: '', dateAdded: Date.now(), coverID: null, coverColor: null, isSample: false,
+    format: '', barcode: '', notes: '', musicBrainzID: null, dateAdded: Date.now(), coverID: null, coverColor: null, isSample: false,
   };
 }
 
@@ -34,6 +34,7 @@ export function cleanRecord(raw) {
   if (!record.artist || !record.title) return null;
   if (isYearValid(String(raw.year ?? ''))) record.year = raw.year ? Number(raw.year) : null;
   if (Number.isFinite(raw.dateAdded)) record.dateAdded = raw.dateAdded;
+  if (typeof raw.musicBrainzID === 'string') record.musicBrainzID = raw.musicBrainzID;
   if (typeof raw.coverID === 'string') record.coverID = raw.coverID;
   if (Number.isInteger(raw.coverColor)) record.coverColor = raw.coverColor & 0xffffff;
   return record;

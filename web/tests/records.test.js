@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { applyDraft, canSave, cleanRecord, inkOn, isYearValid, mainColor, newRecord, searchRecords, sortRecords } from '../app/js/records.js';
 
 const draft = (changes) => ({
-  artist: 'Artist', title: 'Title', year: '', label: '', catalogueNumber: '', format: '', notes: '', ...changes,
+  artist: 'Artist', title: 'Title', year: '', label: '', catalogueNumber: '', format: '', barcode: '', notes: '', ...changes,
 });
 const record = (changes) => ({ ...newRecord(), artist: 'A', title: 'T', ...changes });
 const titles = (records) => records.map((r) => r.title);

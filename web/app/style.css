@@ -167,6 +167,30 @@ dialog::backdrop { background: rgb(0 0 0 / 45%); }
 .field textarea { min-height: 110px; resize: vertical; }
 .field .problem { text-align: left; }
 
+/* Finding a record */
+.finder .bar h2 { font-size: 26px; }
+.finder .bar::after { content: ''; width: 66px; }
+.finder .scroller > .wide { flex: none; }
+.finder form .row { flex-wrap: nowrap; }
+.finder form .wide { flex: none; min-height: 48px; }
+.matches { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.match { width: 100%; display: flex; gap: 12px; align-items: center; text-align: left; padding: 8px; border-radius: 12px; background: var(--control); }
+.match .cover { width: 84px; height: 84px; flex: none; }
+.match div:last-child { min-width: 0; overflow-wrap: anywhere; font-size: 15px; }
+.match strong { display: block; font: 800 21px/1.1 var(--title); }
+.match b { display: block; }
+.owned { padding: 12px 14px; border-radius: 12px; background: var(--control); display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.owned .pill { flex: none; }
+.credit { font-size: 14px; text-align: center; }
+
+/* Scanning a barcode */
+.scanner { background: #000; color: #fff; padding-bottom: max(14px, env(safe-area-inset-bottom)); text-align: center; }
+.scanner p { padding: 14px 20px; }
+.scanner .row { padding: 14px 20px 0; }
+.viewfinder { flex: 1; min-height: 0; position: relative; overflow: hidden; }
+.viewfinder video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.viewfinder::after { content: ''; position: absolute; inset: 50% auto auto 50%; width: min(84%, 420px); height: 150px; transform: translate(-50%, -50%); border: 3px solid #fff; border-radius: 16px; box-shadow: 0 0 0 100vmax rgb(0 0 0 / 45%); }
+
 /* Corners */
 .cropper { background: #000; color: #fff; padding-bottom: max(14px, env(safe-area-inset-bottom)); text-align: center; }
 .cropper[open] { gap: 8px; }

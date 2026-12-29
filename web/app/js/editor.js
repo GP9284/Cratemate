@@ -1,6 +1,6 @@
 // Adds a record, or edits one that's already in the library.
 import { editCorners } from './corner-editor.js';
-import { guessCorners, imageURL, makeCover, readPhoto, thumbURL } from './images.js';
+import { coverFrom, guessCorners, imageURL, makeCover, readPhoto, thumbURL } from './images.js';
 import { applyDraft, canSave, isYearValid, newRecord } from './records.js';
 import { h, openDialog } from './ui.js';
 
@@ -11,13 +11,19 @@ const FIELDS = [
   { name: 'label', label: 'Label', autocapitalize: 'words' },
   { name: 'catalogueNumber', label: 'Catalogue number', autocapitalize: 'characters', autocorrect: 'off', spellcheck: 'false' },
   { name: 'format', label: 'Format, such as LP or 7-inch' },
+  { name: 'barcode', label: 'Barcode', inputmode: 'numeric' },
 ];
 
-/** `save(record, cover)` keeps it. Nothing reaches the library until then. */
-export function openEditor(existing, save) {
-  const original = existing ?? newRecord();
+/**
+ * `save(record, cover)` keeps it. Nothing reaches the library until then.
+ * A new record can start with `details` that were looked up, a `getCover` that downloads its picture, and a `note`.
+ */
+export function openEditor(existing, save, { details = {}, getCover, note } = {}) {
+  const original = existing ?? { ...newRecord(), ...details };
   /** undefined is unchanged, null is removed. */
   let cover, photo = null, corners = null, isBusy = false, preview = null;
+  /** A cover that was looked up. Losing it isn't losing the user's work. */
+  let foundCover, isFetching = false;
 
   const inputs = Object.fromEntries([...FIELDS, { name: 'notes' }].map(({ name, label, ...rest }) => {
     const input = h(name === 'notes' ? 'textarea' : 'input', { id: `field-${name}`, name, autocomplete: 'off', ...rest });
@@ -26,7 +32,7 @@ export function openEditor(existing, save) {
   }));
   const draft = () => Object.fromEntries(Object.entries(inputs).map(([name, input]) => [name, input.value]));
   const started = JSON.stringify(draft());
-  const hasChanges = () => cover !== undefined || isBusy || JSON.stringify(draft()) !== started;
+  const hasChanges = () => cover !== foundCover || isBusy || JSON.stringify(draft()) !== started;
   const canLeave = () => !hasChanges() || confirm('Discard your changes?');
 
   const picture = h('div', { class: 'cover-preview' });
@@ -64,8 +70,8 @@ export function openEditor(existing, save) {
   }
 
   function refresh() {
-    picture.classList.toggle('busy', isBusy);
-    saveButton.disabled = isBusy || !canSave(draft());
+    picture.classList.toggle('busy', isBusy || isFetching);
+    saveButton.disabled = isBusy || isFetching || !canSave(draft());
     adjust.hidden = !photo;
     remove.hidden = !(cover || (cover === undefined && original.coverID));
     for (const button of [adjust, remove]) button.disabled = isBusy;
@@ -89,7 +95,27 @@ export function openEditor(existing, save) {
     }
   }
 
+  async function fetchCover() {
+    isFetching = true;
+    status.textContent = 'Getting the cover…';
+    refresh();
+    let made = null;
+    try {
+      const blob = await getCover();
+      if (blob) made = await coverFrom(await readPhoto(blob));
+    } catch {
+      // It's only a picture, and can be photographed instead.
+    }
+    if (!isFetching) return;
+    isFetching = false;
+    if (made) cover = foundCover = made;
+    status.textContent = made ? '' : 'No cover was found. You can photograph the sleeve.';
+    refresh();
+  }
+
   async function usePhoto(file) {
+    // The user's own photo wins over one that's still downloading.
+    isFetching = false;
     let guess;
     try {
       await work('Looking for the sleeve…', async () => {
@@ -129,7 +155,7 @@ export function openEditor(existing, save) {
 
   async function submit(event) {
     event.preventDefault();
-    if (isBusy || !canSave(draft())) return;
+    if (isBusy || isFetching || !canSave(draft())) return;
     const record = applyDraft(original, draft());
     if (cover !== undefined) Object.assign(record, { coverID: cover?.id ?? null, coverColor: cover?.color ?? null });
     isBusy = true;
@@ -154,7 +180,7 @@ export function openEditor(existing, save) {
       h('button', { class: 'text-button', type: 'button', onclick: () => { if (canLeave()) dialog.close(); } }, 'Cancel'),
       h('h2', {}, existing ? 'Edit record' : 'Add record'), saveButton),
     h('form', { id: 'record-form', class: 'scroller', novalidate: true, onsubmit: submit, oninput: refresh },
-      picture, status, problem,
+      note && h('p', { class: 'status' }, note), picture, status, problem,
       h('div', { class: 'row' },
         h('label', { class: 'wide chosen-button file-button' }, 'Photograph sleeve', picker(true)),
         h('label', { class: 'wide outline file-button' }, 'Choose photo', picker(false))),
@@ -163,4 +189,5 @@ export function openEditor(existing, save) {
       h('p', {}, 'Only the artist and title are needed. You can add the rest later.')),
   ], { canClose: canLeave, onClose: () => { if (preview) URL.revokeObjectURL(preview); } });
   refresh();
+  if (getCover) fetchCover();
 }
