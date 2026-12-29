@@ -43,6 +43,8 @@ struct ScanView: View {
         .preferredColorScheme(.dark)
         .task {
             state = await camera.start()
+            // Closed before the camera was ready.
+            if Task.isCancelled { camera.stop() }
         }
         .onDisappear { camera.stop() }
         .task(id: picked) { await usePicked() }
@@ -96,8 +98,7 @@ struct ScanView: View {
             Spacer(minLength: 0)
             HStack {
                 PhotosPicker(selection: $picked, matching: .images) {
-                    Label("Library", systemImage: "photo.on.rectangle")
-                        .labelStyle(.iconOnly)
+                    Image(systemName: "photo.on.rectangle")
                         .font(.system(size: 24))
                         .frame(width: 80, height: 60)
                 }
