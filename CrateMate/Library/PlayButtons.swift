@@ -81,20 +81,20 @@ struct PlayButtons: View {
     }
 
     @ViewBuilder private func buttons(_ logged: Play?) -> some View {
-        // Switched off once it's logged, so a double tap doesn't count twice.
-        Button(action: log) {
-            Label(logged == nil ? "Played it" : "Played", systemImage: logged == nil ? "play.fill" : "checkmark")
-                .font(.text(size: 18, bold: true))
-                .lineLimit(1)
-                .padding(.horizontal, 18)
-                .frame(maxWidth: .infinity, minHeight: 56)
-                .foregroundStyle(color.color)
-                .background(color.ink, in: .capsule)
-                .contentShape(.capsule)
+        // Not a button once it's logged, so a double tap doesn't count twice.
+        if logged == nil {
+            Button(action: log) {
+                mainLabel("Played it", systemImage: "play.fill")
+                    .foregroundStyle(color.color)
+                    .background(color.ink, in: .capsule)
+                    .contentShape(.capsule)
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Logs every side, for today")
+        } else {
+            mainLabel("Played", systemImage: "checkmark")
+                .background(color.ink.opacity(0.15), in: .capsule)
         }
-        .buttonStyle(.plain)
-        .disabled(logged != nil)
-        .accessibilityHint("Logs every side, for today")
         Button { sheet = logged.map(Sheet.edit) ?? .add } label: {
             Text(logged == nil ? "Choose sides" : "Change")
                 .font(.text(size: 18, bold: true))
@@ -105,6 +105,14 @@ struct PlayButtons: View {
                 .contentShape(.capsule)
         }
         .buttonStyle(.plain)
+    }
+
+    private func mainLabel(_ title: LocalizedStringKey, systemImage: String) -> some View {
+        Label(title, systemImage: systemImage)
+            .font(.text(size: 18, bold: true))
+            .lineLimit(1)
+            .padding(.horizontal, 18)
+            .frame(maxWidth: .infinity, minHeight: 56)
     }
 
     private func log() {

@@ -213,15 +213,12 @@ final class PlayTests {
         try sold.deleteFromLibrary(in: context)
         defaults.set("wall", forKey: "libraryMode")
         let color = CoverView.color(of: played)
+        let real = try #require(sorted.first { $0.cover != nil })
+        let realPlay = try real.logPlay(of: ["A", "B"], in: context)
         try await photograph("1-logged", PlayButtons(record: played, color: color, logged: played.plays?.first).padding().foregroundStyle(color.ink).background(color.color), .light)
         try await photograph("2-loggedlarge", PlayButtons(record: played, color: color, logged: played.plays?.first).padding().foregroundStyle(color.ink).background(color.color), .light, .accessibility3)
-        defaults.set("mostPlayed", forKey: "librarySort")
-        try await photograph("3-most", LibraryView(), .light)
-        defaults.set("recentlyPlayed", forKey: "librarySort")
-        try await photograph("4-recent", LibraryView(), .dark)
-        defaults.set("newest", forKey: "librarySort")
-        try await photograph("5-never", LibraryView(filter: LibraryFilter(neverPlayed: true)), .light)
-        try await photograph("6-editor", RecordEditor(record: played), .light)
+        try await photograph("3-loggeddark", PlayButtons(record: real, color: CoverView.color(of: real), logged: realPlay).padding().foregroundStyle(CoverView.color(of: real).ink).background(CoverView.color(of: real).color), .dark)
+        try await photograph("4-editor", RecordEditor(record: played).defaultScrollAnchor(.bottom), .light)
         for key in ["libraryMode", "librarySort"] { defaults.removeObject(forKey: key) }
     }
 }
