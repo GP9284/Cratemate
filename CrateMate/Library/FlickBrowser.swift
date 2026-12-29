@@ -60,6 +60,7 @@ struct FlickBrowser<Stage: View, Controls: View>: View {
             .gesture(
                 DragGesture(minimumDistance: 7)
                     .onChanged { drag in
+                        if dragStart == nil { hideKeyboard() }
                         let start = dragStart ?? position
                         dragStart = start
                         let moved = FlickMotion.position(
@@ -88,6 +89,11 @@ struct FlickBrowser<Stage: View, Controls: View>: View {
                 @unknown default: break
                 }
             }
+    }
+
+    /// Searching leaves it covering half of the records.
+    private func hideKeyboard() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
 
     private func move(to target: Int) {

@@ -130,10 +130,7 @@ struct CrateRecordsView: View {
     @Environment(\.dismiss) private var dismiss
 
     private var shown: [Record] {
-        let search = search.trimmed
-        return LibrarySort.artist.sort(search.isEmpty ? records : records.filter {
-            $0.title.localizedStandardContains(search) || $0.artist.localizedStandardContains(search)
-        })
+        LibrarySort.artist.sort(LibraryFilter(search: search).apply(to: records))
     }
 
     var body: some View {
