@@ -35,14 +35,17 @@ struct WallView: View {
                     }
                 }
                 .onScrollGeometryChange(for: ClosedRange<Int>.self) { scroll in
-                    WallLayout.fullyVisibleRows(
-                        offset: scroll.contentOffset.y + scroll.contentInsets.top, height: geometry.size.height, side: side
-                    )
+                    WallLayout.fullyVisibleRows(in: scroll, side: side)
                 } action: { _, rows in
                     if isUserScrolling { keepPlace(visibleRows: rows) }
                 }
-                .onScrollPhaseChange { _, phase in
-                    if phase != .idle { isUserScrolling = true }
+                .onScrollPhaseChange { _, phase, scroll in
+                    if phase != .idle {
+                        isUserScrolling = true
+                    } else if isUserScrolling {
+                        // A very quick scroll can be over before it's followed.
+                        keepPlace(visibleRows: WallLayout.fullyVisibleRows(in: scroll.geometry, side: side))
+                    }
                 }
                 .onAppear { scrollToPlace(with: scroller) }
                 // Starts afresh when the covers move. Jumping within the old layout lands in the wrong spot.
@@ -99,6 +102,14 @@ struct WallLayout {
     func firstIndex(inRow row: Int) -> Int {
         let index = hasLargeCover ? (row < 2 ? 0 : 3 + (row - 2) * 3) : row * columns
         return min(max(index, 0), max(count - 1, 0))
+    }
+
+    static func fullyVisibleRows(in scroll: ScrollGeometry, side: CGFloat) -> ClosedRange<Int> {
+        fullyVisibleRows(
+            offset: scroll.contentOffset.y + scroll.contentInsets.top,
+            height: scroll.containerSize.height - scroll.contentInsets.top - scroll.contentInsets.bottom,
+            side: side
+        )
     }
 
     static func fullyVisibleRows(offset: CGFloat, height: CGFloat, side: CGFloat) -> ClosedRange<Int> {

@@ -79,7 +79,8 @@ struct CrateTests {
         let scrollView = try #require(findScrollView(in: window))
         // Scrolling back to the top leaves record 40 behind. The place is then a record that can be seen.
         scrollView.setContentOffset(CGPoint(x: 0, y: -scrollView.adjustedContentInset.top), animated: true)
-        try await wait { top(of: window) < 1 }
+        try await wait { top(of: window) < 1 && place.index(in: records) != 40 }
+        #expect(top(of: window) < 1)
         let rowsOnScreen = Int(window.bounds.height / (window.bounds.width / 4))
         let index = try #require(place.index(in: records))
         #expect(index / 4 < rowsOnScreen)
