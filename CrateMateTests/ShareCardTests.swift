@@ -89,47 +89,4 @@ struct ShareCardTests {
         #expect(properties[kCGImagePropertyGPSDictionary] == nil)
         #expect(properties[kCGImagePropertyTIFFDictionary].flatMap { $0 as? [CFString: Any] }?[kCGImagePropertyTIFFMake] == nil)
     }
-
-    /// Temporary: prints the cards so they can be looked at. Remove before merging.
-    @Test func photographSharing() async throws {
-        let library = try await SampleLibrary(recordCount: 3)
-        ScreenLibrary.keep(library.container)
-        let context = library.container.mainContext
-        let records = try context.fetch(FetchDescriptor<Record>(sortBy: [SortDescriptor(\.title)]))
-
-        func send(_ name: String, _ image: UIImage) {
-            let format = UIGraphicsImageRendererFormat()
-            format.scale = 1
-            let fit = CGSize(width: 390, height: image.size.height * 390 / image.size.width)
-            let size = CGSize(width: 390, height: 844)
-            let data = UIGraphicsImageRenderer(size: size, format: format).jpegData(withCompressionQuality: 0.6) { _ in
-                image.draw(in: CGRect(origin: .zero, size: fit))
-            }.base64EncodedString()
-            var index = 0, rest = Substring(data)
-            while !rest.isEmpty {
-                print("PHOTO \(name) \(index) \(rest.prefix(2000)) END")
-                rest = rest.dropFirst(2000)
-                index += 1
-            }
-        }
-        let second = records[1]
-        second.rating = .four
-        second.notes = "First pressing."
-        second.discogsReleaseID = 1
-        try context.save()
-        let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
-        func photograph(_ name: String, _ view: some View, _ size: DynamicTypeSize = .large) async throws {
-            let window = UIWindow(windowScene: scene)
-            window.rootViewController = UIHostingController(rootView: view
-                .dynamicTypeSize(size).modelContainer(library.container).environment(\.thumbnails, library.thumbnails))
-            window.makeKeyAndVisible()
-            try await Task.sleep(for: .seconds(4))
-            send(name, UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
-                window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
-            })
-            window.isHidden = true
-        }
-        try await photograph("e-screen", ShareRecordView(record: second))
-        try await photograph("f-screenlarge", ShareRecordView(record: second), .accessibility3)
-    }
 }
