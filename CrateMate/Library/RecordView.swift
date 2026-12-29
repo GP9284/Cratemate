@@ -24,6 +24,7 @@ struct RecordView: View {
                         .shadow(color: .black.opacity(0.35), radius: 14, y: 10)
                         .frame(maxWidth: .infinity)
                     title
+                    PlayButtons(record: record, color: color)
                     // Rating and value go here, in their own issues.
                     details(ink: color.ink)
                 }
@@ -74,7 +75,7 @@ struct RecordView: View {
             ) {
                 Button("Delete record", role: .destructive, action: delete)
             } message: {
-                Text("Its photos are deleted too. This can't be undone.")
+                Text("Its photos are deleted too. This can't be undone. Your play history is kept.")
             }
         }
         .padding(.horizontal, 20)
@@ -94,24 +95,15 @@ struct RecordView: View {
     }
 
     @ViewBuilder private func details(ink: Color) -> some View {
+        let plays = RecordDetail.plays(of: record)
+        if !plays.isEmpty {
+            line(ink)
+            grid(plays)
+        }
         let details = RecordDetail.all(for: record)
         if !details.isEmpty {
             line(ink)
-            LazyVGrid(
-                columns: Array(
-                    repeating: GridItem(.flexible(), spacing: 16, alignment: .topLeading),
-                    count: typeSize.isAccessibilitySize ? 1 : 2
-                ),
-                alignment: .leading, spacing: 16
-            ) {
-                ForEach(details) { detail in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(detail.name).font(.text(size: 15))
-                        Text(detail.value).font(.text(size: 18, bold: true))
-                    }
-                    .accessibilityElement(children: .combine)
-                }
-            }
+            grid(details)
         }
         if !record.notes.isEmpty {
             line(ink)
@@ -120,6 +112,24 @@ struct RecordView: View {
                 Text(record.notes).font(.text(size: 18))
             }
             .accessibilityElement(children: .combine)
+        }
+    }
+
+    private func grid(_ details: [RecordDetail]) -> some View {
+        LazyVGrid(
+            columns: Array(
+                repeating: GridItem(.flexible(), spacing: 16, alignment: .topLeading),
+                count: typeSize.isAccessibilitySize ? 1 : 2
+            ),
+            alignment: .leading, spacing: 16
+        ) {
+            ForEach(details) { detail in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(detail.name).font(.text(size: 15))
+                    Text(detail.value).font(.text(size: 18, bold: true))
+                }
+                .accessibilityElement(children: .combine)
+            }
         }
     }
 
@@ -142,10 +152,21 @@ struct RecordDetail: Identifiable, Equatable {
             RecordDetail(name: String(localized: "Label"), value: record.label),
             RecordDetail(name: String(localized: "Catalogue number"), value: record.catalogueNumber),
             RecordDetail(name: String(localized: "Format"), value: record.format),
+            RecordDetail(name: String(localized: "Discs"), value: record.discCount > 1 ? "\(record.discCount)" : ""),
             RecordDetail(name: String(localized: "Genres"), value: record.genres.joined(separator: ", ")),
             RecordDetail(name: String(localized: "Barcode"), value: record.barcode),
             RecordDetail(name: String(localized: "Crates"), value: crates.joined(separator: ", ")),
         ].filter { !$0.value.isEmpty }
+    }
+
+    /// Empty until the record has been played.
+    static func plays(of record: Record) -> [RecordDetail] {
+        let counts = PlayCounts(of: record)
+        guard let last = counts.last else { return [] }
+        return [
+            RecordDetail(name: String(localized: "Plays"), value: "\(counts.total)"),
+            RecordDetail(name: String(localized: "Last played"), value: last.formatted(date: .abbreviated, time: .omitted)),
+        ] + counts.sides.map { RecordDetail(name: String(localized: "Side \($0.name)"), value: "\($0.count)") }
     }
 }
 

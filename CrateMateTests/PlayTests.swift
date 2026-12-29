@@ -1,0 +1,172 @@
+import SwiftData
+import SwiftUI
+import Testing
+@testable import CrateMate
+
+@MainActor
+final class PlayTests {
+    private let folder = URL.temporaryDirectory.appending(path: "PlayTests-\(UUID().uuidString)")
+    private let container: ModelContainer
+    private var context: ModelContext { container.mainContext }
+
+    init() throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        container = try LibraryStore.open(at: folder.appending(path: "library.store"))
+    }
+
+    deinit {
+        try? FileManager.default.removeItem(at: folder)
+    }
+
+    private func addRecord(_ title: String = "Dummy", discs: Int = 1) throws -> Record {
+        let record = Record(title: title, artist: "Portishead")
+        record.discCount = discs
+        context.insert(record)
+        try context.save()
+        return record
+    }
+
+    /// What's really been saved.
+    private func savedPlays() throws -> [Play] {
+        try ModelContext(container).fetch(FetchDescriptor<Play>(sortBy: [SortDescriptor(\.date)]))
+    }
+
+    private func date(_ day: Double) -> Date { Date(timeIntervalSince1970: day * 86_400) }
+
+    @Test func sidesMatchTheNumberOfDiscs() throws {
+        #expect(try addRecord().sides == ["A", "B"])
+        #expect(try addRecord(discs: 3).sides == ["A", "B", "C", "D", "E", "F"])
+        #expect(Play.sides(ofDiscs: 0) == ["A", "B"])
+        #expect(Play.sides(ofDiscs: 99).last == "T")
+        #expect(Play.name(of: ["A"]) == "Side A")
+        #expect(Play.name(of: ["A", "B"]) == "Sides A and B")
+    }
+
+    @Test func theNumberOfDiscsCanBeEdited() throws {
+        let record = try addRecord()
+        var draft = RecordDraft(record)
+        #expect(draft.discCount == 1)
+        draft.discCount = 2
+        try draft.save(to: record, in: context)
+        #expect(record.sides == ["A", "B", "C", "D"])
+        #expect(RecordDraft(record).discCount == 2)
+    }
+
+    @Test func aSittingIsOnePlayOfTheRecordAndOfEachSide() throws {
+        let record = try addRecord(discs: 2)
+        #expect(RecordDetail.plays(of: record).isEmpty)
+        try record.logPlay(of: ["B", "A"], on: date(1), in: context)
+        try record.logPlay(of: ["A"], on: date(5), in: context)
+        try record.logPlay(of: ["A", "D"], on: date(3), in: context)
+
+        let counts = PlayCounts(of: record)
+        #expect(counts.total == 3)
+        #expect(counts.last == date(5))
+        #expect(counts.sides.map(\.name) == ["A", "B", "C", "D"])
+        #expect(counts.sides.map(\.count) == [3, 1, 0, 1])
+        #expect(try savedPlays().map(\.sides) == [["A", "B"], ["A", "D"], ["A"]])
+
+        // Sides that were played still count after the discs are corrected.
+        record.discCount = 1
+        #expect(PlayCounts(of: record).sides.map(\.name) == ["A", "B", "D"])
+    }
+
+    @Test func playsCanBeChangedAndUndone() throws {
+        let record = try addRecord()
+        let play = try record.logPlay(of: ["A", "B"], in: context)
+        #expect(record.plays?.count == 1)
+        try play.change(date: date(2), sides: ["B"], in: context)
+        #expect(try savedPlays().map(\.sides) == [["B"]])
+        #expect(try savedPlays().map(\.date) == [date(2)])
+
+        try play.deleteFromHistory(in: context)
+        #expect(record.plays?.isEmpty == true)
+        #expect(try savedPlays().isEmpty)
+    }
+
+    @Test func historyOutlivesTheRecord() throws {
+        let record = try addRecord("Dumy")
+        try record.logPlay(of: ["A"], in: context)
+        // Renamed after it was played.
+        record.title = "Dummy"
+        try record.deleteFromLibrary(in: context)
+
+        let play = try #require(try savedPlays().first)
+        #expect(play.record == nil)
+        #expect(play.shownTitle == "Dummy")
+        #expect(play.shownArtist == "Portishead")
+    }
+
+    @Test func recordsSortAndFilterByPlays() throws {
+        let often = try addRecord("Often"), lately = try addRecord("Lately"), never = try addRecord("Never")
+        for day in 1...3 { try often.logPlay(of: ["A"], on: date(Double(day)), in: context) }
+        try lately.logPlay(of: ["A"], on: date(9), in: context)
+        let records = [never, lately, often]
+        let totals = PlayTotals(try context.fetch(FetchDescriptor<Play>()))
+        #expect(LibrarySort.mostPlayed.sort(records, plays: totals).map(\.title) == ["Often", "Lately", "Never"])
+        #expect(LibrarySort.recentlyPlayed.sort(records, plays: totals).map(\.title) == ["Lately", "Often", "Never"])
+
+        let filter = LibraryFilter(neverPlayed: true)
+        #expect(filter.apply(to: records, plays: totals).map(\.title) == ["Never"])
+        #expect(filter.hasChoices && filter.summary == "Never played")
+    }
+
+    @Test func historyIsGroupedByMonth() throws {
+        let record = try addRecord()
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        // 1 March, 5 and 2 February, and 28 January 1970.
+        for day in [59.0, 35, 32, 27] { try record.logPlay(of: ["A"], on: date(day), in: context) }
+        let plays = try savedPlays().reversed()
+        #expect(PlayMonth.group(Array(plays), calendar: calendar).map(\.plays.count) == [1, 2, 1])
+    }
+
+    /// Screens stay open while plays come and go.
+    @Test func openHistoryFollowsChanges() async throws {
+        let library = try ScreenLibrary.make()
+        let context = library.mainContext
+        let record = Record(title: "Dummy", artist: "Portishead")
+        context.insert(record)
+        try context.save()
+
+        let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+        let windows = [AnyView(PlayHistoryView()), AnyView(RecordView(record: record) {}), AnyView(LibraryView())].map { screen in
+            let window = UIWindow(windowScene: scene)
+            window.rootViewController = UIHostingController(rootView: screen.modelContainer(library))
+            window.isHidden = false
+            return window
+        }
+        defer { windows.forEach { $0.isHidden = true } }
+        try await Task.sleep(for: .milliseconds(200))
+
+        let play = try record.logPlay(of: ["A", "B"], in: context)
+        try await Task.sleep(for: .milliseconds(200))
+        try play.change(date: date(1), sides: ["A"], in: context)
+        try await Task.sleep(for: .milliseconds(200))
+        try play.deleteFromHistory(in: context)
+        try await Task.sleep(for: .milliseconds(200))
+        try record.logPlay(of: ["B"], in: context)
+        try record.deleteFromLibrary(in: context)
+        #expect(try context.fetchCount(FetchDescriptor<Play>()) == 1)
+    }
+
+    @Test func sortingByPlaysIsQuick() throws {
+        for index in 0..<1000 {
+            let record = Record(title: "Record \(index)", artist: "Artist")
+            context.insert(record)
+            record.plays = (0..<5).map { Play(date: date(Double(index + $0)), sides: ["A"], title: "", artist: "") }
+        }
+        try context.save()
+
+        // A new context has nothing loaded, like the app just after opening.
+        let fresh = ModelContext(container)
+        let records = try fresh.fetch(FetchDescriptor<Record>())
+        var plays: [Play] = [], totals = PlayTotals()
+        let fetch = try ContinuousClock().measure { plays = try fresh.fetch(FetchDescriptor<Play>()) }
+        let count = ContinuousClock().measure { totals = PlayTotals(plays) }
+        let sort = ContinuousClock().measure { _ = LibrarySort.recentlyPlayed.sort(records, plays: totals) }
+        print("Sorting 1,000 records by 5,000 plays: fetch \(fetch), count \(count), sort \(sort)")
+        #expect(totals.count(for: records[0]) == 5)
+        #expect(sort < .milliseconds(300))
+    }
+}

@@ -62,6 +62,7 @@ struct LibraryHeader: View {
             if let crate {
                 Button("Choose records for this crate", systemImage: "checklist") { show(.chooseRecords(crate)) }
             }
+            Button("Play history", systemImage: "clock") { show(.plays) }
             Button("Manage crates", systemImage: "shippingbox") { show(.manageCrates) }
         } label: {
             HStack(spacing: 8) {
@@ -143,6 +144,7 @@ struct LibraryHeader: View {
                     ForEach(choices.formats, id: \.self) { Text($0).tag(Optional($0)) }
                 }
                 .disabled(choices.formats.isEmpty)
+                Toggle("Never played", isOn: $filter.neverPlayed)
             }
             .pickerStyle(.menu)
             if filter.hasChoices {

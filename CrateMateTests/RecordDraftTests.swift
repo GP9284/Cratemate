@@ -179,9 +179,16 @@ final class RecordDraftTests {
 
     /// Draws each screen for real, to catch crashes.
     @Test func screensOpen() throws {
+        let container = try ScreenLibrary.make()
+        let context = container.mainContext
         let record = try draft().save(to: nil, in: context)
         context.insert(Crate(name: "Bristol"))
-        for screen in [AnyView(LibraryView()), AnyView(RecordEditor()), AnyView(RecordEditor(record: record))] {
+        let play = try record.logPlay(of: ["A"], in: context)
+        for screen in [
+            AnyView(LibraryView()), AnyView(RecordEditor()), AnyView(RecordEditor(record: record)),
+            AnyView(RecordView(record: record) {}), AnyView(PlayEditor(record: record)), AnyView(PlayEditor(play: play)),
+            AnyView(PlayHistoryView()), AnyView(PlayHistoryView(record: record)), AnyView(ManageCratesView()),
+        ] {
             let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
             window.rootViewController = UIHostingController(rootView: screen.modelContainer(container))
             window.isHidden = false

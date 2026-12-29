@@ -41,6 +41,8 @@ struct LibraryView: View {
     @State private var opened: Record?
     @State private var deleting: Record?
     @State private var problem: String?
+    /// Only filled in while something needs it.
+    @State private var plays: PlayTotals?
     @Namespace private var recordTransition
     @Environment(\.modelContext) private var context
 
@@ -79,7 +81,8 @@ struct LibraryView: View {
 
     var body: some View {
         let records = recordsInCrate
-        let shown = filter.apply(to: records)
+        let needsPlays = sort.needsPlays || filter.neverPlayed
+        let shown = filter.apply(to: records, plays: plays ?? PlayTotals())
         VStack(spacing: 0) {
             LibraryHeader(
                 crates: crates, crate: crate, records: records, resultCount: shown.count,
@@ -89,10 +92,13 @@ struct LibraryView: View {
             Group {
                 if records.isEmpty {
                     empty
+                } else if needsPlays && plays == nil {
+                    // Still counting. Showing them now would lose your place.
+                    Color.clear
                 } else if shown.isEmpty {
                     noMatches
                 } else {
-                    let sorted = sort.sort(shown)
+                    let sorted = sort.sort(shown, plays: plays ?? PlayTotals())
                     switch mode {
                     case .crate:
                         CrateView(records: sorted, place: place) { opened = $0 }
@@ -111,6 +117,9 @@ struct LibraryView: View {
         .ignoresSafeArea(.keyboard)
         .foregroundStyle(mode.colors.ink)
         .background(mode.colors.background)
+        .background {
+            if needsPlays { PlayTotalsReader(totals: $plays) }
+        }
         .environment(\.recordTransition, recordTransition)
         .fullScreenCover(item: $opened, onDismiss: deleteIfAsked) { record in
             RecordView(record: record) {
@@ -124,6 +133,7 @@ struct LibraryView: View {
             switch sheet {
             case .add: RecordEditor(crate: crate)
             case .manageCrates: ManageCratesView()
+            case .plays: PlayHistoryView()
             case .chooseRecords(let crate): CrateRecordsView(crate: crate)
             }
         }
@@ -203,12 +213,14 @@ struct LibraryView: View {
 enum LibrarySheet: Identifiable {
     case add
     case manageCrates
+    case plays
     case chooseRecords(Crate)
 
     var id: AnyHashable {
         switch self {
         case .add: "add"
         case .manageCrates: "manageCrates"
+        case .plays: "plays"
         case .chooseRecords(let crate): crate.persistentModelID
         }
     }
