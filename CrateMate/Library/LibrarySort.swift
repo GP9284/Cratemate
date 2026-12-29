@@ -1,7 +1,7 @@
 import Foundation
 
 /// The raw values are saved as the user's choice, so don't change them.
-enum WallSort: String, CaseIterable {
+enum LibrarySort: String, CaseIterable {
     case newest
     case artist
     case color

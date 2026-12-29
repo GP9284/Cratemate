@@ -17,7 +17,7 @@ struct WallTests {
 
     @Test func newestComesFirst() {
         let records = [record("Old", added: 1), record("New", added: 3), record("Middle", added: 2)]
-        #expect(WallSort.newest.sort(records).map(\.title) == ["New", "Middle", "Old"])
+        #expect(LibrarySort.newest.sort(records).map(\.title) == ["New", "Middle", "Old"])
     }
 
     @Test func artistsIgnoreTheAndCase() {
@@ -25,7 +25,7 @@ struct WallTests {
             record("Z", by: "Cream"), record("Y", by: "abba"), record("Help!", by: "The Beatles"),
             record("Abbey Road", by: "The Beatles"), record("X", by: "Theo Parrish"),
         ]
-        #expect(WallSort.artist.sort(records).map(\.title) == ["Y", "Abbey Road", "Help!", "Z", "X"])
+        #expect(LibrarySort.artist.sort(records).map(\.title) == ["Y", "Abbey Road", "Help!", "Z", "X"])
     }
 
     @Test func coloursRunThroughTheRainbowThenGreys() throws {
@@ -39,7 +39,7 @@ struct WallTests {
         let titles = ["B", "A"]
         for title in titles { container.mainContext.insert(record(title)) }
         let records = try container.mainContext.fetch(FetchDescriptor<Record>())
-        #expect(WallSort.color.sort(records).map(\.title) == ["A", "B"])
+        #expect(LibrarySort.color.sort(records).map(\.title) == ["A", "B"])
     }
 
     @Test func recordsWithoutACoverGoLast() async throws {
@@ -52,7 +52,7 @@ struct WallTests {
             let image = try await StoredImage(compressing: TestImage.jpeg(width: 100, height: 100, color: color))
             record.photos = [Photo(subject: .front, image: image)]
         }
-        #expect(WallSort.color.sort([none, blue, red]).map(\.title) == ["C", "B", "A"])
+        #expect(LibrarySort.color.sort([none, blue, red]).map(\.title) == ["C", "B", "A"])
     }
 
     @Test func mainColorIsTheMostCommonOne() async throws {

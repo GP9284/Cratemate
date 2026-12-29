@@ -2,35 +2,122 @@ import SwiftUI
 
 /// Every cover, edge to edge.
 struct WallView: View {
+    /// Already sorted.
     let records: [Record]
-    let sort: WallSort
+    let sort: LibrarySort
     /// How many covers fit across the screen.
     let columns: Int
+    let place: LibraryPlace
     let open: (Record) -> Void
 
+    /// Whether the user has scrolled since the app last did. The place only follows the user.
+    @State private var isUserScrolling = false
+
+    private var layout: WallLayout {
+        WallLayout(count: records.count, columns: columns, showsLargeCover: sort == .newest)
+    }
+
     var body: some View {
-        let sorted = sort.sort(records)
-        // With three across, the newest record is shown large, with the next two beside it.
-        let hasLargeCover = sort == .newest && columns == 3 && sorted.count >= 3
-        ScrollView {
-            VStack(spacing: 0) {
-                if hasLargeCover {
-                    LargeCoverLayout {
-                        ForEach(sorted.prefix(3), content: tile)
+        let layout = layout
+        ScrollViewReader { scroller in
+            GeometryReader { geometry in
+                let side = geometry.size.width / CGFloat(columns)
+                ScrollView {
+                    VStack(spacing: 0) {
+                        if layout.hasLargeCover {
+                            LargeCoverLayout {
+                                ForEach(records.prefix(3), content: tile)
+                            }
+                        }
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: columns), spacing: 0) {
+                            ForEach(layout.hasLargeCover ? records.dropFirst(3) : records[...], content: tile)
+                        }
                     }
                 }
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: columns), spacing: 0) {
-                    ForEach(hasLargeCover ? sorted.dropFirst(3) : sorted[...], content: tile)
+                .onScrollGeometryChange(for: ClosedRange<Int>.self) { scroll in
+                    WallLayout.fullyVisibleRows(in: scroll, side: side)
+                } action: { _, rows in
+                    if isUserScrolling { keepPlace(visibleRows: rows) }
                 }
+                .onScrollPhaseChange { _, phase, scroll in
+                    if phase != .idle {
+                        isUserScrolling = true
+                    } else if isUserScrolling {
+                        // A very quick scroll can be over before it's followed.
+                        keepPlace(visibleRows: WallLayout.fullyVisibleRows(in: scroll.geometry, side: side))
+                    }
+                }
+                .onAppear { scrollToPlace(with: scroller) }
+                // Starts afresh when the covers move. Jumping within the old layout lands in the wrong spot.
+                .id([sort.rawValue, String(columns)])
             }
         }
     }
 
+    /// Jumps once. Binding the scroll position instead stops it being scrolled by anything else.
+    private func scrollToPlace(with scroller: ScrollViewProxy) {
+        isUserScrolling = false
+        guard let recordID = place.recordID else { return }
+        scroller.scrollTo(recordID, anchor: .top)
+    }
+
+    /// Only moves the place when its record has scrolled out of sight.
+    private func keepPlace(visibleRows: ClosedRange<Int>) {
+        if let index = place.index(in: records), visibleRows.contains(layout.row(of: index)) { return }
+        guard !records.isEmpty else { return }
+        place.recordID = records[layout.firstIndex(inRow: visibleRows.lowerBound)].persistentModelID
+    }
+
     private func tile(_ record: Record) -> some View {
-        Button { open(record) } label: { WallTile(record: record) }
-            .buttonStyle(.plain)
-            .accessibilityLabel("\(record.title), \(record.artist)")
-            .accessibilityHint("Opens the record")
+        Button {
+            place.recordID = record.persistentModelID
+            open(record)
+        } label: {
+            CoverView(record: record)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(record.title), \(record.artist)")
+        .accessibilityHint("Opens the record")
+    }
+}
+
+/// Which covers are in which row.
+struct WallLayout {
+    let count: Int
+    let columns: Int
+    /// With three across, the first record is shown large, with the next two beside it.
+    let hasLargeCover: Bool
+
+    init(count: Int, columns: Int, showsLargeCover: Bool) {
+        self.count = count
+        self.columns = columns
+        hasLargeCover = showsLargeCover && columns == 3 && count >= 3
+    }
+
+    func row(of index: Int) -> Int {
+        guard hasLargeCover else { return index / columns }
+        return index < 3 ? index / 2 : 2 + (index - 3) / 3
+    }
+
+    func firstIndex(inRow row: Int) -> Int {
+        let index = hasLargeCover ? (row < 2 ? 0 : 3 + (row - 2) * 3) : row * columns
+        return min(max(index, 0), max(count - 1, 0))
+    }
+
+    static func fullyVisibleRows(in scroll: ScrollGeometry, side: CGFloat) -> ClosedRange<Int> {
+        fullyVisibleRows(
+            offset: scroll.contentOffset.y + scroll.contentInsets.top,
+            height: scroll.containerSize.height - scroll.contentInsets.top - scroll.contentInsets.bottom,
+            side: side
+        )
+    }
+
+    static func fullyVisibleRows(offset: CGFloat, height: CGFloat, side: CGFloat) -> ClosedRange<Int> {
+        guard side > 0 else { return 0...0 }
+        // A row that's only just cut off still counts.
+        let first = max(0, Int((offset / side - 0.1).rounded(.up)))
+        let last = Int(((offset + height) / side + 0.1).rounded(.down)) - 1
+        return first...max(first, last)
     }
 }
 
@@ -50,75 +137,5 @@ private struct LargeCoverLayout: Layout {
                 : CGPoint(x: bounds.minX + side * 2, y: bounds.minY + side * CGFloat(index - 1))
             subview.place(at: point, proposal: ProposedViewSize(width: size, height: size))
         }
-    }
-}
-
-private struct WallTile: View {
-    let record: Record
-
-    var body: some View {
-        Color.clear
-            .aspectRatio(1, contentMode: .fit)
-            .overlay {
-                if let cover = record.cover, let imageID = cover.imageID {
-                    ThumbnailView(imageID: imageID, contentMode: .fill) {
-                        cover.mainColor?.color ?? .wallControl
-                    }
-                } else {
-                    MadeUpCover(title: record.title, artist: record.artist)
-                }
-            }
-            .clipped()
-            .contentShape(Rectangle())
-    }
-}
-
-/// Stands in for a missing cover, with the title and artist on one of ten sleeves.
-struct MadeUpCover: View {
-    let title: String
-    let artist: String
-
-    @ScaledMetric private var textScale = 1.0
-
-    private static let sleeves: [(background: Int, disc: Int)] = [
-        (0x0F3D5C, 0xF26B38), (0xD8432F, 0xF6D9C0), (0xF2B632, 0x1F2A44), (0x1D5C4D, 0xF3A6A0),
-        (0x5A2A6B, 0xF59BB6), (0xEFE3D3, 0xC8352B), (0x26232B, 0xE8E1D3), (0xE97FA0, 0x7A1F3D),
-        (0x2F8F9D, 0xFFF1D0), (0xEF7A29, 0xFFF0D6),
-    ]
-
-    /// The same record always gets the same sleeve.
-    private var sleeve: (background: Int, disc: Int) {
-        let sum = (title + artist).unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) % 1_000_003 }
-        return Self.sleeves[sum % Self.sleeves.count]
-    }
-
-    var body: some View {
-        let background = MainColor(rawValue: sleeve.background)
-        GeometryReader { geometry in
-            let side = geometry.size.width
-            ZStack(alignment: .topLeading) {
-                background.color
-                // Large text needs the whole sleeve.
-                if textScale < 1.15 {
-                    Circle()
-                        .fill(MainColor(rawValue: sleeve.disc).color)
-                        .overlay { Circle().fill(background.color).frame(width: side * 0.09) }
-                        .frame(width: side * 0.7, height: side * 0.7)
-                        .position(x: side * 0.72, y: side * 0.94)
-                }
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(title)
-                        .font(.custom("SofiaSansCondensed-ExtraBold", fixedSize: max(side * 0.12, 15) * textScale))
-                        .lineLimit(2)
-                    Text(artist)
-                        .font(.custom("SofiaSans-Bold", fixedSize: max(side * 0.065, 11) * textScale))
-                        .lineLimit(1)
-                }
-                .minimumScaleFactor(0.7)
-                .foregroundStyle(background.ink)
-                .padding(side * 0.06)
-            }
-        }
-        .clipped()
     }
 }
