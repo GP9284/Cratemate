@@ -141,15 +141,19 @@ struct LibraryFilterTests {
         let favourites = try #require(try Crate.add(named: "Saturday night party set", in: context))
         for record in sorted.prefix(9) { try favourites.setContains(true, record, in: context) }
         defaults.set("crate", forKey: "libraryMode")
-        try await photograph("1-crate", LibraryView(crateID: favourites.persistentModelID), .dark)
-        try await photograph("2-search", LibraryView(filter: LibraryFilter(search: "the")), .light)
-        try await photograph("3-none", LibraryView(crateID: favourites.persistentModelID, filter: LibraryFilter(search: "artist 5")), .dark)
-        defaults.set("coverFlow", forKey: "libraryMode")
-        try await photograph("4-filter", LibraryView(filter: LibraryFilter(genre: "Jazz", decade: 1970)), .dark)
+        try await photograph("1-none", LibraryView(filter: LibraryFilter(search: "zebra")), .light)
+        try await photograph("2-nonecrate", LibraryView(crateID: favourites.persistentModelID, filter: LibraryFilter(search: "zebra")), .dark, .accessibility3)
         defaults.set("wall", forKey: "libraryMode")
         defaults.set("year", forKey: "librarySort")
-        try await photograph("5-wall", LibraryView(filter: LibraryFilter(genre: "Folk")), .light)
-        try await photograph("6-large", LibraryView(filter: LibraryFilter(search: "rec", genre: "Folk")), .dark, .accessibility3)
+        try await photograph("3-nonefilter", LibraryView(filter: LibraryFilter(genre: "Folk", decade: 1990)), .light)
+        func missing() -> Int { sorted.compactMap { $0.cover?.imageID }.filter { library.thumbnails.cachedThumbnail(for: $0) == nil }.count }
+        print("COVERS before \(missing())")
+        try await photograph("4-wall4s", LibraryView(filter: LibraryFilter(genre: "Folk")), .light)
+        print("COVERS after 4s \(missing())")
+        try await photograph("5-wall8s", LibraryView(filter: LibraryFilter(genre: "Folk")).task { try? await Task.sleep(for: .seconds(1)) }, .light)
+        print("COVERS after 8s \(missing())")
+        try await photograph("6-wall12s", LibraryView(filter: LibraryFilter(genre: "Folk")), .light)
+        print("COVERS after 12s \(missing())")
         for key in ["libraryMode", "librarySort"] { defaults.removeObject(forKey: key) }
     }
 }
