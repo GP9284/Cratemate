@@ -50,3 +50,7 @@ jobs:
               (.usedImages as $images | .threads[] | select(.triggered) | .frames[:45][] |
                 "  \($images[.imageIndex].name // "?")  \(.symbol // "?")  \(.sourceFile // ""):\(.sourceLine // "")")'
           done
+          # SwiftData often says why in the simulator's log, and not in the report.
+          xcrun simctl spawn "$SIMULATOR_ID" log show --last 10m --style compact \
+            --predicate 'process == "CrateMate" && (messageType == fault || eventMessage CONTAINS[c] "fatal error")' |
+            cut -c1-600 | tail -40 || true

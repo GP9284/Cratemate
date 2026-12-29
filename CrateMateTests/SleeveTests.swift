@@ -35,6 +35,7 @@ struct SleeveTests {
         let bare = try await record([])
         #expect(SleeveView.sides(of: bare) == [.front, .back, .inside])
         bare.add([Scan(subject: .disc, image: try await image())])
+        try context.save()
         #expect(SleeveView.sides(of: bare) == [.front, .back, .inside, .disc])
     }
 
@@ -83,6 +84,39 @@ struct SleeveTests {
         try record.add([Scan(subject: .front, image: try await image(.blue))], replacing: before[0].id, in: context)
         #expect(try saved().map(\.subject) == [.front, .back])
         #expect(try saved()[1].imageID == before[0].imageID)
+    }
+
+    /// A screen can be drawn again while a photo it was showing is going.
+    @Test func screensStayUpWhileTheirPhotosChange() async throws {
+        let record = try await record([.front, .back, .inside, .inside])
+        let pages = SleevePage.all(of: record)
+        let screens = [
+            AnyView(RecordView(record: record) {}), AnyView(SleeveViewer(record: record, start: pages[2].id)),
+            AnyView(SleevePhotosView(record: record)),
+        ]
+        let windows = screens.map { screen in
+            let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+            window.rootViewController = UIHostingController(rootView: screen.modelContainer(container))
+            window.isHidden = false
+            return window
+        }
+        defer { for window in windows { window.isHidden = true } }
+        /// Gives the screens a chance to draw what's changed.
+        func redraw() async throws {
+            for window in windows { window.layoutIfNeeded() }
+            try await Task.sleep(for: .milliseconds(200))
+        }
+
+        try await redraw()
+        try record.movePhotos(.inside, from: [0], to: 2, in: context)
+        try await redraw()
+        try record.add([Scan(subject: .back, image: try await image(.blue))], replacing: pages[1].id, in: context)
+        try await redraw()
+        for page in [pages[2], pages[0], pages[1], pages[3]] {
+            try record.deletePhoto(page.id, in: context)
+            try await redraw()
+        }
+        #expect(SleevePage.all(of: record).isEmpty)
     }
 
     @Test func scanningOneSideEndsAtTheSummary() {
