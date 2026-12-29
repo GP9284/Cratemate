@@ -49,8 +49,8 @@ struct YearReviewView: View {
         }
         .foregroundStyle(color.ink)
         .background(color.color.ignoresSafeArea())
-        // Keeps the system's own text readable on the card's colour.
-        .environment(\.colorScheme, color.ink == .white ? .dark : .light)
+        // Makes the status bar readable on the card's colour, as on the record screen.
+        .preferredColorScheme(color.ink == .white ? .dark : .light)
         .task(id: year) {
             load()
             await loadCovers()
