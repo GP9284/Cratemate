@@ -179,6 +179,8 @@ final class RecordDraftTests {
 
     /// Draws each screen for real, to catch crashes.
     @Test func screensOpen() throws {
+        let container = try ScreenLibrary.make()
+        let context = container.mainContext
         let record = try draft().save(to: nil, in: context)
         context.insert(Crate(name: "Bristol"))
         let play = try record.logPlay(of: ["A"], in: context)

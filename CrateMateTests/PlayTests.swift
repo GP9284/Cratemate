@@ -110,6 +110,35 @@ final class PlayTests {
         #expect(PlayMonth.group(Array(plays), calendar: calendar).map(\.plays.count) == [1, 2, 1])
     }
 
+    /// Screens stay open while plays come and go.
+    @Test func openHistoryFollowsChanges() async throws {
+        let library = try ScreenLibrary.make()
+        let context = library.mainContext
+        let record = Record(title: "Dummy", artist: "Portishead")
+        context.insert(record)
+        try context.save()
+
+        let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+        let windows = [AnyView(PlayHistoryView()), AnyView(RecordView(record: record) {}), AnyView(LibraryView())].map { screen in
+            let window = UIWindow(windowScene: scene)
+            window.rootViewController = UIHostingController(rootView: screen.modelContainer(library))
+            window.isHidden = false
+            return window
+        }
+        defer { windows.forEach { $0.isHidden = true } }
+        try await Task.sleep(for: .milliseconds(200))
+
+        let play = try record.logPlay(of: ["A", "B"], in: context)
+        try await Task.sleep(for: .milliseconds(200))
+        try play.change(date: date(1), sides: ["A"], in: context)
+        try await Task.sleep(for: .milliseconds(200))
+        try play.deleteFromHistory(in: context)
+        try await Task.sleep(for: .milliseconds(200))
+        try record.logPlay(of: ["B"], in: context)
+        try record.deleteFromLibrary(in: context)
+        #expect(try context.fetchCount(FetchDescriptor<Play>()) == 1)
+    }
+
     @Test func sortingByPlaysIsQuick() throws {
         for index in 0..<1000 {
             let record = Record(title: "Record \(index)", artist: "Artist")
@@ -124,12 +153,22 @@ final class PlayTests {
         let first = ContinuousClock().measure { _ = LibrarySort.recentlyPlayed.sort(records) }
         let again = (0..<5).map { _ in ContinuousClock().measure { _ = LibrarySort.recentlyPlayed.sort(records) } }.min()!
         print("Sorting 1,000 records by 5,000 plays took \(first), then \(again)")
+        for (name, paths) in [("nothing", []), ("photos", [\.photos]), ("photos and plays", [\.photos, \.plays])] as [(String, [PartialKeyPath<Record>])] {
+            let other = ModelContext(container)
+            var descriptor = FetchDescriptor<Record>()
+            descriptor.relationshipKeyPathsForPrefetching = paths
+            var found: [Record] = []
+            let fetch = try ContinuousClock().measure { found = try other.fetch(descriptor) }
+            let sort = ContinuousClock().measure { _ = LibrarySort.recentlyPlayed.sort(found) }
+            print("Sorting 1,000 records fetched with \(name): fetch \(fetch), sort \(sort)")
+        }
         #expect(again < .milliseconds(300))
     }
 
     // Temporary: prints small pictures of the library, to check how it looks.
     @Test func photographTheLibrary() async throws {
         let library = try await SampleLibrary(recordCount: 60)
+        ScreenLibrary.keep(library.container)
         let context = library.container.mainContext
         let names = [("Night Ferry", "The Harbour Lights"), ("Slow Machines", "Otto Vale"), ("The Rise and Fall of a Glass Orchard", "Ines Moreau and the Wolves"), ("Concrete Garden", "Block Nine"), ("Low Tide Radio", "Marlow Keys"), ("Paper Tigers", "June"), ("Halfway Moon", "The Quiet Hours")]
         for (index, name) in names.enumerated() {
