@@ -59,6 +59,7 @@ struct PlayHistoryView: View {
     }
 
     private var shownPlays: [Play] {
+        let plays = plays.filter { !$0.isGone }
         guard let id = record?.persistentModelID else { return plays }
         return plays.filter { $0.record?.persistentModelID == id }
     }
@@ -90,11 +91,16 @@ struct PlayMonth: Identifiable {
     }
 }
 
-private struct PlayRow: View {
+struct PlayRow: View {
     let play: Play
     let showsRecord: Bool
 
     var body: some View {
+        // The list can redraw a row before dropping it.
+        if !play.isGone { row }
+    }
+
+    private var row: some View {
         HStack(spacing: 12) {
             if showsRecord {
                 Group {

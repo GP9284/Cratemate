@@ -26,6 +26,10 @@ extension SchemaV1 {
 }
 
 extension Play {
+    /// Deleted. A screen can be drawn once more before it hears about that, and reading
+    /// anything saved in a deleted play crashes.
+    var isGone: Bool { isDeleted || modelContext == nil }
+
     var shownTitle: String { record?.title ?? title }
     var shownArtist: String { record?.artist ?? artist }
 
@@ -85,7 +89,7 @@ struct PlayCounts: Equatable {
     let sides: [Side]
 
     init(of record: Record) {
-        let plays = record.plays ?? []
+        let plays = (record.plays ?? []).filter { !$0.isGone }
         total = plays.count
         last = plays.map(\.date).max()
         var counts = Dictionary(uniqueKeysWithValues: record.sides.map { ($0, 0) })

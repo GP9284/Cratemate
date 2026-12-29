@@ -9,7 +9,7 @@ struct PlayTotals: Equatable {
     private var last: [PersistentIdentifier: Date] = [:]
 
     init(_ plays: [Play] = []) {
-        for play in plays {
+        for play in plays where !play.isGone {
             guard let id = play.record?.persistentModelID else { continue }
             counts[id, default: 0] += 1
             last[id] = max(last[id] ?? .distantPast, play.date)
