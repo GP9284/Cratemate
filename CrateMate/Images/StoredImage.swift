@@ -50,8 +50,8 @@ struct StoredImage: Equatable, Sendable {
         let wasFound: Bool
     }
 
-    /// Finds the sleeve in a photo and flattens it. If its edges can't be made out,
-    /// cuts a square from the middle for the front or back, and keeps all of anything else.
+    /// Finds the sleeve in a photo and flattens it. If its edges can't be made out, the
+    /// front or back is cut to the guide it was taken with. Anything else is kept whole.
     /// - Parameters:
     ///   - isSquare: True for the front and back. They come out square.
     ///   - guide: How much of the shorter side the guide square covered, if there was one.
@@ -62,7 +62,8 @@ struct StoredImage: Equatable, Sendable {
             let found = SleeveCrop.find(in: try decode(original, maxPixels: 1500), isSquare: isSquare)
             let aspect = Double(photo.width) / Double(photo.height)
             // Drawn in a touch, so no sliver of floor shows along an edge.
-            let corners = found?.inset(by: 0.008) ?? (isSquare ? .square(guide ?? 1, aspect: aspect) : .whole)
+            let square = isSquare ? guide.map { Corners.square($0, aspect: aspect) } : nil
+            let corners = found?.inset(by: 0.008) ?? square ?? .whole
             let (data, color) = try compress(flatten(photo, to: corners, isSquare: isSquare))
             return Cut(image: StoredImage(data: data, mainColor: color), corners: corners, wasFound: found != nil)
         }
@@ -100,6 +101,8 @@ struct StoredImage: Equatable, Sendable {
     }
 
     private static func flatten(_ photo: CGImage, to corners: Corners, isSquare: Bool) throws -> CGImage {
+        // The whole photo is left the shape it is. Making it square would stretch it.
+        let isSquare = isSquare && corners != .whole
         guard let image = SleeveCrop.flatten(photo, to: corners, isSquare: isSquare, maxPixels: maxPixels) else {
             throw Failure.unreadable
         }
