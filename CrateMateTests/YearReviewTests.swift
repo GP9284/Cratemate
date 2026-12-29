@@ -212,10 +212,6 @@ struct YearReviewTests {
                 index += 1
             }
         }
-        for (index, card) in review.cards.enumerated() {
-            send("card\(index)", try #require(YearReviewCard(card: card, year: 2026, isSoFar: true, covers: covers).picture()))
-        }
-
         let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
         func photograph(_ name: String, _ view: some View, _ size: DynamicTypeSize = .large) async throws {
             let window = UIWindow(windowScene: scene)
@@ -228,9 +224,8 @@ struct YearReviewTests {
             })
             window.isHidden = true
         }
-        UserDefaults.standard.removeObject(forKey: "yearReviewDismissed")
         try await photograph("x-screen", YearReviewView())
         try await photograph("y-large", YearReviewView(page: 1), .accessibility3)
-        try await photograph("z-offer", LibraryView())
+        try await photograph("z-larger", YearReviewView(page: 1), .accessibility5)
     }
 }

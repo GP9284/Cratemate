@@ -124,12 +124,18 @@ struct YearReviewView: View {
             if let picture {
                 let image = Image(uiImage: picture)
                 ShareLink(item: image, preview: SharePreview("My \(String(year ?? 0)) in records", image: image)) {
-                    Label("Share", systemImage: "square.and.arrow.up")
-                        .font(.text(size: 17, bold: true))
-                        .padding(.horizontal, 18)
-                        .frame(minHeight: 44)
-                        .overlay { Capsule().strokeBorder(color.ink, lineWidth: 2) }
-                        .contentShape(.capsule)
+                    // Just the icon when the words don't fit, as with large text.
+                    ViewThatFits(in: .horizontal) {
+                        Label("Share", systemImage: "square.and.arrow.up")
+                            .lineLimit(1)
+                            .fixedSize()
+                        Image(systemName: "square.and.arrow.up")
+                    }
+                    .font(.text(size: 17, bold: true))
+                    .padding(.horizontal, 14)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .overlay { Capsule().strokeBorder(color.ink, lineWidth: 2) }
+                    .contentShape(.capsule)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Share this card")
