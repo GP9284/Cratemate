@@ -74,6 +74,7 @@ struct WallView: View {
             open(record)
         } label: {
             CoverView(record: record)
+                .opensRecord(record)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(record.title), \(record.artist)")

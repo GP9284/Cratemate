@@ -74,6 +74,13 @@ final class ThumbnailStoreTests {
         #expect(pixel[2] > 200 && pixel[0] < 50)
     }
 
+    @Test func largeImagesAreSharperThanThumbnails() async throws {
+        let imageID = try #require(await savePhoto().imageID)
+        let image = try #require(await makeStore().largeImage(for: imageID))
+        #expect(image.size == CGSize(width: 1400, height: 700))
+        #expect(await makeStore().largeImage(for: UUID()) == nil)
+    }
+
     @Test func unknownImagesHaveNoThumbnail() async {
         #expect(await makeStore().thumbnail(for: UUID()) == nil)
     }

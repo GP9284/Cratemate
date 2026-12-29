@@ -46,6 +46,22 @@ actor ThumbnailStore {
         }
     }
 
+    /// Big enough to fill the width of a phone. Too big to keep in memory once it's off screen.
+    func largeImage(for imageID: UUID) -> UIImage? {
+        guard !Task.isCancelled else { return nil }
+        return autoreleasepool { decodePhoto(imageID, maxPixels: 1400).map { UIImage(cgImage: $0) } }
+    }
+
+    private func decodePhoto(_ imageID: UUID, maxPixels: Int) -> CGImage? {
+        // A new context each time, so full-size images don't build up in memory.
+        let context = ModelContext(container)
+        let id: UUID? = imageID
+        var photos = FetchDescriptor<Photo>(predicate: #Predicate { $0.imageID == id })
+        photos.fetchLimit = 1
+        guard let data = try? context.fetch(photos).first?.imageData else { return nil }
+        return ImageCoding.decode(data, maxPixels: maxPixels)
+    }
+
     private func file(for imageID: UUID) -> URL {
         folder.appending(path: "\(imageID.uuidString).heic")
     }
@@ -56,14 +72,7 @@ actor ThumbnailStore {
     }
 
     private func makeThumbnail(for imageID: UUID) -> CGImage? {
-        // A new context each time, so full-size images don't build up in memory.
-        let context = ModelContext(container)
-        let id: UUID? = imageID
-        var photos = FetchDescriptor<Photo>(predicate: #Predicate { $0.imageID == id })
-        photos.fetchLimit = 1
-        guard let data = try? context.fetch(photos).first?.imageData,
-              let thumbnail = ImageCoding.decode(data, maxPixels: Self.maxPixels)
-        else { return nil }
+        guard let thumbnail = decodePhoto(imageID, maxPixels: Self.maxPixels) else { return nil }
         try? ImageCoding.encode(thumbnail, quality: 0.7)?.write(to: file(for: imageID), options: .atomic)
         return thumbnail
     }

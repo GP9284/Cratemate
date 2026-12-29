@@ -70,6 +70,7 @@ struct CrateStack: View, Animatable {
                     .opacity(min(1, max(0, (behind - 0.6) * 5)))
             }
             .frame(width: side, height: side)
+            .opensRecord(record)
             .shadow(color: .black.opacity(0.35), radius: 7, y: -3)
             .onTapGesture { tap(index) }
             .scaleEffect(1 - behind * 0.045, anchor: .top)
