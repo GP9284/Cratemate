@@ -3,9 +3,10 @@ const CACHE = 'cratemate';
 const FILES = [
   './', 'style.css', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
   'fonts/SofiaSans-Medium.woff2', 'fonts/SofiaSans-Bold.woff2', 'fonts/SofiaSansCondensed-ExtraBold.woff2',
-  ...['app', 'backup', 'corner-editor', 'corners', 'cover', 'cover-flow', 'crate', 'editor', 'find-sleeve',
-    'flick', 'flick-browser', 'images',
-    'record-view', 'records', 'samples', 'store', 'ui',
+  'vendor/zxing-wasm-3.1.9/share.js', 'vendor/zxing-wasm-3.1.9/reader/index.js', 'vendor/zxing-wasm-3.1.9/reader/zxing_reader.wasm',
+  ...['app', 'backup', 'barcode', 'corner-editor', 'corners', 'cover', 'cover-flow', 'crate', 'editor', 'find-sleeve', 'finder',
+    'flick', 'flick-browser', 'images', 'lookup',
+    'record-view', 'records', 'samples', 'scanner', 'store', 'ui',
     'wall', 'wall-layout'].map((name) => `js/${name}.js`),
 ];
 
@@ -21,14 +22,23 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET' || new URL(request.url).origin !== location.origin) return;
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
+    // These never change, as their version is in their address.
+    if (request.url.includes('/vendor/')) {
+      const saved = await cache.match(request.url);
+      if (saved) return saved;
+    }
+    // Only the wait for an answer is limited, so a slow download can still finish.
+    const patience = new AbortController(), timer = setTimeout(() => patience.abort(), 4000);
     try {
-      const response = await fetch(request.url, { cache: 'no-cache', signal: AbortSignal.timeout(4000) });
+      const response = await fetch(request.url, { cache: 'no-cache', signal: patience.signal });
       if (response.ok) event.waitUntil(cache.put(request.url, response.clone()));
       return response;
     } catch (error) {
       const saved = await cache.match(request.url, { ignoreSearch: true });
       if (saved) return saved;
       throw error;
+    } finally {
+      clearTimeout(timer);
     }
   })());
 });

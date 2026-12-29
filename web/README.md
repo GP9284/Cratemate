@@ -1,6 +1,6 @@
 # CrateMate web app
 
-CrateMate as a web app. You can look through your records as a crate, a cover flow or a wall, search them, add, edit and delete records, and photograph a sleeve and have it straightened.
+CrateMate as a web app. You can look through your records as a crate, a cover flow or a wall, search them, add records by scanning a barcode or searching for them, edit and delete them, and photograph a sleeve and have it straightened.
 
 ## Put it on your iPhone or iPad
 
@@ -12,7 +12,11 @@ Open CrateMate from the Home Screen before adding records. Safari and the Home S
 
 ## Where records are kept
 
-Only on the device, in the browser's own database. Nothing is uploaded. Deleting the app from the Home Screen can delete the records, so save a backup from the **⋯** menu now and then. Restoring one also copies records to another device.
+Only on the device, in the browser's own database. Your library is never uploaded. Deleting the app from the Home Screen can delete the records, so save a backup from the **⋯** menu now and then. Restoring one also copies records to another device.
+
+## Looking records up
+
+Barcodes and searches are sent to [MusicBrainz](https://musicbrainz.org), and covers come from the [Cover Art Archive](https://coverartarchive.org). Both are free and need no account. The camera's picture stays on the device, and only the number is sent.
 
 ## Run it on a computer
 
@@ -22,6 +26,8 @@ There's nothing to install or build. In this folder, `npm start` serves the app 
 
 - `app/`: everything that's published
 - `app/js/find-sleeve.js` and `app/js/corners.js`: finding and flattening a sleeve
+- `app/js/scanner.js`, `app/js/lookup.js` and `app/js/finder.js`: reading a barcode, looking it up and choosing a match
+- `app/vendor/`: [zxing-wasm](https://github.com/Sec-ant/zxing-wasm), which reads barcodes, under the MIT licence. Copied from its npm package unchanged
 - `app/sw.js`: lets the app open offline. New files need adding to its list
 - `tests/`: tests for the parts that don't need a browser
 

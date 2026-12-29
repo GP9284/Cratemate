@@ -3,6 +3,7 @@ import { BackupError, makeBackup, readBackup } from './backup.js';
 import { coverFlowView } from './cover-flow.js';
 import { crateView } from './crate.js';
 import { openEditor } from './editor.js';
+import { openFinder } from './finder.js';
 import { openRecord } from './record-view.js';
 import { SORTS, searchRecords, sortRecords } from './records.js';
 import { addSamples } from './samples.js';
@@ -141,7 +142,7 @@ async function save(record, cover) {
   await reload();
 }
 
-const add = () => openEditor(null, save);
+const add = () => openFinder({ records, save, open: pullOut });
 const pullOut = (record) => openRecord(record, { edit: (chosen) => openEditor(chosen, save), remove });
 
 async function remove(record) {
