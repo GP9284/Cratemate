@@ -131,26 +131,6 @@ extension Record {
             photos = (photos ?? []) + [Photo(subject: scan.subject, image: scan.image, order: order, dateTaken: .now)]
         }
     }
-
-    /// Such as "Front, back, 2 inside". Empty when there's no more than a cover.
-    var photoSummary: String {
-        let photos = shareablePhotos
-        guard photos.count > 1 || photos.contains(where: { $0.subject != .front }) else { return "" }
-        let words = PhotoSubject.allCases.compactMap { subject -> String? in
-            let count = photos.filter { $0.subject == subject }.count
-            guard count > 0 else { return nil }
-            let name = switch subject {
-            case .front: String(localized: "front")
-            case .back: String(localized: "back")
-            case .inside: String(localized: "inside")
-            case .disc: String(localized: "disc")
-            case .other: String(localized: "other")
-            }
-            return count == 1 ? name : "\(count) \(name)"
-        }
-        let list = words.joined(separator: ", ")
-        return list.prefix(1).uppercased() + list.dropFirst()
-    }
 }
 
 extension String {

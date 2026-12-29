@@ -86,11 +86,10 @@ struct ScanTests {
         draft.scans = [Scan(subject: .back, image: blue), Scan(subject: .front, image: red)]
         let record = try draft.save(to: nil, in: context)
         #expect(record.cover?.imageData == red.data)
-        #expect(record.photoSummary == "Front, back")
 
         try context.saveOrUndo { record.add([Scan(subject: .front, image: blue), Scan(subject: .inside, image: blue), Scan(subject: .inside, image: blue)]) }
         #expect(record.cover?.imageData == red.data)
-        #expect(record.photoSummary == "2 front, back, 2 inside")
+        #expect(record.shareablePhotos.map(\.subject) == [.front, .front, .back, .inside, .inside])
         #expect(Set((record.photos ?? []).map(\.order)).count == 5)
     }
 
@@ -104,14 +103,6 @@ struct ScanTests {
         let record = try draft.save(to: nil, in: context)
         #expect(record.cover?.imageData == red.data)
         #expect((record.photos ?? []).count == 2)
-    }
-
-    @Test func aCoverOnItsOwnIsNotListed() async throws {
-        let record = Record(title: "Dummy", artist: "Portishead")
-        context.insert(record)
-        #expect(record.photoSummary.isEmpty)
-        record.add([Scan(subject: .front, image: try await image())])
-        #expect(record.photoSummary.isEmpty)
     }
 
     @Test func scansAreCutToTheGuide() async throws {

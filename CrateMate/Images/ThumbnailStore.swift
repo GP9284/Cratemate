@@ -52,6 +52,12 @@ actor ThumbnailStore {
         return autoreleasepool { decodePhoto(imageID, maxPixels: 1400).map { UIImage(cgImage: $0) } }
     }
 
+    /// The saved photo at full size, for zooming in.
+    func fullImage(for imageID: UUID) -> UIImage? {
+        guard !Task.isCancelled else { return nil }
+        return autoreleasepool { decodePhoto(imageID, maxPixels: StoredImage.maxPixels).map { UIImage(cgImage: $0) } }
+    }
+
     private func decodePhoto(_ imageID: UUID, maxPixels: Int) -> CGImage? {
         // A new context each time, so full-size images don't build up in memory.
         let context = ModelContext(container)
