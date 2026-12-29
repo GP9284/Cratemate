@@ -9,6 +9,7 @@ enum LibrarySort: String, CaseIterable {
     case color
     case mostPlayed
     case recentlyPlayed
+    case rating
 
     var name: String {
         switch self {
@@ -19,6 +20,7 @@ enum LibrarySort: String, CaseIterable {
         case .color: String(localized: "Colour")
         case .mostPlayed: String(localized: "Most played")
         case .recentlyPlayed: String(localized: "Recently played")
+        case .rating: String(localized: "Rating")
         }
     }
 
@@ -36,6 +38,9 @@ enum LibrarySort: String, CaseIterable {
         case .year:
             // Oldest first. Records without a year go last.
             Self.sort(records, by: { $0.year ?? .max }, compare: Self.compare)
+        case .rating:
+            // Highest first. Unrated records go last.
+            Self.sort(records, by: { -($0.rating?.rawValue ?? 0) }, compare: Self.compare)
         case .color:
             // Records without a cover go last.
             Self.sort(records, by: { $0.cover?.mainColor?.sortPosition ?? .infinity }, compare: Self.compare)

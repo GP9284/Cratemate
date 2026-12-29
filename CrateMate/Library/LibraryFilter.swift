@@ -7,15 +7,20 @@ struct LibraryFilter: Hashable {
     /// The first year, such as 1970.
     var decade: Int?
     var format: String?
+    /// Leaves out unrated records, and ones rated lower than this.
+    var minimumRating: Rating?
     var neverPlayed = false
 
     /// Whether anything apart from the search is narrowing the library.
-    var hasChoices: Bool { genre != nil || decade != nil || format != nil || neverPlayed }
+    var hasChoices: Bool { genre != nil || decade != nil || format != nil || minimumRating != nil || neverPlayed }
     var isActive: Bool { hasChoices || !search.trimmed.isEmpty }
 
     /// The choices as words, such as "Jazz, 1970s".
     var summary: String {
-        [genre, decade.map(Self.name(ofDecade:)), format, neverPlayed ? String(localized: "Never played") : nil]
+        [
+            genre, decade.map(Self.name(ofDecade:)), format, minimumRating.map(Self.name(ofMinimum:)),
+            neverPlayed ? String(localized: "Never played") : nil,
+        ]
             .compactMap { $0 }.joined(separator: ", ")
     }
 
@@ -31,6 +36,7 @@ struct LibraryFilter: Hashable {
             (genre.map { genre in record.genres.contains { Self.isSame($0, genre) } } ?? true)
                 && (decade.map { $0 == record.year.map(Self.decade(of:)) } ?? true)
                 && (format.map { Self.isSame(record.format, $0) } ?? true)
+                && (minimumRating.map { (record.rating?.rawValue ?? 0) >= $0.rawValue } ?? true)
                 && (!neverPlayed || plays.count(for: record) == 0)
                 && search.matches(record)
         }
@@ -42,6 +48,10 @@ struct LibraryFilter: Hashable {
         String(localized: "\(String(decade))s", comment: "A decade, such as 1970s")
     }
 
+    static func name(ofMinimum rating: Rating) -> String {
+        rating == .five ? rating.name : String(localized: "\(rating.name) and up")
+    }
+
     fileprivate static func isSame(_ one: String, _ other: String) -> Bool {
         one.caseInsensitiveCompare(other) == .orderedSame
     }
@@ -51,8 +61,10 @@ struct LibraryFilter: Hashable {
         let genres: [String]
         let decades: [Int]
         let formats: [String]
+        let hasRatings: Bool
 
         init(in records: [Record]) {
+            hasRatings = records.contains { $0.rating != nil }
             genres = Self.unique(records.flatMap(\.genres))
             decades = Set(records.compactMap(\.year).map(LibraryFilter.decade(of:))).sorted()
             formats = Self.unique(records.map(\.format))

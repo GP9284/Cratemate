@@ -146,6 +146,13 @@ struct LibraryHeader: View {
                     ForEach(choices.formats, id: \.self) { Text($0).tag(Optional($0)) }
                 }
                 .disabled(choices.formats.isEmpty)
+                Picker("Rating", selection: $filter.minimumRating) {
+                    Text("Any rating").tag(Rating?.none)
+                    ForEach(Rating.allCases.reversed(), id: \.self) {
+                        Text(LibraryFilter.name(ofMinimum: $0)).tag(Optional($0))
+                    }
+                }
+                .disabled(!choices.hasRatings && filter.minimumRating == nil)
                 Toggle("Never played", isOn: $filter.neverPlayed)
             }
             .pickerStyle(.menu)
