@@ -101,3 +101,27 @@ function colorPosition(color) {
   // Starting a little before pure red keeps all the reds together.
   return (sixth * 60 + 380) % 360;
 }
+
+/** Case, accents and the width of letters don't matter. */
+const plainText = (text) => text.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
+const withoutPunctuation = (text) => text.replace(/[^\p{L}\p{N}\s]/gu, '');
+
+/**
+ * Finds records by artist, title, label and catalogue number.
+ * Each word can be anywhere, in any order, so "acdc" finds AC/DC and "debut bjork" finds Björk's Debut.
+ */
+export function searchRecords(records, search) {
+  const wanted = plainText(search).split(/\s+/).filter(Boolean);
+  if (!wanted.length) return records;
+  return records.filter((record) => {
+    const text = plainText([record.artist, record.title, record.label, record.catalogueNumber].join('\n'));
+    const letters = withoutPunctuation(text);
+    // Catalogue numbers are written with and without spaces.
+    const number = withoutPunctuation(plainText(record.catalogueNumber)).replace(/\s/g, '');
+    return wanted.every((word) => {
+      if (text.includes(word)) return true;
+      const bare = withoutPunctuation(word);
+      return bare !== '' && (letters.includes(bare) || number.includes(bare));
+    });
+  });
+}

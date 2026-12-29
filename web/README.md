@@ -1,6 +1,6 @@
 # CrateMate web app
 
-A trial of CrateMate as a web app. You can flick through a crate, add, edit and delete records, and photograph a sleeve and have it straightened.
+CrateMate as a web app. You can look through your records as a crate, a cover flow or a wall, search them, add, edit and delete records, and photograph a sleeve and have it straightened.
 
 ## Put it on your iPhone or iPad
 

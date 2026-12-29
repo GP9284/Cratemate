@@ -1,41 +1,128 @@
 // The library screen, and what ties the others together.
 import { BackupError, makeBackup, readBackup } from './backup.js';
+import { coverFlowView } from './cover-flow.js';
 import { crateView } from './crate.js';
 import { openEditor } from './editor.js';
 import { openRecord } from './record-view.js';
-import { SORTS, sortRecords } from './records.js';
+import { SORTS, searchRecords, sortRecords } from './records.js';
 import { addSamples } from './samples.js';
 import { allRecords, deleteRecords, loadPhoto, loadThumb, saveRecord } from './store.js';
 import { count, h, icon, openDialog } from './ui.js';
+import { wallView } from './wall.js';
 
 const main = document.querySelector('main');
+// The colours are for the bar at the top of the phone, in light and dark.
+const MODES = {
+  crate: { name: 'Crate', view: crateView, colors: ['#d3e6e6', '#10363e'] },
+  coverFlow: { name: 'Cover flow', view: coverFlowView, colors: ['#fbeaf1', '#1f1024'] },
+  wall: { name: 'Wall', view: wallView, colors: ['#ffffff', '#17151b'] },
+};
+const remembered = (key, choices, usual) => {
+  const value = localStorage.getItem(key);
+  return Object.hasOwn(choices, value) ? value : usual;
+};
 let records = [], view = null, frontID = null;
-let sort = localStorage.getItem('sort');
-if (!Object.hasOwn(SORTS, sort)) sort = 'color';
+let sort = remembered('sort', SORTS, 'color'), mode = remembered('mode', MODES, 'crate');
+let columns = Number(remembered('wallColumns', { 2: 1, 3: 1, 4: 1 }, '3'));
+/** What's being searched for, or null when the search field is closed. */
+let search = null;
 
 const isOnHomeScreen = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const isApple = /iPhone|iPad/.test(navigator.userAgent) || (navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1);
 
+const roundButton = (label, name, onclick) => h('button', { class: 'round', 'aria-label': label, onclick }, icon(name));
+const pill = (name, isChosen, onclick) => h('button', { class: 'choice', 'aria-pressed': String(isChosen), onclick }, name);
+
 function show() {
+  document.documentElement.dataset.mode = mode;
+  document.querySelectorAll('meta[name=theme-color]').forEach((meta, i) => { meta.content = MODES[mode].colors[i]; });
+  if (!records.length) search = null;
+  // Safari and the Home Screen don't share what they've saved.
+  const hint = isApple && !isOnHomeScreen && search === null && h('p', { class: 'hint' },
+    'Tap Share, then Add to Home Screen, before adding records. Ones you add here in Safari won’t appear in the Home Screen app.');
+  main.replaceChildren(...[
+    search === null ? titleBar() : searchBar(),
+    records.length > 0 && h('div', { class: 'modes', role: 'group', 'aria-label': 'Library view' },
+      Object.entries(MODES).map(([value, { name }]) => pill(name, value === mode, () => {
+        mode = value;
+        localStorage.setItem('mode', mode);
+        show();
+      }))),
+    records.length > 0 && mode === 'wall' && wallControls(),
+    hint,
+    h('div', { class: 'results' }),
+  ].filter(Boolean));
+  main.querySelector('.sorts [aria-pressed=true]')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+  showRecords();
+}
+
+const titleBar = () => h('header', { class: 'top' },
+  h('div', {}, h('h1', {}, 'Library'), records.length > 0 && h('p', {}, count(records.length, 'record'))),
+  records.length > 0 && roundButton('Search', 'search', () => {
+    search = '';
+    show();
+    main.querySelector('.search').focus();
+  }),
+  roundButton('Sorting and backup', 'more', openMenu), roundButton('Add a record', 'plus', add));
+
+function searchBar() {
+  const input = h('input', {
+    class: 'search', type: 'search', 'aria-label': 'Search your library', placeholder: 'Search your library', enterkeyhint: 'search',
+    autocomplete: 'off', autocorrect: 'off', autocapitalize: 'none', spellcheck: 'false',
+    oninput: () => { search = input.value; showRecords(); },
+    // Puts the keyboard away.
+    onkeydown: (event) => { if (event.key === 'Enter') input.blur(); },
+  });
+  input.value = search;
+  return h('header', { class: 'top' }, input,
+    h('button', { class: 'text-button', onclick: () => { search = null; show(); } }, 'Cancel'));
+}
+
+const wallControls = () => h('div', { class: 'wall-controls' },
+  h('div', { class: 'sorts', role: 'group', 'aria-label': 'Sort by' },
+    Object.entries(SORTS).map(([value, name]) => pill(name, value === sort, () => sortBy(value)))),
+  roundButton(`${columns} covers across. Change`, 'grid', () => {
+    columns = columns >= 4 ? 2 : columns + 1;
+    localStorage.setItem('wallColumns', columns);
+    show();
+  }));
+
+function sortBy(choice) {
+  // Choosing a new order starts from the beginning.
+  if (choice !== sort) frontID = null;
+  sort = choice;
+  localStorage.setItem('sort', sort);
+  show();
+}
+
+/** Only what's below the controls, so the search field isn't disturbed while typing in it. */
+function showRecords() {
   view?.stop();
   view = null;
-  const header = h('header', { class: 'top' },
-    h('div', {}, h('h1', {}, 'Library'), records.length > 0 && h('p', {}, count(records.length, 'record'))),
-    h('button', { class: 'round', 'aria-label': 'Sorting and backup', onclick: openMenu }, icon('more')),
-    h('button', { class: 'round', 'aria-label': 'Add a record', onclick: add }, icon('plus')));
-  // Safari and the Home Screen don't share what they've saved.
-  const hint = isApple && !isOnHomeScreen && h('p', { class: 'hint' },
-    'Tap Share, then Add to Home Screen, before adding records. Ones you add here in Safari won’t appear in the Home Screen app.');
-  if (records.length) {
-    view = crateView({
-      records: sortRecords(records, sort), startID: frontID, open: pullOut, moved: (record) => { frontID = record.id; },
-    });
-    main.replaceChildren(header, ...(hint ? [hint] : []), view.element);
-  } else {
-    main.replaceChildren(header, ...(hint ? [hint] : []), h('div', { class: 'empty' },
+  const place = main.querySelector('.results');
+  if (!records.length) {
+    place.replaceChildren(h('div', { class: 'empty' },
       h('h2', {}, 'No records yet'), h('p', {}, 'Add the first one from your collection.'),
-      h('button', { class: 'wide wood-button', onclick: add }, 'Add a record'),
+      h('button', { class: 'wide chosen-button', onclick: add }, 'Add a record'),
       h('button', { class: 'plain-button', onclick: (event) => tryOut(event.currentTarget) }, 'Try it with made-up records')));
+    return;
+  }
+  const found = sortRecords(searchRecords(records, search ?? ''), sort);
+  const total = search?.trim() && h('p', { class: 'total', role: 'status' }, count(found.length, 'record'));
+  if (found.length) {
+    view = MODES[mode].view({
+      records: found, startID: frontID, sort, columns, open: pullOut, moved: (record) => { frontID = record.id; },
+    });
+    place.replaceChildren(...[total, view.element].filter(Boolean));
+    view.start?.();
+  } else {
+    place.replaceChildren(total, h('div', { class: 'empty no-matches' },
+      h('h2', {}, 'No records match'), h('p', {}, 'Try an artist or a shorter word.'),
+      h('button', { class: 'wide chosen-button', onclick: () => {
+        search = '';
+        show();
+        main.querySelector('.search').focus();
+      } }, 'Clear search')));
   }
 }
 
@@ -49,6 +136,8 @@ async function save(record, cover) {
   // Asks the browser not to clear the library when the device runs low on space.
   navigator.storage?.persist?.().catch(() => {});
   frontID = record.id;
+  // A new record may not match the search, and would seem to be missing.
+  if (!records.some((r) => r.id === record.id)) search = null;
   await reload();
 }
 
@@ -81,17 +170,11 @@ function openMenu() {
   const status = h('p', { role: 'status' });
   const samples = records.filter((record) => record.isSample);
   const own = records.filter((record) => !record.isSample);
-  const sorting = h('select', { id: 'sort', onchange: () => {
-    sort = sorting.value;
-    localStorage.setItem('sort', sort);
-    // Choosing a new order starts from the beginning.
-    frontID = null;
-    show();
-  } }, Object.entries(SORTS).map(([value, name]) => h('option', { value, selected: value === sort }, name)));
+  const sorting = h('select', { id: 'sort', onchange: () => sortBy(sorting.value) }, Object.entries(SORTS).map(([value, name]) => h('option', { value, selected: value === sort }, name)));
 
   // Made ahead of time, as iPhones only allow sharing straight after a tap.
   let file = null;
-  const backup = h('button', { class: 'wide wood-button', disabled: true, onclick: saveFile }, 'Save a backup');
+  const backup = h('button', { class: 'wide chosen-button', disabled: true, onclick: saveFile }, 'Save a backup');
   async function prepare() {
     if (!own.length) return;
     status.textContent = 'Getting the backup ready…';

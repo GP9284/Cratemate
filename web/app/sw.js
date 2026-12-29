@@ -3,8 +3,10 @@ const CACHE = 'cratemate';
 const FILES = [
   './', 'style.css', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
   'fonts/SofiaSans-Medium.woff2', 'fonts/SofiaSans-Bold.woff2', 'fonts/SofiaSansCondensed-ExtraBold.woff2',
-  ...['app', 'backup', 'corner-editor', 'corners', 'crate', 'editor', 'find-sleeve', 'flick', 'images',
-    'record-view', 'records', 'samples', 'store', 'ui'].map((name) => `js/${name}.js`),
+  ...['app', 'backup', 'corner-editor', 'corners', 'cover', 'cover-flow', 'crate', 'editor', 'find-sleeve',
+    'flick', 'flick-browser', 'images',
+    'record-view', 'records', 'samples', 'store', 'ui',
+    'wall', 'wall-layout'].map((name) => `js/${name}.js`),
 ];
 
 self.addEventListener('install', (event) => {
