@@ -24,7 +24,7 @@ struct ShareRecordView: View {
                 Section {
                     preview
                         .frame(maxWidth: .infinity)
-                        .frame(height: 380)
+                        .frame(height: 300)
                         .listRowBackground(Color.clear)
                 }
                 choices
@@ -96,6 +96,8 @@ struct ShareRecordView: View {
             .buttonStyle(.borderedProminent)
             .padding(.horizontal, 20)
             .padding(.vertical, 10)
+            // The options scroll under it, not through it.
+            .background(.bar)
         }
     }
 

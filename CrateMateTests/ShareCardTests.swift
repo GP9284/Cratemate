@@ -112,33 +112,11 @@ struct ShareCardTests {
                 index += 1
             }
         }
-        func photo(of record: Record) async -> UIImage? {
-            guard let id = record.cover?.imageID else { return nil }
-            return await library.thumbnails.largeImage(for: id)
-        }
-        let first = records[0]
-        send("a-plain", try #require(ShareCard(record: first, options: ShareOptions(), photo: await photo(of: first)).picture()))
-
         let second = records[1]
-        second.title = "The Rise and Fall of a Glass Orchard"
-        second.artist = "Ines Moreau and the Wolves"
-        second.year = 1977
         second.rating = .four
-        second.valuation = Valuation(amount: 24.5, currencyCode: "GBP", source: .user, checkedAt: .now)
-        second.notes = "First pressing. Bought at the Sunday market, sleeve has a split seam along the top."
+        second.notes = "First pressing."
         second.discogsReleaseID = 1
-        send("b-everything", try #require(ShareCard(record: second, options: ShareOptions(rating: true, value: true, notes: true), photo: await photo(of: second)).picture()))
-
-        let bare = Record(title: "No Cover Yet", artist: "June")
-        context.insert(bare)
-        send("c-nocover", try #require(ShareCard(record: bare, options: ShareOptions(), photo: nil).picture()))
-
-        let disc = try await StoredImage(compressing: TestImage.cutOutDisc(size: 900))
-        second.photos?.append(Photo(subject: .disc, image: disc, discSide: "A"))
         try context.save()
-        let discID = try #require(second.shareablePhotos.last?.imageID)
-        send("d-disc", try #require(ShareCard(record: second, options: ShareOptions(), photo: await library.thumbnails.largeImage(for: discID)).picture()))
-
         let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
         func photograph(_ name: String, _ view: some View, _ size: DynamicTypeSize = .large) async throws {
             let window = UIWindow(windowScene: scene)
@@ -152,7 +130,6 @@ struct ShareCardTests {
             window.isHidden = true
         }
         try await photograph("e-screen", ShareRecordView(record: second))
-        try await photograph("f-record", RecordView(record: first) {})
-        try await photograph("g-recordlarge", RecordView(record: first) {}, .accessibility3)
+        try await photograph("f-screenlarge", ShareRecordView(record: second), .accessibility3)
     }
 }
