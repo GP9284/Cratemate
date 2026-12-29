@@ -42,6 +42,16 @@ final class PlayTests {
         #expect(Play.name(of: ["A", "B"]) == "Sides A and B")
     }
 
+    @Test func theNumberOfDiscsCanBeEdited() throws {
+        let record = try addRecord()
+        var draft = RecordDraft(record)
+        #expect(draft.discCount == 1)
+        draft.discCount = 2
+        try draft.save(to: record, in: context)
+        #expect(record.sides == ["A", "B", "C", "D"])
+        #expect(RecordDraft(record).discCount == 2)
+    }
+
     @Test func aSittingIsOnePlayOfTheRecordAndOfEachSide() throws {
         let record = try addRecord(discs: 2)
         #expect(RecordDetail.plays(of: record).isEmpty)
@@ -158,67 +168,5 @@ final class PlayTests {
         print("Sorting 1,000 records by 5,000 plays: fetch \(fetch), count \(count), sort \(sort)")
         #expect(totals.count(for: records[0]) == 5)
         #expect(sort < .milliseconds(300))
-    }
-
-    @Test func photographTheLibrary() async throws {
-        let library = try await SampleLibrary(recordCount: 60)
-        ScreenLibrary.keep(library.container)
-        let context = library.container.mainContext
-        let names = [("Night Ferry", "The Harbour Lights"), ("Slow Machines", "Otto Vale"), ("The Rise and Fall of a Glass Orchard", "Ines Moreau and the Wolves"), ("Concrete Garden", "Block Nine"), ("Low Tide Radio", "Marlow Keys"), ("Paper Tigers", "June"), ("Halfway Moon", "The Quiet Hours")]
-        for (index, name) in names.enumerated() {
-            let record = Record(title: name.0, artist: name.1)
-            record.year = 1970 + index
-            record.dateAdded = Date(timeIntervalSince1970: 9e9 - Double(index))
-            context.insert(record)
-        }
-        try context.save()
-        let sorted = LibrarySort.newest.sort(try context.fetch(FetchDescriptor<Record>()))
-        let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
-        let defaults = UserDefaults.standard
-        defaults.set("newest", forKey: "librarySort")
-
-        func photograph(_ name: String, _ view: some View, _ style: UIUserInterfaceStyle, _ size: DynamicTypeSize = .large) async throws {
-            let window = UIWindow(windowScene: scene)
-            window.overrideUserInterfaceStyle = style
-            window.rootViewController = UIHostingController(rootView: view
-                .dynamicTypeSize(size).modelContainer(library.container).environment(\.thumbnails, library.thumbnails))
-            window.makeKeyAndVisible()
-            try await Task.sleep(for: .seconds(4))
-            let format = UIGraphicsImageRendererFormat()
-            format.scale = 1
-            let data = UIGraphicsImageRenderer(bounds: window.bounds, format: format).jpegData(withCompressionQuality: 0.6) { _ in
-                window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
-            }.base64EncodedString()
-            var index = 0, rest = Substring(data)
-            while !rest.isEmpty {
-                print("PHOTO \(name) \(index) \(rest.prefix(2000)) END")
-                rest = rest.dropFirst(2000)
-                index += 1
-            }
-            window.isHidden = true
-        }
-
-        let day = 86_400.0
-        let played = try #require(sorted.first { $0.title == "Low Tide Radio" })
-        played.discCount = 2
-        for index in 0..<5 {
-            try played.logPlay(of: index % 2 == 0 ? ["A", "B", "C", "D"] : ["A"], on: Date(timeIntervalSinceNow: -Double(index) * 9 * day), in: context)
-        }
-        for (index, record) in sorted.prefix(12).enumerated() where index % 2 == 0 {
-            try record.logPlay(of: ["A", "B"], on: Date(timeIntervalSinceNow: -Double(index) * 4 * day), in: context)
-        }
-        let sold = Record(title: "Gone But Played", artist: "The Sellers")
-        context.insert(sold)
-        try sold.logPlay(of: ["B"], in: context)
-        try sold.deleteFromLibrary(in: context)
-        defaults.set("wall", forKey: "libraryMode")
-        let color = CoverView.color(of: played)
-        let real = try #require(sorted.first { $0.cover != nil })
-        let realPlay = try real.logPlay(of: ["A", "B"], in: context)
-        try await photograph("1-logged", PlayButtons(record: played, color: color, logged: played.plays?.first).padding().foregroundStyle(color.ink).background(color.color), .light)
-        try await photograph("2-loggedlarge", PlayButtons(record: played, color: color, logged: played.plays?.first).padding().foregroundStyle(color.ink).background(color.color), .light, .accessibility3)
-        try await photograph("3-loggeddark", PlayButtons(record: real, color: CoverView.color(of: real), logged: realPlay).padding().foregroundStyle(CoverView.color(of: real).ink).background(CoverView.color(of: real).color), .dark)
-        try await photograph("4-editor", RecordEditor(record: played).defaultScrollAnchor(.bottom), .light)
-        for key in ["libraryMode", "librarySort"] { defaults.removeObject(forKey: key) }
     }
 }
