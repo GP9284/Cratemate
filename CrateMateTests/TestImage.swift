@@ -83,3 +83,43 @@ enum TestImage {
         return UIGraphicsImageRenderer(size: CGSize(width: width, height: height), format: format).image(actions: actions)
     }
 }
+
+extension TestImage {
+    /// A disc lying on a plain surface. `centre` is in fractions of the photo and `radius` is a
+    /// fraction of its width. Squashed and turned, it's a disc seen at an angle.
+    static func disc(
+        centre: CGPoint = CGPoint(x: 0.5, y: 0.5), radius: CGFloat = 0.38, squash: CGFloat = 1, angle: CGFloat = 0,
+        color: UIColor = .black, on surface: UIColor = .lightGray, label: UIColor? = .systemYellow,
+        labelSize: CGFloat = 0.33, width: Int = 1500, height: Int = 2000, extra: (CGContext) -> Void = { _ in }
+    ) -> Data {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        let size = CGSize(width: width, height: height)
+        return UIGraphicsImageRenderer(size: size, format: format).image { context in
+            surface.setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+            let graphics = context.cgContext
+            graphics.saveGState()
+            graphics.translateBy(x: centre.x * size.width, y: centre.y * size.height)
+            graphics.rotate(by: angle)
+            graphics.scaleBy(x: 1, y: squash)
+            let r = radius * size.width
+            func circle(_ radius: CGFloat) -> CGRect { CGRect(x: -radius, y: -radius, width: radius * 2, height: radius * 2) }
+            graphics.setFillColor(color.cgColor)
+            graphics.fillEllipse(in: circle(r))
+            // Grooves, which shouldn't be taken for the edge.
+            graphics.setStrokeColor(UIColor(white: 0.5, alpha: 0.35).cgColor)
+            graphics.setLineWidth(3)
+            for ring in stride(from: 0.45, through: 0.92, by: 0.08) { graphics.strokeEllipse(in: circle(r * ring)) }
+            if let label {
+                graphics.setFillColor(label.cgColor)
+                graphics.fillEllipse(in: circle(r * labelSize))
+                graphics.setFillColor(surface.cgColor)
+                graphics.fillEllipse(in: circle(r * 0.03))
+            }
+            graphics.restoreGState()
+            extra(graphics)
+        }.jpegData(compressionQuality: 0.9)!
+    }
+}

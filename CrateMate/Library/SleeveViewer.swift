@@ -18,6 +18,8 @@ struct SleeveViewer: View {
         TabView(selection: $selection) {
             ForEach(pages) { page in
                 ZoomablePhoto(imageID: page.imageID, name: page.title)
+                    // A black disc would be lost against black.
+                    .background(page.subject == .disc ? Color(white: 0.22) : .clear)
                     .tag(page.id)
             }
         }

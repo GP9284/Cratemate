@@ -69,6 +69,35 @@ struct StoredImage: Equatable, Sendable {
         }
     }
 
+    /// A disc found in a photo.
+    struct DiscCut: Sendable {
+        let image: StoredImage
+        /// Where on the photo it was cut.
+        let disc: DiscShape
+        /// False when its edge couldn't be made out, so the cut is only a guess.
+        let wasFound: Bool
+    }
+
+    /// Finds the disc in a photo and cuts it out as a circle on a clear background. If its
+    /// edge can't be made out, cuts a circle from the middle.
+    /// - Parameter guide: How much of the shorter side the guide circle covered, if there was one.
+    static func cutDisc(_ original: Data, guide: Double?) async throws -> DiscCut {
+        try await onQueue {
+            let photo = try decode(original, maxPixels: sourcePixels)
+            let found = DiscFinder.find(in: try decode(original, maxPixels: DiscFinder.searchPixels))
+            let disc = found ?? .middle(guide ?? 0.9, aspect: Double(photo.width) / Double(photo.height))
+            let (data, color) = try compress(circle(photo, disc))
+            return DiscCut(image: StoredImage(data: data, mainColor: color), disc: disc, wasFound: found != nil)
+        }
+    }
+
+    /// A disc cut out of a photo with a circle chosen by hand.
+    init(cuttingDisc original: Data, to disc: DiscShape) async throws {
+        (data, mainColor) = try await Self.onQueue {
+            try Self.compress(Self.circle(Self.decode(original, maxPixels: Self.sourcePixels), disc))
+        }
+    }
+
     /// A photo that hasn't been cut or compressed, at a size to show on screen.
     static func preview(of original: Data, maxPixels: Int) async throws -> UIImage {
         try await onQueue { UIImage(cgImage: try decode(original, maxPixels: maxPixels)) }
@@ -106,6 +135,11 @@ struct StoredImage: Equatable, Sendable {
         guard let image = SleeveCrop.flatten(photo, to: corners, isSquare: isSquare, maxPixels: maxPixels) else {
             throw Failure.unreadable
         }
+        return image
+    }
+
+    private static func circle(_ photo: CGImage, _ disc: DiscShape) throws -> CGImage {
+        guard let image = DiscFinder.cut(photo, to: disc, maxPixels: maxPixels) else { throw Failure.unreadable }
         return image
     }
 

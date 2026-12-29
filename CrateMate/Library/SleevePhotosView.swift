@@ -4,14 +4,21 @@ import SwiftUI
 /// What to photograph from the record screen or the photo list.
 struct ScanRequest: Identifiable {
     let id = UUID()
-    /// The side to photograph. Nil goes through the whole sleeve.
+    /// What to photograph. Nil goes through everything.
     var step: ScanFlow.Step?
+    /// Which side of the disc.
+    var side: String?
     /// The photo the new one takes the place of.
     var replacing: PersistentIdentifier?
 
-    var flow: ScanFlow {
-        var flow = ScanFlow()
-        if let step { flow.add(step) }
+    /// - Parameter sides: The sides of the record's discs.
+    func flow(sides: [String]) -> ScanFlow {
+        // A photo can be of a side the record no longer says it has.
+        let sides = side.map { sides.contains($0) ? sides : sides + [$0] } ?? sides
+        // The disc on its own goes through every side.
+        if step == .disc, side == nil, replacing == nil { return ScanFlow(sides: sides, startingAt: .disc) }
+        var flow = ScanFlow(sides: sides)
+        if let step { flow.add(step, side: side) }
         return flow
     }
 }
@@ -32,9 +39,9 @@ private struct ScansSleeve: ViewModifier {
 
     func body(content: Content) -> some View {
         content.fullScreenCover(item: $request) { request in
-            ScanView(flow: request.flow) { shots in
+            ScanView(flow: request.flow(sides: record.sides)) { shots in
                 do {
-                    let scans = shots.map { Scan(subject: $0.subject, image: $0.image) }
+                    let scans = shots.map { Scan(subject: $0.subject, image: $0.image, discSide: $0.discSide) }
                     try record.add(scans, replacing: request.replacing, in: context)
                 } catch {
                     problem = String(localized: "The photos couldn't be saved. \(error.localizedDescription)")
@@ -66,6 +73,8 @@ struct SleevePhotosView: View {
                                 .onMove { source, destination in
                                     attempt { try record.movePhotos(subject, from: source, to: destination, in: context) }
                                 }
+                                // The disc's photos go in the order of its sides.
+                                .moveDisabled(subject == .disc)
                         }
                     }
                 }
@@ -125,7 +134,7 @@ struct SleevePhotosView: View {
     }
 
     private func replace(_ page: SleevePage) {
-        scan = ScanRequest(step: ScanFlow.Step(page.subject), replacing: page.id)
+        scan = ScanRequest(step: ScanFlow.Step(page.subject), side: page.discSide, replacing: page.id)
     }
 
     private func attempt(_ change: () throws -> Void) {
@@ -143,8 +152,13 @@ extension Record {
         try context.saveOrUndo {
             var scans = scans
             if let photo = (photos ?? []).first(where: { $0.persistentModelID == id }),
-               let index = scans.firstIndex(where: { $0.subject == ScanFlow.Step(photo.subject).subject }) {
-                photo.setImage(scans.remove(at: index).image)
+               let index = scans.firstIndex(where: {
+                   $0.subject == ScanFlow.Step(photo.subject).subject
+                       && (photo.discSide == nil || $0.discSide == photo.discSide)
+               }) {
+                let scan = scans.remove(at: index)
+                photo.setImage(scan.image)
+                photo.discSide = scan.discSide
                 photo.dateTaken = .now
             }
             add(scans)

@@ -57,8 +57,8 @@ struct CornerEditor: View {
                 .font(.text(size: 17, bold: true))
                 .frame(minHeight: 44)
             HStack(spacing: 12) {
-                button("Cancel", isProminent: false, action: cancel)
-                button("Crop", isProminent: true) { done(corners) }
+                ScanButton("Cancel", isProminent: false, action: cancel)
+                ScanButton("Crop", isProminent: true) { done(corners) }
                     .disabled(!corners.isUsable)
                     .opacity(corners.isUsable ? 1 : 0.4)
             }
@@ -110,19 +110,5 @@ struct CornerEditor: View {
     private func nudge(_ index: Int, x: Double, y: Double) {
         let point = corners.points[index]
         corners.move(index, to: CGPoint(x: point.x + x, y: point.y + y))
-    }
-
-    private func button(_ title: LocalizedStringKey, isProminent: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.text(size: 18, bold: true))
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                .frame(maxWidth: .infinity, minHeight: 52)
-                .foregroundStyle(isProminent ? .black : .white)
-                .background(isProminent ? Color.white : Color(white: 0.22), in: .capsule)
-                .contentShape(.capsule)
-        }
-        .buttonStyle(.plain)
     }
 }

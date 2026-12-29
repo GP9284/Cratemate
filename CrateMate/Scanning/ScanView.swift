@@ -1,10 +1,10 @@
 import PhotosUI
 import SwiftUI
 
-/// Photographs the front, back and inside of a sleeve. Nothing is saved here: the photos are handed back.
+/// Photographs a sleeve and its disc. Nothing is saved here: the photos are handed back.
 struct ScanView: View {
-    /// How much of the camera's width the square guide covers. The photo is cut to it
-    /// when the sleeve's edges can't be found.
+    /// How much of the camera's width the guide covers. The photo is cut to it when the
+    /// edges can't be found.
     static let guide = 0.86
 
     private let finished: ([ScanFlow.Shot]) -> Void
@@ -36,12 +36,8 @@ struct ScanView: View {
             if flow.isSummary {
                 summary
             } else if let adjusting, let source = flow.pending?.source {
-                CornerEditor(photo: adjusting, corners: source.corners) {
-                    self.adjusting = nil
-                } done: { corners in
-                    Task { await adjust(source.original, to: corners) }
-                }
-                .disabled(isWorking)
+                editor(adjusting, source)
+                    .disabled(isWorking)
             } else if let shot = flow.pending {
                 review(shot)
             } else {
@@ -67,7 +63,7 @@ struct ScanView: View {
 
     private var topBar: some View {
         ZStack {
-            Text(flow.isSummary ? String(localized: "Your photos") : flow.step.name)
+            Text(flow.isSummary ? String(localized: "Your photos") : flow.title)
                 .font(.title(size: 26, relativeTo: .title2))
                 .accessibilityAddTraits(.isHeader)
             HStack {
@@ -116,7 +112,7 @@ struct ScanView: View {
                 Spacer()
                 shutter
                 Spacer()
-                Button(flow.step == .inside ? "Done" : "Skip") { flow.moveOn() }
+                Button(flow.step == .inside || flow.step == .disc ? "Done" : "Skip") { flow.moveOn() }
                     .font(.text(size: 18, bold: true))
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
@@ -133,6 +129,7 @@ struct ScanView: View {
         switch flow.step {
         case .front, .back: String(localized: "Fit the sleeve inside the square, with a little floor or table around it.")
         case .inside: String(localized: "Open the gatefold, or show an insert or label. Take as many as you like.")
+        case .disc: String(localized: "Lay the disc flat on a plain surface unlike its colour, and fit it in the circle.")
         }
     }
 
@@ -146,7 +143,7 @@ struct ScanView: View {
                     ProgressView()
                 case .ready:
                     if let session = camera.session { CameraPreview(session: session) }
-                    if flow.step.isSquare { squareGuide }
+                    if flow.step != .inside { guideShape }
                 case .denied:
                     cameraMessage(
                         "CrateMate isn't allowed to use the camera. Turn it on in Settings, or choose a photo from your library.",
@@ -159,9 +156,10 @@ struct ScanView: View {
             .clipped()
     }
 
-    private var squareGuide: some View {
+    /// A square for the sleeve, and a circle for the disc.
+    private var guideShape: some View {
         GeometryReader { space in
-            RoundedRectangle(cornerRadius: 4)
+            RoundedRectangle(cornerRadius: flow.step == .disc ? space.size.width : 4, style: .circular)
                 .strokeBorder(.white, lineWidth: 3)
                 .frame(width: space.size.width * Self.guide, height: space.size.width * Self.guide)
                 .position(x: space.size.width / 2, y: space.size.height / 2)
@@ -205,21 +203,42 @@ struct ScanView: View {
 
     // MARK: Looking at photos
 
+    @ViewBuilder private func editor(_ photo: UIImage, _ source: ScanFlow.Source) -> some View {
+        let cancel = { adjusting = nil }
+        let done = { (crop: ScanFlow.Source.Crop) in
+            _ = Task { await adjust(source.original, to: crop) }
+        }
+        switch source.crop {
+        case .corners(let corners):
+            CornerEditor(photo: photo, corners: corners, cancel: cancel) { done(.corners($0)) }
+        case .disc(let disc):
+            CircleEditor(
+                photo: photo, disc: disc,
+                reset: .middle(Self.guide, aspect: photo.size.width / photo.size.height),
+                cancel: cancel
+            ) { done(.disc($0)) }
+        }
+    }
+
     private func review(_ shot: ScanFlow.Shot) -> some View {
         VStack(spacing: 14) {
             Image(uiImage: shot.preview)
                 .resizable()
                 .scaledToFit()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                // A black disc would be lost against black.
+                .background(shot.subject == .disc ? Color(white: 0.22) : .clear)
                 .accessibilityLabel("The photo you took")
             if let source = shot.source {
                 if source.isGuess {
-                    Text("The edges weren't found. Adjust the corners if it needs cropping.")
+                    Text(shot.subject == .disc
+                        ? "The disc's edge wasn't found. A plain surface unlike its colour helps, or adjust the circle."
+                        : "The edges weren't found. Adjust the corners if it needs cropping.")
                         .font(.text(size: 16))
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 20)
                 }
-                Button("Adjust corners", systemImage: "crop") {
+                Button(shot.subject == .disc ? "Adjust circle" : "Adjust corners", systemImage: "crop") {
                     Task { await startAdjusting(source.original) }
                 }
                 .font(.text(size: 17, bold: true))
@@ -228,8 +247,8 @@ struct ScanView: View {
                 .dynamicTypeSize(...DynamicTypeSize.accessibility2)
             }
             HStack(spacing: 12) {
-                wideButton("Retake", isProminent: false) { flow.retake() }
-                wideButton("Use photo", isProminent: true) { flow.keep() }
+                ScanButton("Retake", isProminent: false) { flow.retake() }
+                ScanButton("Use photo", isProminent: true) { flow.keep() }
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 12)
@@ -246,12 +265,12 @@ struct ScanView: View {
                                 .aspectRatio(1, contentMode: .fit)
                                 .overlay { Image(uiImage: shot.preview).resizable().scaledToFit() }
                                 .accessibilityHidden(true)
-                            Text(ScanFlow.Step(shot.subject).name).font(.text(size: 16, bold: true))
+                            Text(shot.name).font(.text(size: 16, bold: true))
                             HStack(spacing: 16) {
                                 Button("Retake") { flow.retake(shot) }
-                                    .accessibilityLabel("Retake \(ScanFlow.Step(shot.subject).name)")
+                                    .accessibilityLabel("Retake \(shot.name)")
                                 Button("Remove", role: .destructive) { flow.remove(shot) }
-                                    .accessibilityLabel("Remove \(ScanFlow.Step(shot.subject).name)")
+                                    .accessibilityLabel("Remove \(shot.name)")
                             }
                             .font(.text(size: 16))
                             .frame(minHeight: 44)
@@ -260,33 +279,25 @@ struct ScanView: View {
                 }
                 .padding(.horizontal, 20)
                 ForEach(ScanFlow.Step.allCases, id: \.self) { step in
-                    if step == .inside || !flow.shots.contains(where: { $0.subject == step.subject }) {
-                        Button("Add \(step.name.lowercased())", systemImage: "plus") { flow.add(step) }
-                            .font(.text(size: 17, bold: true))
-                            .frame(minHeight: 44)
+                    if step == .inside || step != .disc && !flow.shots.contains(where: { $0.subject == step.subject }) {
+                        addButton("Add \(step.name.lowercased())") { flow.add(step) }
                     }
                 }
+                ForEach(flow.sidesNotTaken, id: \.self) { side in
+                    addButton("Add side \(side)") { flow.add(.disc, side: side) }
+                }
             }
-            wideButton("Save photos", isProminent: true, action: finish)
+            ScanButton("Save photos", isProminent: true, action: finish)
                 .padding(.horizontal, 20)
                 .padding(.bottom, 12)
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 
-    private func wideButton(_ title: LocalizedStringKey, isProminent: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.text(size: 18, bold: true))
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                .frame(maxWidth: .infinity, minHeight: 52)
-                .foregroundStyle(isProminent ? .black : .white)
-                .background(isProminent ? Color.white : Color(white: 0.22), in: .capsule)
-                .contentShape(.capsule)
-        }
-        .buttonStyle(.plain)
-        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+    private func addButton(_ title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+        Button(title, systemImage: "plus", action: action)
+            .font(.text(size: 17, bold: true))
+            .frame(minHeight: 44)
     }
 
     // MARK: Actions
@@ -319,9 +330,18 @@ struct ScanView: View {
     }
 
     private func take(_ data: Data, guide: Double?) async throws {
-        let cut = try await StoredImage.cutOut(data, isSquare: flow.step.isSquare, guide: guide)
-        let source = ScanFlow.Source(original: data, corners: cut.corners, isGuess: !cut.wasFound)
-        flow.take(cut.image, preview: try await cut.image.preview(maxPixels: 1200), source: source)
+        let image: StoredImage
+        let source: ScanFlow.Source
+        if flow.step == .disc {
+            let cut = try await StoredImage.cutDisc(data, guide: guide)
+            image = cut.image
+            source = ScanFlow.Source(original: data, crop: .disc(cut.disc), isGuess: !cut.wasFound)
+        } else {
+            let cut = try await StoredImage.cutOut(data, isSquare: flow.step.isSquare, guide: guide)
+            image = cut.image
+            source = ScanFlow.Source(original: data, crop: .corners(cut.corners), isGuess: !cut.wasFound)
+        }
+        flow.take(image, preview: try await image.preview(maxPixels: 1200), source: source)
     }
 
     private func startAdjusting(_ original: Data) async {
@@ -332,13 +352,18 @@ struct ScanView: View {
         }
     }
 
-    private func adjust(_ original: Data, to corners: Corners) async {
+    private func adjust(_ original: Data, to crop: ScanFlow.Source.Crop) async {
         guard !isWorking else { return }
         isWorking = true
         defer { isWorking = false }
         do {
-            let image = try await StoredImage(cutting: original, to: corners, isSquare: flow.step.isSquare)
-            flow.adjust(image, preview: try await image.preview(maxPixels: 1200), corners: corners)
+            let image = switch crop {
+            case .corners(let corners):
+                try await StoredImage(cutting: original, to: corners, isSquare: flow.step.isSquare)
+            case .disc(let disc):
+                try await StoredImage(cuttingDisc: original, to: disc)
+            }
+            flow.adjust(image, preview: try await image.preview(maxPixels: 1200), crop: crop)
             adjusting = nil
         } catch {
             problem = String(localized: "The photo couldn't be cropped. Try again.")
