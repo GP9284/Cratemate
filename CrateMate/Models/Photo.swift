@@ -51,6 +51,9 @@ extension SchemaV1 {
 }
 
 extension Photo {
+    /// Deleted. Reading anything saved in a deleted photo can crash.
+    var isGone: Bool { isDeleted || modelContext == nil }
+
     /// The most common colour in the image.
     var mainColor: MainColor? { mainColorCode.map(MainColor.init) }
 

@@ -1,0 +1,112 @@
+import SwiftData
+import SwiftUI
+import Testing
+@testable import CrateMate
+
+@MainActor
+struct SleeveTests {
+    private let container: ModelContainer
+    private var context: ModelContext { container.mainContext }
+
+    init() throws {
+        container = try ScreenLibrary.make()
+    }
+
+    private func image(_ color: UIColor = .red) async throws -> StoredImage {
+        try await StoredImage(compressing: TestImage.jpeg(width: 100, height: 100, color: color))
+    }
+
+    private func record(_ subjects: [PhotoSubject]) async throws -> Record {
+        let record = Record(title: "Dummy", artist: "Portishead")
+        context.insert(record)
+        let image = try await image()
+        record.add(subjects.map { Scan(subject: $0, image: image) })
+        try context.save()
+        return record
+    }
+
+    /// What's really been saved.
+    private func saved() throws -> [SleevePage] {
+        SleevePage.all(of: try #require(try ModelContext(container).fetch(FetchDescriptor<Record>()).first))
+    }
+
+    @Test func frontBackAndInsideAreAlwaysOffered() async throws {
+        let bare = try await record([])
+        #expect(SleeveView.sides(of: bare) == [.front, .back, .inside])
+        bare.add([Scan(subject: .disc, image: try await image())])
+        #expect(SleeveView.sides(of: bare) == [.front, .back, .inside, .disc])
+    }
+
+    @Test func eachPhotoIsNamedBySide() async throws {
+        let record = try await record([.inside, .front, .inside, .back])
+        #expect(SleevePage.all(of: record).map(\.title) == ["Front", "Back", "Inside, 1 of 2", "Inside, 2 of 2"])
+        #expect(SleeveView.name(of: .back, count: 1) == "Back of the sleeve")
+        #expect(SleeveView.name(of: .inside, count: 3) == "Inside of the sleeve, 3 photos")
+    }
+
+    @Test func deletingTheCoverPassesItToTheNextFront() async throws {
+        let record = try await record([.front, .front, .back])
+        let before = SleevePage.all(of: record)
+        try record.deletePhoto(before[0].id, in: context)
+        #expect(record.cover?.imageID == before[1].imageID)
+        #expect(try saved().map(\.imageID) == [before[1].imageID, before[2].imageID])
+        #expect(try context.fetchCount(FetchDescriptor<Photo>()) == 2)
+    }
+
+    @Test func reorderingFrontsChangesTheCoverAndLeavesOtherSidesAlone() async throws {
+        let record = try await record([.front, .back, .front, .inside, .inside])
+        let before = SleevePage.all(of: record).map(\.imageID)
+        try record.movePhotos(.front, from: [1], to: 0, in: context)
+        #expect(record.cover?.imageID == before[1])
+        try record.movePhotos(.inside, from: [0], to: 2, in: context)
+        #expect(try saved().map(\.imageID) == [before[1], before[0], before[2], before[4], before[3]])
+    }
+
+    @Test func replacingKeepsThePhotosPlace() async throws {
+        let record = try await record([.front, .inside, .inside])
+        let before = SleevePage.all(of: record)
+        let blue = try await image(.blue)
+        try record.add(
+            [Scan(subject: .inside, image: blue), Scan(subject: .back, image: blue)],
+            replacing: before[1].id, in: context
+        )
+        let after = try saved()
+        #expect(after.map(\.subject) == [.front, .back, .inside, .inside])
+        #expect(after[2].id == before[1].id && after[2].imageID != before[1].imageID)
+        #expect(after[3].imageID == before[2].imageID)
+    }
+
+    @Test func nothingIsReplacedByAPhotoOfAnotherSide() async throws {
+        let record = try await record([.back])
+        let before = SleevePage.all(of: record)
+        try record.add([Scan(subject: .front, image: try await image(.blue))], replacing: before[0].id, in: context)
+        #expect(try saved().map(\.subject) == [.front, .back])
+        #expect(try saved()[1].imageID == before[0].imageID)
+    }
+
+    @Test func scanningOneSideEndsAtTheSummary() {
+        var flow = ScanRequest(step: .back).flow
+        #expect(flow.step == .back && !flow.isSummary)
+        flow.moveOn()
+        #expect(flow.isSummary)
+        #expect(ScanRequest().flow.step == .front)
+    }
+
+    @Test func zoomingShowsEveryDetailOfTheSavedPhoto() async throws {
+        let large = try await StoredImage(compressing: TestImage.jpeg(width: 3000, height: 1500))
+        let record = try await record([])
+        record.add([Scan(subject: .inside, image: large)])
+        try context.save()
+        let store = ThumbnailStore(container: container, folder: .temporaryDirectory.appending(path: UUID().uuidString))
+        let photo = try #require(await store.fullImage(for: try #require(SleevePage.all(of: record).first).imageID))
+        #expect(photo.size.width == 3000)
+
+        let view = ZoomingScrollView()
+        view.frame = CGRect(x: 0, y: 0, width: 400, height: 800)
+        view.show(photo)
+        view.layoutIfNeeded()
+        #expect(view.imageView.frame.size == CGSize(width: 400, height: 200))
+        #expect(view.contentInset.top == 300 && view.contentInset.left == 0)
+        #expect(view.maximumZoomScale >= 4)
+    }
+}

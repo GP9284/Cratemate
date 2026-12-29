@@ -11,9 +11,9 @@ struct RecordView: View {
     @State private var isChoosingCrates = false
     @State private var isConfirmingDelete = false
     @State private var isSharing = false
-    @State private var isScanning = false
+    @State private var isManagingPhotos = false
+    @State private var scan: ScanRequest?
     @State private var problem: String?
-    @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -23,10 +23,9 @@ struct RecordView: View {
             buttons(ink: color.ink)
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    LargeCover(record: record)
-                        .frame(maxWidth: 350)
-                        .shadow(color: .black.opacity(0.35), radius: 14, y: 10)
-                        .frame(maxWidth: .infinity)
+                    SleeveView(record: record, ink: color.ink, background: color.color) {
+                        scan = ScanRequest(step: $0)
+                    }
                     title
                     RatingStars(record: record)
                     PlayButtons(record: record, color: color)
@@ -46,9 +45,8 @@ struct RecordView: View {
         .sheet(isPresented: $isEditing) { RecordEditor(record: record) }
         .sheet(isPresented: $isChoosingCrates) { RecordCratesView(record: record) }
         .sheet(isPresented: $isSharing) { ShareRecordView(record: record) }
-        .fullScreenCover(isPresented: $isScanning) {
-            ScanView { shots in addScans(shots) }
-        }
+        .sheet(isPresented: $isManagingPhotos) { SleevePhotosView(record: record) }
+        .scansSleeve($scan, of: record, problem: $problem)
         .problemAlert($problem)
     }
 
@@ -78,7 +76,10 @@ struct RecordView: View {
             Menu {
                 Button("Edit", systemImage: "pencil") { isEditing = true }
                 Button("Choose crates", systemImage: "shippingbox") { isChoosingCrates = true }
-                Button("Scan sleeve", systemImage: "camera") { isScanning = true }
+                Button("Scan sleeve", systemImage: "camera") { scan = ScanRequest() }
+                if !record.shareablePhotos.isEmpty {
+                    Button("Manage photos", systemImage: "photo.stack") { isManagingPhotos = true }
+                }
                 Divider()
                 Button("Delete record", systemImage: "trash", role: .destructive) { isConfirmingDelete = true }
             } label: {
@@ -101,14 +102,6 @@ struct RecordView: View {
         .padding(.horizontal, 20)
         .padding(.vertical, 10)
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-    }
-
-    private func addScans(_ shots: [ScanFlow.Shot]) {
-        do {
-            try context.saveOrUndo { record.add(shots.map { Scan(subject: $0.subject, image: $0.image) }) }
-        } catch {
-            problem = String(localized: "The photos couldn't be saved. \(error.localizedDescription)")
-        }
     }
 
     private var title: some View {
@@ -184,7 +177,6 @@ struct RecordDetail: Identifiable, Equatable {
             RecordDetail(name: String(localized: "Genres"), value: record.genres.joined(separator: ", ")),
             RecordDetail(name: String(localized: "Barcode"), value: record.barcode),
             RecordDetail(name: String(localized: "Crates"), value: crates.joined(separator: ", ")),
-            RecordDetail(name: String(localized: "Photos"), value: record.photoSummary),
         ].filter { !$0.value.isEmpty }
     }
 
@@ -196,33 +188,6 @@ struct RecordDetail: Identifiable, Equatable {
             RecordDetail(name: String(localized: "Plays"), value: "\(counts.total)"),
             RecordDetail(name: String(localized: "Last played"), value: last.formatted(date: .abbreviated, time: .omitted)),
         ] + counts.sides.map { RecordDetail(name: String(localized: "Side \($0.name)"), value: "\($0.count)") }
-    }
-}
-
-/// The cover, sharp enough to fill the screen. Shows the small copy until that's loaded.
-private struct LargeCover: View {
-    let record: Record
-
-    @Environment(\.thumbnails) private var thumbnails
-    @State private var loaded: (id: UUID, image: UIImage)?
-
-    var body: some View {
-        let imageID = record.cover?.imageID
-        CoverView(record: record)
-            .overlay {
-                if let loaded, loaded.id == imageID {
-                    Image(uiImage: loaded.image)
-                        .resizable()
-                        .scaledToFill()
-                }
-            }
-            .clipped()
-            // The title is read out below.
-            .accessibilityHidden(true)
-            .task(id: imageID) {
-                guard let imageID, let image = await thumbnails?.largeImage(for: imageID) else { return }
-                loaded = (imageID, image)
-            }
     }
 }
 

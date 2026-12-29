@@ -120,7 +120,7 @@ extension Record {
         func place(_ photo: Photo) -> (Int, Int, String) {
             (PhotoSubject.allCases.firstIndex(of: photo.subject) ?? 0, photo.order, photo.discSide ?? "")
         }
-        return (photos ?? []).filter { $0.imageID != nil }.sorted { place($0) < place($1) }
+        return (photos ?? []).filter { !$0.isGone && $0.imageID != nil }.sorted { place($0) < place($1) }
     }
 }
 
