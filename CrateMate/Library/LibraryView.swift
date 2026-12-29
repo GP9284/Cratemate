@@ -41,11 +41,9 @@ struct LibraryView: View {
     @Namespace private var recordTransition
     @Environment(\.modelContext) private var context
 
-    init(place: LibraryPlace = LibraryPlace(), crateID: PersistentIdentifier? = nil, opened: Record? = nil) {
+    init(place: LibraryPlace = LibraryPlace(), crateID: PersistentIdentifier? = nil) {
         _place = State(initialValue: place)
         _crateID = State(initialValue: crateID)
-        // Temporary: for pictures.
-        _opened = State(initialValue: opened)
     }
 
     private static var everyRecord: FetchDescriptor<Record> {
