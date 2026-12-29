@@ -129,6 +129,7 @@ private struct ReflectedCover: View {
         VStack(spacing: 2) {
             CoverView(record: record)
                 .frame(width: side, height: side)
+                .opensRecord(record)
             CoverView(record: record)
                 .frame(width: side, height: side)
                 .scaleEffect(y: -1)

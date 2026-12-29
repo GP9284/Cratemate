@@ -42,6 +42,14 @@ extension Crate {
     }
 }
 
+extension Record {
+    /// Puts the record in these crates, and no others.
+    func setCrates(_ ids: Set<PersistentIdentifier>, in context: ModelContext) throws {
+        let crates = try context.fetch(FetchDescriptor<Crate>()).filter { ids.contains($0.persistentModelID) }
+        try context.saveOrUndo { self.crates = crates }
+    }
+}
+
 extension ModelContext {
     func saveOrUndo(_ change: () -> Void) throws {
         change()

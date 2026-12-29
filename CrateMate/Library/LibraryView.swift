@@ -35,6 +35,11 @@ struct LibraryView: View {
     /// `nil` shows every record.
     @State private var crateID: PersistentIdentifier?
     @State private var sheet: LibrarySheet?
+    @State private var opened: Record?
+    @State private var deleting: Record?
+    @State private var problem: String?
+    @Namespace private var recordTransition
+    @Environment(\.modelContext) private var context
 
     init(place: LibraryPlace = LibraryPlace(), crateID: PersistentIdentifier? = nil) {
         _place = State(initialValue: place)
@@ -81,11 +86,11 @@ struct LibraryView: View {
                     let sorted = sort.sort(shown)
                     switch mode {
                     case .crate:
-                        CrateView(records: sorted, place: place) { sheet = .edit($0) }
+                        CrateView(records: sorted, place: place) { opened = $0 }
                     case .coverFlow:
-                        CoverFlowView(records: sorted, place: place) { sheet = .edit($0) }
+                        CoverFlowView(records: sorted, place: place) { opened = $0 }
                     case .wall:
-                        WallView(records: sorted, sort: sort, columns: columns, place: place) { sheet = .edit($0) }
+                        WallView(records: sorted, sort: sort, columns: columns, place: place) { opened = $0 }
                     }
                 }
             }
@@ -94,13 +99,32 @@ struct LibraryView: View {
         }
         .foregroundStyle(mode.colors.ink)
         .background(mode.colors.background)
+        .environment(\.recordTransition, recordTransition)
+        .fullScreenCover(item: $opened, onDismiss: deleteIfAsked) { record in
+            RecordView(record: record) {
+                deleting = record
+                opened = nil
+            }
+            .navigationTransition(.zoom(sourceID: record.persistentModelID, in: recordTransition))
+        }
+        .problemAlert($problem)
         .sheet(item: $sheet) { sheet in
             switch sheet {
             case .add: RecordEditor(crate: crate)
-            case .edit(let record): RecordEditor(record: record)
             case .manageCrates: ManageCratesView()
             case .chooseRecords(let crate): CrateRecordsView(crate: crate)
             }
+        }
+    }
+
+    /// Waits until the record screen has closed, as it can't show a deleted record.
+    private func deleteIfAsked() {
+        guard let record = deleting else { return }
+        deleting = nil
+        do {
+            try record.deleteFromLibrary(in: context)
+        } catch {
+            problem = String(localized: "The record couldn't be deleted. \(error.localizedDescription)")
         }
     }
 
@@ -144,14 +168,12 @@ struct LibraryView: View {
 /// The screens that open over the library.
 enum LibrarySheet: Identifiable {
     case add
-    case edit(Record)
     case manageCrates
     case chooseRecords(Crate)
 
     var id: AnyHashable {
         switch self {
         case .add: "add"
-        case .edit(let record): record.persistentModelID
         case .manageCrates: "manageCrates"
         case .chooseRecords(let crate): crate.persistentModelID
         }

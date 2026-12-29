@@ -12,13 +12,9 @@ struct RecordEditor: View {
     @State private var pickedPhoto: PhotosPickerItem?
     @State private var newCover: UIImage?
     @State private var isLoadingCover = false
-    @State private var isAddingCrate = false
-    @State private var newCrateName = ""
     @State private var isConfirmingDiscard = false
-    @State private var isConfirmingDelete = false
     @State private var problem: String?
 
-    @Query(sort: [SortDescriptor(\Crate.order), SortDescriptor(\Crate.name)]) private var crates: [Crate]
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
 
@@ -58,20 +54,10 @@ struct RecordEditor: View {
                 detailsSection
                 genresSection
                 conditionSection
-                cratesSection
+                Section("Crates") { CrateToggles(crateIDs: $draft.crateIDs) }
                 Section("Notes") {
                     TextField("Notes", text: $draft.notes, axis: .vertical)
                         .lineLimit(3...)
-                }
-                if record != nil {
-                    Button("Delete record", role: .destructive) { isConfirmingDelete = true }
-                        .confirmationDialog(
-                            "Delete “\(original.title)”?", isPresented: $isConfirmingDelete, titleVisibility: .visible
-                        ) {
-                            Button("Delete record", role: .destructive, action: delete)
-                        } message: {
-                            Text("Its photos are deleted too. This can't be undone.")
-                        }
                 }
             }
             .navigationTitle(record == nil ? "Add record" : "Edit record")
@@ -97,20 +83,7 @@ struct RecordEditor: View {
         // Swiping down can't show a warning, so it's off while there's something to lose.
         .interactiveDismissDisabled(hasChanges)
         .task(id: pickedPhoto) { await loadPickedPhoto() }
-        .alert("New crate", isPresented: $isAddingCrate) {
-            TextField("Name", text: $newCrateName)
-            Button("Cancel", role: .cancel) {}
-            Button("Add", action: addCrate)
-        }
-        .alert(
-            "Something went wrong",
-            isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } }),
-            presenting: problem
-        ) { _ in
-            Button("OK") {}
-        } message: {
-            Text($0)
-        }
+        .problemAlert($problem)
     }
 
     // MARK: Sections
@@ -199,27 +172,6 @@ struct RecordEditor: View {
         }
     }
 
-    private var cratesSection: some View {
-        Section("Crates") {
-            ForEach(crates) { crate in
-                Toggle(crate.name, isOn: Binding(
-                    get: { draft.crateIDs.contains(crate.persistentModelID) },
-                    set: { isIn in
-                        if isIn {
-                            draft.crateIDs.insert(crate.persistentModelID)
-                        } else {
-                            draft.crateIDs.remove(crate.persistentModelID)
-                        }
-                    }
-                ))
-            }
-            Button("New crate") {
-                newCrateName = ""
-                isAddingCrate = true
-            }
-        }
-    }
-
     // MARK: Actions
 
     private func loadPickedPhoto() async {
@@ -248,32 +200,12 @@ struct RecordEditor: View {
         self.pickedPhoto = nil
     }
 
-    private func addCrate() {
-        do {
-            // It's saved straight away, so the draft can remember its permanent ID.
-            guard let crate = try Crate.add(named: newCrateName, in: context) else { return }
-            draft.crateIDs.insert(crate.persistentModelID)
-        } catch {
-            problem = String(localized: "The crate couldn't be added. \(error.localizedDescription)")
-        }
-    }
-
     private func save() {
         do {
             try draft.save(to: record, in: context)
             dismiss()
         } catch {
             problem = String(localized: "The record couldn't be saved. \(error.localizedDescription)")
-        }
-    }
-
-    private func delete() {
-        guard let record else { return }
-        do {
-            try record.deleteFromLibrary(in: context)
-            dismiss()
-        } catch {
-            problem = String(localized: "The record couldn't be deleted. \(error.localizedDescription)")
         }
     }
 }

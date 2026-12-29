@@ -82,11 +82,7 @@ struct ManageCratesView: View {
         } message: { _ in
             Text("Its records stay in your library.")
         }
-        .alert("Something went wrong", isPresented: isPresent($problem), presenting: problem) { _ in
-            Button("OK") {}
-        } message: {
-            Text($0)
-        }
+        .problemAlert($problem)
     }
 
     private func startAdding() {
@@ -178,15 +174,7 @@ struct CrateRecordsView: View {
                 }
             }
         }
-        .alert(
-            "Something went wrong",
-            isPresented: Binding { problem != nil } set: { if !$0 { problem = nil } },
-            presenting: problem
-        ) { _ in
-            Button("OK") {}
-        } message: {
-            Text($0)
-        }
+        .problemAlert($problem)
     }
 
     private func set(_ record: Record, isIn: Bool) {
