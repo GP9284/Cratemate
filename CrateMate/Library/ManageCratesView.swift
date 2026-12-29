@@ -75,6 +75,8 @@ struct ManageCratesView: View {
             titleVisibility: .visible, presenting: deleting
         ) { crate in
             Button("Delete crate", role: .destructive) {
+                // The question shows the crate's name, which can't be read once it's gone.
+                deleting = nil
                 attempt { try crate.deleteFromLibrary(in: context) }
             }
         } message: { _ in

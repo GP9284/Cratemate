@@ -71,7 +71,12 @@ struct CrateTests {
         #expect(place.index(in: Array(records.prefix(2))) == nil)
         #expect(LibraryPlace().index(in: records) == nil)
     }
+}
 
+/// These put a window on the screen, so they take turns. One covered by another may not scroll.
+@MainActor
+@Suite(.serialized)
+struct WallOnScreenTests {
     @Test func wallOpensAtYourPlaceAndFollowsScrolling() async throws {
         let container = try ModelContainer(
             for: Record.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)

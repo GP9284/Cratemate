@@ -22,12 +22,19 @@ struct RecordEditor: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
 
+    /// What the form starts with.
+    static func draft(for record: Record?, in crate: Crate?) -> RecordDraft {
+        if let record { return RecordDraft(record) }
+        var draft = RecordDraft()
+        if let crate { draft.crateIDs = [crate.persistentModelID] }
+        return draft
+    }
+
     /// - Parameters:
     ///   - record: The record to edit. Leave out to add a new one.
     ///   - crate: Where a new record goes, unless it's switched off before saving.
     init(record: Record? = nil, crate: Crate? = nil) {
-        var draft = record.map(RecordDraft.init) ?? RecordDraft()
-        if record == nil, let crate { draft.crateIDs = [crate.persistentModelID] }
+        let draft = Self.draft(for: record, in: crate)
         self.record = record
         original = draft
         savedCoverID = record?.cover?.imageID
