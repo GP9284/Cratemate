@@ -1,6 +1,6 @@
 # CrateMate web app
 
-CrateMate as a web app. You can look through your records as a crate, a cover flow or a wall, search them, add records by scanning a barcode or searching for them, edit and delete them, and photograph a sleeve and have it straightened.
+CrateMate as a web app. You can look through your records as a crate, a cover flow or a wall, search them, add records by barcode, photo or search, choose which version you have, and photograph the sleeve and the vinyl. Pulling a record out lets you slide the vinyl out of its sleeve.
 
 ## Put it on your iPhone or iPad
 
@@ -16,7 +16,9 @@ Only on the device, in the browser's own database. Your library is never uploade
 
 ## Looking records up
 
-Barcodes and searches are sent to [MusicBrainz](https://musicbrainz.org), and covers come from the [Cover Art Archive](https://coverartarchive.org). Both are free and need no account. The camera's picture stays on the device, and only the number is sent.
+Barcodes, searches and the words read from a photo are sent to [MusicBrainz](https://musicbrainz.org), and covers come from the [Cover Art Archive](https://coverartarchive.org). Both are free and need no account. Pictures stay on the device.
+
+Searching by photo reads the words on the sleeve or label. It doesn't recognise artwork, so a cover with no words on it won't be found.
 
 ## Run it on a computer
 
@@ -27,7 +29,9 @@ There's nothing to install or build. In this folder, `npm start` serves the app 
 - `app/`: everything that's published
 - `app/js/find-sleeve.js` and `app/js/corners.js`: finding and flattening a sleeve
 - `app/js/scanner.js`, `app/js/lookup.js` and `app/js/finder.js`: reading a barcode, looking it up and choosing a match
-- `app/vendor/`: [zxing-wasm](https://github.com/Sec-ant/zxing-wasm), which reads barcodes, under the MIT licence. Copied from its npm package unchanged
+- `app/js/read-words.js` and `app/js/choose-words.js`: reading a photo and picking what to search for
+- `app/js/pull-out.js` and `app/js/record-view.js`: pulling a record out and sliding out its vinyl
+- `app/vendor/`: copied from npm. [zxing-wasm](https://github.com/Sec-ant/zxing-wasm) reads barcodes (MIT). [Tesseract.js](https://github.com/naptha/tesseract.js) reads words (Apache 2.0), with its English data. Only the source map links were removed
 - `app/sw.js`: lets the app open offline. New files need adding to its list
 - `tests/`: tests for the parts that don't need a browser
 

@@ -88,22 +88,17 @@ main { height: 100dvh; display: flex; flex-direction: column; padding-top: env(s
 .stage { flex: 1; min-height: 0; position: relative; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
 .stage:focus-visible { outline-offset: -4px; }
 .sleeve { position: absolute; top: 0; transform-origin: top; box-shadow: 0 -3px 14px rgb(0 0 0 / 35%); will-change: transform; }
-.sleeve-title { position: absolute; inset: 0 0 auto; padding: 0 6%; font-family: var(--title); font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .plain { background-image: radial-gradient(circle, #ddd 0 4%, #b4326b 4% 15%, #1b1b1f 15% 36%, transparent 36.5%) !important; }
 .crate-front {
   position: relative; z-index: 1; display: flex; flex-direction: column; gap: 18px;
-  padding: 26px max(20px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+  padding: 34px max(20px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
   border-top: 7px solid var(--wood-edge); box-shadow: 0 -6px 18px rgb(0 0 0 / 35%); color: var(--wood-ink);
   background: var(--wood) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M0 19C35 2 65 36 100 19M0 50C35 70 65 30 100 50M0 85C35 70 65 100 100 85' fill='none' stroke='%23c48f4c' stroke-width='2' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") 0 0 / 100% 100%;
 }
-.label { background: var(--paper); padding: 12px 16px; box-shadow: 0 2px 3px rgb(42 23 8 / 35%); }
-.label div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.label-title { font: 800 28px/1.15 var(--title); }
-.label-artist { font-weight: 700; font-size: 16px; }
 .crate-buttons { display: flex; gap: 10px; }
 .crate-buttons .round, .crate-buttons .wide { height: 56px; border-radius: 28px; }
 .crate-buttons .round { width: 56px; }
-.crate-buttons, .label { width: 100%; max-width: 560px; margin-inline: auto; }
+.crate-buttons { width: 100%; max-width: 560px; margin-inline: auto; }
 
 /* Cover flow */
 .flow-cover { position: absolute; background: var(--background); will-change: transform; }
@@ -141,20 +136,72 @@ dialog::backdrop { background: rgb(0 0 0 / 45%); }
 .scroller > * { flex: none; width: 100%; max-width: 560px; margin-inline: auto; }
 
 /* Record */
+/* The cover travels from the library, so only what's around it fades in. */
+.record[open] { animation: none; }
+.record::before { content: ''; position: fixed; inset: 0; background: var(--record); z-index: -1; animation: appear 0.4s; }
+.record { background: none; }
+.record::backdrop { background: none; }
+.record .bar, .record .scroller > :not(.album) { animation: appear 0.45s both; }
+.record.leaving::before, .record.leaving .bar, .record.leaving .scroller > :not(.album) { animation: vanish 0.35s both; }
+@keyframes appear { from { opacity: 0; } }
+@keyframes vanish { to { opacity: 0; } }
+.record .scroller { overflow-x: hidden; }
 .record h2 { font-size: 44px; }
 .record .byline { font-weight: 700; font-size: 19px; margin-top: -10px; }
-.big-cover { aspect-ratio: 1; box-shadow: 0 8px 26px rgb(0 0 0 / 35%); }
+.album { position: relative; z-index: 1; aspect-ratio: 1; cursor: pointer; }
+.big-cover { position: absolute; inset: 0; z-index: 2; box-shadow: 0 8px 26px rgb(0 0 0 / 35%); }
 .big-cover img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.disc { position: absolute; inset: 3%; z-index: 1; border-radius: 50%; overflow: hidden; box-shadow: 0 5px 18px rgb(0 0 0 / 45%); transition: transform 0.4s ease-out; }
+.disc img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.drawn-disc { width: 100%; height: 100%; display: grid; place-items: center; }
+.disc-label { position: relative; width: 34%; aspect-ratio: 1; border-radius: 50%; padding: 5%; text-align: center; box-shadow: 0 0 0 2px rgb(0 0 0 / 25%); }
+.disc-label span { font: 800 13px/1 var(--title); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.disc-label::after { content: ''; position: absolute; inset: calc(50% - 4px); border-radius: 50%; background: var(--record); box-shadow: 0 0 0 1px rgb(0 0 0 / 40%); }
+.album.peeking .disc { transform: translateX(6%); }
+/* Out to the side of the sleeve, then round in front of it. */
+.album.out .disc { animation: disc-out 1.1s both; }
+.album.out .big-cover { animation: sleeve-out 1.1s both; }
+.album.in .disc { animation: disc-in 0.9s both; }
+.album.in .big-cover { animation: sleeve-in 0.9s both; }
+.album.quick .disc, .album.quick .big-cover { animation-duration: 0.45s; }
+@keyframes disc-out {
+  from { transform: translateX(6%) rotate(0); z-index: 1; animation-timing-function: cubic-bezier(0.5, 0, 0.3, 1); }
+  55% { transform: translateX(84%) rotate(70deg); z-index: 1; animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+  55.1% { z-index: 3; }
+  to { transform: translateX(4%) rotate(0); z-index: 3; }
+}
+@keyframes sleeve-out {
+  from { transform: none; animation-timing-function: cubic-bezier(0.5, 0, 0.3, 1); }
+  55% { transform: translateX(-24%) rotate(-3deg); }
+  to { transform: translateX(-16%) scale(0.94) rotate(-5deg); }
+}
+@keyframes disc-in {
+  from { transform: translateX(4%) rotate(0); z-index: 3; animation-timing-function: cubic-bezier(0.4, 0, 0.3, 1); }
+  45% { transform: translateX(84%) rotate(70deg); z-index: 3; animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+  45.1% { z-index: 1; }
+  to { transform: translateX(6%) rotate(0); z-index: 1; }
+}
+@keyframes sleeve-in {
+  from { transform: translateX(-16%) scale(0.94) rotate(-5deg); }
+  45% { transform: translateX(-24%) rotate(-3deg); animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+  to { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .album .disc, .album .big-cover, .record::before, .record .bar, .record .scroller > * { animation-duration: 1ms !important; transition: none; }
+}
+.vinyl-buttons { min-height: 44px; }
 .record dl { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; border-top: 2px solid; padding-top: 16px; }
 .record dt { font-size: 15px; }
 .record dd { font-size: 18px; font-weight: 700; overflow-wrap: anywhere; white-space: pre-wrap; }
-.record .notes { grid-column: 1 / -1; }
-.record .notes dd { font-weight: 500; }
-.record .delete { width: auto; margin-inline: auto; }
+.record .across { grid-column: 1 / -1; }
 
 /* Editor */
 .editor .bar h2 { font-size: 26px; }
 .editor .cover-preview { width: 200px; height: 200px; background: var(--control); }
+.editor h3 { font: 800 26px/1.1 var(--title); padding-top: 10px; }
+.picture-field { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.picture-field > .row { width: 100%; }
+.cover-preview.for-disc { border-radius: 50%; overflow: hidden; }
 .cover-preview img { width: 100%; height: 100%; display: block; object-fit: cover; }
 .cover-preview.busy { animation: pulse 0.8s infinite alternate; }
 @keyframes pulse { to { opacity: 0.5; } }
@@ -178,10 +225,14 @@ dialog::backdrop { background: rgb(0 0 0 / 45%); }
 .match .cover { width: 84px; height: 84px; flex: none; }
 .match div:last-child { min-width: 0; overflow-wrap: anywhere; font-size: 15px; }
 .match strong { display: block; font: 800 21px/1.1 var(--title); }
-.match b { display: block; }
+.match b:empty { display: none; }
+.group { font-weight: 700; padding-top: 8px; }
+.album-name { text-align: center; }
+.album-name strong { font: 800 28px/1.1 var(--title); }
 .owned { padding: 12px 14px; border-radius: 12px; background: var(--control); display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .owned .pill { flex: none; }
 .credit { font-size: 14px; text-align: center; }
+.finder .row .wide { padding-inline: 10px; }
 
 /* Scanning a barcode */
 .scanner { background: #000; color: #fff; padding-bottom: max(14px, env(safe-area-inset-bottom)); text-align: center; }
@@ -200,3 +251,6 @@ dialog::backdrop { background: rgb(0 0 0 / 45%); }
 .crop-area canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .corner { position: absolute; top: 0; left: 0; width: 52px; height: 52px; display: grid; place-items: center; touch-action: none; }
 .corner::before { content: ''; width: 30px; height: 30px; border-radius: 50%; border: 3px solid #fff; background: rgb(255 255 255 / 30%); box-shadow: 0 0 3px #000; }
+.movable { touch-action: none; cursor: move; }
+.circle-size { display: flex; align-items: center; gap: 14px; padding: 0 20px; font-weight: 700; }
+.circle-size input { flex: 1; height: 44px; margin: 0; accent-color: #fff; }

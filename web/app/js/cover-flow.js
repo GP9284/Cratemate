@@ -2,6 +2,7 @@
 import { byline, coverElement, loadCover } from './cover.js';
 import { flickBrowser } from './flick-browser.js';
 import { LEFT } from './flick.js';
+import { pullFrom } from './pull-out.js';
 import { h } from './ui.js';
 
 /** How many covers show on each side. */
@@ -25,7 +26,8 @@ export function coverFlowView({ records, startID, open, moved }) {
   });
 
   const browser = flickBrowser({
-    records, startID, perRecord: LEFT, open, moved,
+    records, startID, perRecord: LEFT, moved,
+    open: (record, item) => open(record, pullFrom(item.firstChild)),
     visible: (position) => [Math.round(position) - ASIDE, Math.round(position) + ASIDE + 1],
     make(i) {
       const covers = [coverElement(records[i]), coverElement(records[i])];
@@ -65,6 +67,6 @@ export function coverFlowView({ records, startID, open, moved }) {
     element: h('div', { class: 'browser' }, browser.stage, h('div', { class: 'flow-front' },
       // The cover above already reads this out.
       h('div', { 'aria-hidden': 'true' }, title, artist), slider,
-      h('button', { class: 'wide chosen-button', onclick: () => open(records[index]) }, 'Open record'))),
+      h('button', { class: 'wide chosen-button', onclick: () => browser.openFront() }, 'Open record'))),
   };
 }

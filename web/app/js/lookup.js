@@ -18,25 +18,79 @@ export function queryFor(text) {
   return `(catno:${quote(text.trim())} OR (${words.join(' AND ')})) AND ${VINYL}`;
 }
 
-/** Up to 25 matches. Throws a LookupError with a message to show. */
-export async function lookUp(text, { signal, fetch = globalThis.fetch, wait = pause } = {}) {
-  const address = `${RELEASES}?${new URLSearchParams({ query: queryFor(text), fmt: 'json', limit: MOST })}`;
+/** What to ask for when all there is are the words on a photo. Most will be right, but not all. */
+export function queryForWords({ words, numbers }) {
+  const either = [
+    ...numbers.map((number) => `catno:${quote(number)}^4`),
+    ...words.flatMap((word) => [`artist:${quote(word)}`, `release:${quote(word)}`]),
+  ];
+  return `(${either.join(' OR ')}) AND ${VINYL}`;
+}
+
+/** Up to 25 matches for typed words or a barcode. These all throw a LookupError with a message to show. */
+export async function lookUp(text, options) {
+  return ordered(await ask(queryFor(text), MOST, options), text);
+}
+
+/** Records that share the most words with a photo, best first. */
+export async function lookUpWords(found, options) {
+  return bestMatches(await ask(queryForWords(found), 100, options), found);
+}
+
+/** Every vinyl version of an album, oldest first. */
+export async function lookUpVersions(albumID, options) {
+  const versions = await ask(`rgid:${albumID} AND ${VINYL}`, 100, options);
+  return versions.sort((a, b) => (a.year ?? Infinity) - (b.year ?? Infinity) || a.place.localeCompare(b.place));
+}
+
+async function ask(query, limit, { signal, fetch = globalThis.fetch, wait = pause } = {}) {
+  const address = `${RELEASES}?${new URLSearchParams({ query, fmt: 'json', limit })}`;
   for (let attempt = 0; ; attempt++) {
     let response;
     try {
       response = await fetch(address, { signal: AbortSignal.any([AbortSignal.timeout(10_000), ...(signal ? [signal] : [])]) });
-      if (response.ok) return ordered((await response.json()).releases.map(matchFrom), text);
+      if (response.ok) return (await response.json()).releases.map(matchFrom);
     } catch (error) {
       if (signal?.aborted) throw error;
       throw new LookupError('The record database couldn’t be reached. Check your connection, or add the record by hand.');
     }
     // It often turns requests away for a moment when it's busy.
-    if (response.status !== 503 || attempt === 4) {
+    if (response.status !== 503 || attempt === 5) {
       throw new LookupError('The record database is busy. Try again in a minute, or add the record by hand.');
     }
     await wait(1100 + attempt * 500);
     signal?.throwIfAborted();
   }
+}
+
+const plainWords = (text) => text.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+
+function bestMatches(matches, { words, numbers }) {
+  const seen = new Set(words.flatMap(plainWords));
+  const bare = (text) => plainWords(text).join('');
+  const wanted = new Set(numbers.map(bare));
+  const share = (text) => {
+    const all = [...new Set(plainWords(text))];
+    return all.length ? all.filter((word) => seen.has(word)).length / all.length : 0;
+  };
+  return matches.map((match, i) => {
+    const hasNumber = match.catalogueNumber !== '' && wanted.has(bare(match.catalogueNumber));
+    const title = share(match.title), artist = share(match.artist);
+    // An album named after its artist would otherwise beat the one whose title is there as well.
+    const explained = new Set([...plainWords(match.title), ...plainWords(match.artist)].filter((word) => seen.has(word))).size;
+    return { match, i, score: (hasNumber ? 2 : 0) + title + artist + explained / 2, isLikely: hasNumber || artist > 0.6 || (title === 1 && plainWords(match.title).length > 1) };
+  }).filter(({ isLikely }) => isLikely).sort((a, b) => b.score - a.score || a.i - b.i).map(({ match }) => match);
+}
+
+/** One entry for each album, in order, with the versions that matched. */
+export function groupByAlbum(matches) {
+  const albums = new Map();
+  for (const match of matches) {
+    const key = match.groupID ?? match.id;
+    if (!albums.has(key)) albums.set(key, { albumID: match.groupID, title: match.title, artist: match.artist, versions: [] });
+    albums.get(key).versions.push(match);
+  }
+  return [...albums.values()];
 }
 
 const pause = (time) => new Promise((done) => { setTimeout(done, time); });
@@ -90,13 +144,15 @@ function formatName(media, type) {
 }
 
 /** What to fill in for a new record. */
-export function detailsFrom({ id, title, artist, year, label, catalogueNumber, format, barcode }, scanned) {
-  return { title, artist, year, label, catalogueNumber, format, barcode: barcode || scanned, musicBrainzID: id };
+export function detailsFrom({ id, groupID, title, artist, year, label, catalogueNumber, format, barcode, detail }, scanned = '') {
+  // Other notes are about the sleeve or the pressing.
+  const vinyl = /\bvinyl\b|splatter|marbled|picture disc|translucent/i.test(detail) ? detail[0].toUpperCase() + detail.slice(1) : '';
+  return { title, artist, year, label, catalogueNumber, format, barcode: barcode || scanned, vinyl, musicBrainzID: id, albumID: groupID };
 }
 
 /** Best first. When a pressing has no picture, the album's usual cover is nearly always the same. */
 export function coverAddresses({ id, groupID }, size) {
-  return [`${COVERS}/release/${id}/front-${size}`, ...(groupID ? [`${COVERS}/release-group/${groupID}/front-${size}`] : [])];
+  return [...(id ? [`${COVERS}/release/${id}/front-${size}`] : []), ...(groupID ? [`${COVERS}/release-group/${groupID}/front-${size}`] : [])];
 }
 
 /** The cover as a file, or null if there isn't one. */

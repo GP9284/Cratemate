@@ -1,5 +1,6 @@
 // Reading, shrinking and saving photos.
-import { WHOLE, flatten, middleSquare } from './corners.js';
+import { WHOLE, around, flatten, middleSquare } from './corners.js';
+import { findDisc } from './find-disc.js';
 import { findSleeve } from './find-sleeve.js';
 import { mainColor } from './records.js';
 import { loadThumb } from './store.js';
@@ -48,12 +49,51 @@ export function guessCorners(photo) {
 
 /** Cuts out the sleeve, ready to save. */
 export async function makeCover(photo, corners) {
-  const flat = flatten(pixels(photo), corners, SLEEVE_PIXELS);
+  return coverFrom(canvasFrom(flatten(pixels(photo), corners, SLEEVE_PIXELS)));
+}
+
+/** Where the disc is, as { x, y, r }: fractions of the photo's width, height and width. */
+export function guessDisc(photo) {
+  const { width, height } = photo;
+  const found = findDisc(pixels(draw(photo, width, height, 160)));
+  const r = Math.min(width, height) * 0.45 / width;
+  // Slightly inside the edge, so none of the table shows.
+  return found ? { shape: { ...found, r: found.r * 0.98 }, isGuess: false } : { shape: { x: 0.5, y: 0.5, r }, isGuess: true };
+}
+
+/** Cuts out the square around the disc. It's shown as a circle. */
+export const makeDisc = (photo, circle) => makeCover(photo, around(circle, photo.width, photo.height));
+
+/** Ways to look at a photo for reading its words, likeliest first: the sleeve, the middle of a disc, then all of it. */
+export function* viewsForReading(photo) {
+  const { corners, isGuess } = guessCorners(photo);
+  if (!isGuess) yield canvasFrom(flatten(pixels(photo), corners, 1500));
+  const disc = guessDisc(photo);
+  if (!disc.isGuess) {
+    // The label is about a third of the way across a disc.
+    const label = around({ ...disc.shape, r: disc.shape.r * 0.42 }, photo.width, photo.height);
+    const flat = canvasFrom(flatten(pixels(photo), label, 1200));
+    // Small words are read better when they're bigger.
+    yield enlarge(flat, 1200);
+  }
+  yield photo;
+}
+
+function canvasFrom({ data, width, height }) {
   const canvas = document.createElement('canvas');
-  canvas.width = flat.width;
-  canvas.height = flat.height;
-  canvas.getContext('2d').putImageData(new ImageData(flat.data, flat.width, flat.height), 0, 0);
-  return coverFrom(canvas);
+  canvas.width = width;
+  canvas.height = height;
+  canvas.getContext('2d').putImageData(new ImageData(data, width, height), 0, 0);
+  return canvas;
+}
+
+function enlarge(source, side) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = side;
+  const context = canvas.getContext('2d');
+  context.imageSmoothingQuality = 'high';
+  context.drawImage(source, 0, 0, side, side);
+  return canvas;
 }
 
 export async function coverFrom(canvas) {

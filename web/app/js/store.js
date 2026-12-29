@@ -49,18 +49,15 @@ export const allRecords = () => get('records', 'getAll');
 export const loadPhoto = (id) => get('photos', 'get', id);
 export const loadThumb = (id) => get('thumbs', 'get', id);
 
-/** `cover` is { id, photo, thumb } when there's a new one. The cover it replaces is deleted. */
-export function saveRecord(record, cover) {
+/** `pictures` are new ones, as { id, photo, thumb }. Any the record no longer uses are deleted. */
+export function saveRecord(record, pictures = []) {
   return change((store) => {
     const old = store('records').get(record.id);
     old.onsuccess = () => {
-      if (old.result?.coverID && old.result.coverID !== record.coverID) {
-        store('photos').delete(old.result.coverID);
-        store('thumbs').delete(old.result.coverID);
-      }
-      if (cover) {
-        store('photos').put(cover.photo, cover.id);
-        store('thumbs').put(cover.thumb, cover.id);
+      for (const id of picturesOf(old.result ?? {})) if (!picturesOf(record).includes(id)) forget(store, id);
+      for (const { id, photo, thumb } of pictures) {
+        store('photos').put(photo, id);
+        store('thumbs').put(thumb, id);
       }
       store('records').put(record);
     };
@@ -71,9 +68,14 @@ export function deleteRecords(records) {
   return change((store) => {
     for (const record of records) {
       store('records').delete(record.id);
-      if (!record.coverID) continue;
-      store('photos').delete(record.coverID);
-      store('thumbs').delete(record.coverID);
+      for (const id of picturesOf(record)) forget(store, id);
     }
   });
+}
+
+const picturesOf = ({ coverID, vinylID }) => [coverID, vinylID].filter(Boolean);
+
+function forget(store, id) {
+  store('photos').delete(id);
+  store('thumbs').delete(id);
 }

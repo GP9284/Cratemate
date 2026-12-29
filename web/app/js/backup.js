@@ -12,20 +12,25 @@ export function toBase64(buffer) {
 
 export const fromBase64 = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0)).buffer;
 
-/** `loadCover` gives { photo, thumb } for a record that has a cover. */
-export async function makeBackup(records, loadCover) {
+/** The names each picture has in a backup's lines. */
+const PICTURES = [{ key: 'coverID', photo: 'photo', thumb: 'thumb' }, { key: 'vinylID', photo: 'vinylPhoto', thumb: 'vinylThumb' }];
+
+/** `loadPicture(id)` gives { photo, thumb }, or null. */
+export async function makeBackup(records, loadPicture) {
   const parts = [`${JSON.stringify({ app: 'CrateMate', version: 1, records: records.length })}\n`];
   for (const record of records) {
-    const cover = record.coverID ? await loadCover(record.coverID) : null;
     const line = { record };
-    if (cover) Object.assign(line, { photo: toBase64(cover.photo), thumb: toBase64(cover.thumb) });
+    for (const { key, photo, thumb } of PICTURES) {
+      const picture = record[key] ? await loadPicture(record[key]) : null;
+      if (picture) Object.assign(line, { [photo]: toBase64(picture.photo), [thumb]: toBase64(picture.thumb) });
+    }
     // Turned into a file piece by piece, so a big library isn't held as one long text.
     parts.push(new Blob([JSON.stringify(line), '\n']));
   }
   return new Blob(parts, { type: 'application/json' });
 }
 
-/** Calls `save(record, cover)` for each record. Returns how many there were, and how many were missing or damaged. */
+/** Calls `save(record, pictures)` for each record. Returns how many there were, and how many were missing or damaged. */
 export async function readBackup(file, save) {
   let heading = null, restored = 0;
   for await (const line of lines(file)) {
@@ -37,16 +42,18 @@ export async function readBackup(file, save) {
     }
     const raw = parse(line), record = cleanRecord(raw?.record);
     if (!record) continue;
-    let cover = null;
-    try {
-      if (record.coverID && raw.photo && raw.thumb) {
-        cover = { id: record.coverID, photo: fromBase64(raw.photo), thumb: fromBase64(raw.thumb) };
+    const pictures = [];
+    for (const { key, photo, thumb } of PICTURES) {
+      try {
+        if (!record[key] || !raw[photo] || !raw[thumb]) throw new Error('No picture');
+        pictures.push({ id: record[key], photo: fromBase64(raw[photo]), thumb: fromBase64(raw[thumb]) });
+      } catch {
+        // It's missing or damaged. The details are still worth having.
+        record[key] = null;
+        if (key === 'coverID') record.coverColor = null;
       }
-    } catch {
-      // The photo is damaged. The details are still worth having.
     }
-    if (!cover) Object.assign(record, { coverID: null, coverColor: null });
-    await save(record, cover);
+    await save(record, pictures);
     restored += 1;
   }
   if (!heading) throw new BackupError('That file is empty.');

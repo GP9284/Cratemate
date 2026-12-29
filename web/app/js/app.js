@@ -4,11 +4,13 @@ import { coverFlowView } from './cover-flow.js';
 import { crateView } from './crate.js';
 import { openEditor } from './editor.js';
 import { openFinder } from './finder.js';
+import { detailsFrom, downloadCover } from './lookup.js';
 import { openRecord } from './record-view.js';
 import { SORTS, searchRecords, sortRecords } from './records.js';
 import { addSamples } from './samples.js';
 import { allRecords, deleteRecords, loadPhoto, loadThumb, saveRecord } from './store.js';
 import { count, h, icon, openDialog } from './ui.js';
+import { openVersions } from './versions.js';
 import { wallView } from './wall.js';
 
 const main = document.querySelector('main');
@@ -105,7 +107,7 @@ function showRecords() {
     place.replaceChildren(h('div', { class: 'empty' },
       h('h2', {}, 'No records yet'), h('p', {}, 'Add the first one from your collection.'),
       h('button', { class: 'wide chosen-button', onclick: add }, 'Add a record'),
-      h('button', { class: 'plain-button', onclick: (event) => tryOut(event.currentTarget) }, 'Try it with made-up records')));
+      h('button', { class: 'plain-button', onclick: (event) => tryOut(event.currentTarget) }, 'Try it with well-known albums')));
     return;
   }
   const found = sortRecords(searchRecords(records, search ?? ''), sort);
@@ -132,8 +134,8 @@ async function reload() {
   show();
 }
 
-async function save(record, cover) {
-  await saveRecord(record, cover);
+async function save(record, pictures) {
+  await saveRecord(record, pictures);
   // Asks the browser not to clear the library when the device runs low on space.
   navigator.storage?.persist?.().catch(() => {});
   frontID = record.id;
@@ -143,7 +145,39 @@ async function save(record, cover) {
 }
 
 const add = () => openFinder({ records, save, open: pullOut });
-const pullOut = (record) => openRecord(record, { edit: (chosen) => openEditor(chosen, save), remove });
+let isPulling = false;
+
+async function pullOut(record, source) {
+  // A second tap while it's still on its way out.
+  if (isPulling) return;
+  isPulling = true;
+  try {
+    await openRecord(record, source, { edit: (chosen, options) => openEditor(chosen, save, options), chooseVersion, remove });
+  } finally {
+    isPulling = false;
+  }
+}
+
+function chooseVersion(record, closeRecord) {
+  const album = { albumID: record.albumID, title: record.title, artist: record.artist, versions: [] };
+  const versions = openVersions(album, {
+    note: (version) => (version.id === record.musicBrainzID ? 'The one you have now' : ''),
+    choose(version) {
+      const details = version ? detailsFrom(version) : { musicBrainzID: null };
+      // What's already there is kept when the new version has nothing to say about it.
+      for (const [name, value] of Object.entries(details)) if (value === '' && record[name]) delete details[name];
+      openEditor(record, async (changed, pictures) => {
+        await save(changed, pictures);
+        versions.close();
+        closeRecord();
+      }, {
+        details, note: 'Check the details, then save.',
+        // The one there may be the user's own photo.
+        getCover: version && !record.coverID ? () => downloadCover(version) : undefined,
+      });
+    },
+  });
+}
 
 async function remove(record) {
   try {
@@ -158,13 +192,15 @@ async function remove(record) {
 
 async function tryOut(button) {
   button.disabled = true;
-  button.textContent = 'Making records…';
+  button.textContent = 'Getting the covers…';
+  let missing = 0;
   try {
-    await addSamples(saveRecord);
+    missing = await addSamples(saveRecord, (done, total) => { button.textContent = `Getting the covers… ${done} of ${total}`; });
   } catch {
-    alert('The made-up records couldn’t all be added.');
+    alert('The albums couldn’t all be added.');
   }
   await reload();
+  if (missing) alert(`${count(missing, 'cover')} couldn’t be downloaded. Remove the well-known albums from the ⋯ menu and try again later.`);
 }
 
 function openMenu() {
@@ -226,6 +262,10 @@ function openMenu() {
     backup,
     h('label', { class: 'wide outline file-button' }, 'Restore a backup',
       h('input', { type: 'file', accept: '.json,application/json', class: 'file', onchange: restore })),
+    samples.length === 0 && records.length > 0 && h('button', { class: 'quiet', onclick: async (event) => {
+      await tryOut(event.currentTarget);
+      dialog.close();
+    } }, 'Add some well-known albums to try'),
     samples.length > 0 && h('button', { class: 'quiet danger', onclick: async (event) => {
       event.currentTarget.disabled = true;
       try {
@@ -233,9 +273,9 @@ function openMenu() {
         await reload();
         dialog.close();
       } catch {
-        status.textContent = 'The made-up records couldn’t be removed. Try again.';
+        status.textContent = 'They couldn’t be removed. Try again.';
       }
-    } }, `Remove ${count(samples.length, 'made-up record')}`),
+    } }, `Remove the ${count(samples.length, 'record')} added to try it out`),
     status,
     h('button', { class: 'plain-button', onclick: () => dialog.close() }, 'Done'),
   ].filter(Boolean));

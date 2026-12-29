@@ -1,57 +1,104 @@
-// Made-up records with drawn covers, for trying the crate before adding any real ones.
-import { coverFrom } from './images.js';
+// Real records for trying the app before adding any. Details are from MusicBrainz.
+import { coverFrom, readPhoto } from './images.js';
+import { downloadCover } from './lookup.js';
 import { newRecord } from './records.js';
 
 const SAMPLES = [
-  ['Night Ferry', 'The Lamplighters', 1968, '#123a5c', '#f2c14e'], ['Orchard Songs', 'Mabel Fenn', 1971, '#d9642f', '#fbe7c6'],
-  ['Slow Weather', 'Harbour Trio', 1959, '#7fb2b5', '#17333b'], ['Copper Wire', 'Static Garden', 1981, '#b5472c', '#1d1a1f'],
-  ['Moth Season', 'Ida Quill', 1974, '#4b2e5c', '#e9b8c9'], ['Greenhouse', 'Palm Court Five', 1966, '#2f6b45', '#f3ecd2'],
-  ['Tape Two', 'Static Garden', 1983, '#e8e2d4', '#c8372d'], ['Low Tide Radio', 'Saltmarsh', 1979, '#f0b83c', '#23405a'],
-  ['The Long Corridor', 'Edwin Marsh', 1970, '#1b1b1f', '#8f8a80'], ['Pink Noise', 'Velvet Relay', 1985, '#e36a92', '#3c1240'],
-  ['Paper Boats', 'Mabel Fenn', 1973, '#5a9bd0', '#ffffff'], ['Rust & Honey', 'The Lamplighters', 1972, '#8c4a21', '#f6cf73'],
-  ['Late Checkout', 'Velvet Relay', 1987, '#5c3fa0', '#7ce0d3'], ['Birdsong for Engines', 'Tomas Vale', 1977, '#a9b83f', '#2b3214'],
-  ['White Rooms', 'Harbour Trio', 1961, '#f5f3ee', '#2d2d33'], ['Ember Street', 'Saltmarsh', 1980, '#9c1f2e', '#f5a55a'],
+  {
+    title: 'Rumours', artist: 'Fleetwood Mac', year: 1977, label: 'Warner Bros. Records', catalogueNumber: 'K 56344',
+    format: 'LP', barcode: '', vinyl: '',
+    musicBrainzID: '7ec069c0-4424-3169-8ed0-d5e2473e0e84', albumID: '416bb5e5-c7d1-3977-8fd7-7c9daf6c2be6',
+  },
+  {
+    title: 'The Dark Side of the Moon', artist: 'Pink Floyd', year: 1973, label: 'Harvest', catalogueNumber: 'SHVL 804',
+    format: 'LP', barcode: '', vinyl: '',
+    musicBrainzID: 'b84ee12a-09ef-421b-82de-0441a926375b', albumID: 'f5093c06-23e3-404f-aeaa-40f72885ee3a',
+  },
+  {
+    title: 'Kind of Blue', artist: 'Miles Davis', year: 1959, label: 'Columbia', catalogueNumber: 'CL 1355',
+    format: 'LP', barcode: '', vinyl: '',
+    musicBrainzID: '79ed3ff2-1b33-3245-8755-947554bc8b3d', albumID: '8e8a594f-2175-38c7-a871-abb68ec363e7',
+  },
+  {
+    title: 'Purple Rain', artist: 'Prince', year: 1984, label: 'Warner Bros. Records', catalogueNumber: '925 110-1',
+    format: 'LP', barcode: '07599251101', vinyl: '',
+    musicBrainzID: '5b39a32b-9654-4534-a260-9bb56fd381c9', albumID: 'b93a7c47-a6d4-33f2-9034-53fdd991f4ba',
+  },
+  {
+    title: 'Nevermind', artist: 'Nirvana', year: null, label: 'Rough Trade', catalogueNumber: '8853579RT50',
+    format: 'LP', barcode: '', vinyl: 'Rough Trade exclusive blue/white splatter vinyl',
+    musicBrainzID: '9cb6b683-13b2-4931-8a68-1c187e8c5a0a', albumID: '1b022e01-4da6-387b-8658-8678046e4cef',
+  },
+  {
+    title: 'Unknown Pleasures', artist: 'Joy Division', year: 1979, label: 'Factory', catalogueNumber: 'FACT 10',
+    format: 'LP', barcode: '', vinyl: '',
+    musicBrainzID: '8a49a6c0-f5ef-3647-bf78-fa360bd3d6fb', albumID: '42352def-1aab-3000-b548-895ebd869cb6',
+  },
+  {
+    title: 'London Calling', artist: 'The Clash', year: 1979, label: 'CBS', catalogueNumber: 'CBS CLASH 3',
+    format: '2 × LP', barcode: '', vinyl: '',
+    musicBrainzID: '7bec22a0-eb73-4b79-a619-b253d5c2af87', albumID: '8d73e45e-7ca1-3cb4-ae28-6da76196c17c',
+  },
+  {
+    title: 'What’s Going On', artist: 'Marvin Gaye', year: 1971, label: 'Tamla', catalogueNumber: 'TS310',
+    format: 'LP', barcode: '', vinyl: '',
+    musicBrainzID: 'ba91f9e2-2391-4bbd-9114-c9eff138fd98', albumID: 'c1fa4d2c-ec62-37d5-b01d-6df7f8fd2c90',
+  },
+  {
+    title: 'Pet Sounds', artist: 'The Beach Boys', year: 1966, label: 'Capitol Records', catalogueNumber: 'ST 2458',
+    format: 'LP', barcode: '', vinyl: '',
+    musicBrainzID: '7e8a98c2-5847-43dd-891a-c872a850266c', albumID: 'fdd96703-7b21-365e-bdea-38029fbeb84e',
+  },
+  {
+    title: 'OK Computer', artist: 'Radiohead', year: 1997, label: 'Parlophone', catalogueNumber: 'NODATA 02',
+    format: '2 × LP', barcode: '724385522918', vinyl: '',
+    musicBrainzID: '541a0976-ca45-3c0f-89e5-26bc376f58d1', albumID: 'b1392450-e666-3926-a536-22c65f834433',
+  },
+  {
+    title: 'Back to Black', artist: 'Amy Winehouse', year: 2026, label: 'Island', catalogueNumber: '',
+    format: '3 × LP', barcode: '199957690102', vinyl: '20th anniversary deluxe clear vinyl',
+    musicBrainzID: '822a17ea-99aa-4543-8fa2-1568f7c6d094', albumID: '6eac2e57-ee50-36f8-b0c4-c4c847a2c098',
+  },
+  {
+    title: 'Random Access Memories', artist: 'Daft Punk', year: 2013, label: 'Columbia', catalogueNumber: '88883716861',
+    format: '2 × LP', barcode: '888837168618', vinyl: '',
+    musicBrainzID: '4867ceba-ffe7-40c0-a093-45be6c03c655', albumID: 'aa997ea0-2936-40bd-884d-3af8a0e064dc',
+  },
+  {
+    title: 'Tapestry', artist: 'Carole King', year: 1982, label: 'Epic', catalogueNumber: '19154',
+    format: 'LP', barcode: '', vinyl: 'Red vinyl',
+    musicBrainzID: '9901327a-10fb-40ae-8833-6c9fc6463080', albumID: '6e4f39e6-3403-39d7-81c6-8e61a990d509',
+  },
+  {
+    title: 'Blue Lines', artist: 'Massive Attack', year: 1991, label: 'Wild Bunch Records', catalogueNumber: 'WBRLP 1',
+    format: 'LP', barcode: '077778622819', vinyl: '',
+    musicBrainzID: '9a27363a-f565-33a3-bb1c-c55b5d24db84', albumID: '8b6f133a-2fdf-3cc2-b84d-1c889adc0939',
+  },
 ];
 
-function drawCover(index, [, , , back, front]) {
-  const size = 900, canvas = document.createElement('canvas');
-  canvas.width = canvas.height = size;
-  const context = canvas.getContext('2d');
-  context.fillStyle = back;
-  context.fillRect(0, 0, size, size);
-  context.fillStyle = context.strokeStyle = front;
-  const circle = (x, y, r) => { context.beginPath(); context.arc(x, y, r, 0, Math.PI * 2); };
-  switch (index % 4) {
-    case 0:
-      circle(size * 0.62, size * 0.6, size * 0.22);
-      context.fill();
-      break;
-    case 1:
-      context.lineWidth = 22;
-      for (let r = 60; r < 330; r += 62) { circle(size / 2, size * 0.58, r); context.stroke(); }
-      break;
-    case 2:
-      for (let i = 0; i < 6; i++) context.fillRect(110 + i * 118, 800 - i * 85, 62, i * 85 + 30);
-      break;
-    default:
-      context.beginPath();
-      context.moveTo(130, 790);
-      context.lineTo(450, 330);
-      context.lineTo(770, 790);
-      context.fill();
+/** Calls `save(record, pictures)` for each one, and `progress(done, total)`. Returns how many covers couldn't be downloaded. */
+export async function addSamples(save, progress) {
+  const now = Date.now(), waiting = [...SAMPLES.entries()];
+  let done = 0, missing = 0;
+  async function work() {
+    for (let next = waiting.shift(); next; next = waiting.shift()) {
+      const [index, details] = next;
+      const record = { ...newRecord(), ...details, dateAdded: now - index * 1000, isSample: true };
+      let cover = null;
+      try {
+        const blob = await downloadCover({ id: details.musicBrainzID, groupID: details.albumID });
+        if (blob) cover = await coverFrom(await readPhoto(blob));
+      } catch {
+        // The record is still worth having without its picture.
+      }
+      if (cover) Object.assign(record, { coverID: cover.id, coverColor: cover.color });
+      else missing += 1;
+      await save(record, cover ? [cover] : []);
+      done += 1;
+      progress(done, SAMPLES.length);
+    }
   }
-  return canvas;
-}
-
-/** Calls `save(record, cover)` for each one. */
-export async function addSamples(save) {
-  const now = Date.now();
-  for (const [index, sample] of SAMPLES.entries()) {
-    const cover = await coverFrom(drawCover(index, sample));
-    const [title, artist, year] = sample;
-    await save({
-      ...newRecord(), title, artist, year, format: 'LP', dateAdded: now - index * 1000,
-      coverID: cover.id, coverColor: cover.color, isSample: true,
-    }, cover);
-  }
+  // A few at a time, which is quicker without asking too much of a free service.
+  await Promise.all([work(), work(), work(), work()]);
+  return missing;
 }

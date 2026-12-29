@@ -6,13 +6,13 @@ import { newRecord } from '../app/js/records.js';
 const photo = Uint8Array.from({ length: 100_000 }, (_, i) => i % 256).buffer;
 const thumb = Uint8Array.from([1, 2, 3]).buffer;
 const records = [
-  { ...newRecord(), artist: 'Björk', title: 'Line\nbreak “quotes”', year: 1993, coverID: 'c1', coverColor: 0x123456 },
+  { ...newRecord(), artist: 'Björk', title: 'Line\nbreak “quotes”', year: 1993, coverID: 'c1', coverColor: 0x123456, vinyl: 'Red', vinylID: 'v1' },
   { ...newRecord(), artist: 'B', title: 'No cover' },
 ];
 
 async function read(file) {
   const saved = [];
-  const result = await readBackup(file, async (record, cover) => saved.push({ record, cover }));
+  const result = await readBackup(file, async (record, pictures) => saved.push({ record, pictures }));
   return { ...result, saved };
 }
 
@@ -21,9 +21,10 @@ test('a backup brings back every record and photo', async () => {
   assert.equal(restored, 2);
   assert.equal(missing, 0);
   assert.deepEqual(saved.map((s) => s.record), records);
-  assert.deepEqual(new Uint8Array(saved[0].cover.photo), new Uint8Array(photo));
-  assert.deepEqual(new Uint8Array(saved[0].cover.thumb), new Uint8Array(thumb));
-  assert.equal(saved[1].cover, null);
+  assert.deepEqual(saved[0].pictures.map((p) => p.id), ['c1', 'v1']);
+  assert.deepEqual(new Uint8Array(saved[0].pictures[1].photo), new Uint8Array(photo));
+  assert.deepEqual(new Uint8Array(saved[0].pictures[0].thumb), new Uint8Array(thumb));
+  assert.deepEqual(saved[1].pictures, []);
 });
 
 test('a backup that was cut short says what is missing', async () => {
@@ -38,6 +39,7 @@ test('a damaged photo still brings back the details', async () => {
   const { saved } = await read(new Blob([text]));
   assert.equal(saved[0].record.artist, 'Björk');
   assert.equal(saved[0].record.coverID, null);
+  assert.equal(saved[0].record.vinylID, 'v1');
 });
 
 test('other files are turned away', async () => {
