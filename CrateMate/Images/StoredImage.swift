@@ -23,10 +23,58 @@ struct StoredImage: Equatable, Sendable {
 
     /// Works away from the main thread. Location and other hidden details in
     /// the original are not kept.
-    /// - Parameter square: Cuts a square from the middle, this much of the shorter side wide.
-    init(compressing original: Data, croppedToSquare square: Double? = nil) async throws {
-        (data, mainColor) = try await Self.onQueue { try Self.compress(original, square: square) }
+    init(compressing original: Data) async throws {
+        (data, mainColor) = try await Self.onQueue {
+            try Self.compress(Self.decode(original, maxPixels: Self.maxPixels))
+        }
     }
+
+    /// A sleeve cut out of a photo at corners chosen by hand.
+    init(cutting original: Data, to corners: Corners, isSquare: Bool) async throws {
+        (data, mainColor) = try await Self.onQueue {
+            try Self.compress(Self.flatten(Self.decode(original, maxPixels: Self.sourcePixels), to: corners, isSquare: isSquare))
+        }
+    }
+
+    private init(data: Data, mainColor: MainColor?) {
+        self.data = data
+        self.mainColor = mainColor
+    }
+
+    /// A sleeve found in a photo.
+    struct Cut: Sendable {
+        let image: StoredImage
+        /// Where on the photo it was cut.
+        let corners: Corners
+        /// False when its edges couldn't be made out, so the cut is only a guess.
+        let wasFound: Bool
+    }
+
+    /// Finds the sleeve in a photo and flattens it. If its edges can't be made out,
+    /// cuts a square from the middle for the front or back, and keeps all of anything else.
+    /// - Parameters:
+    ///   - isSquare: True for the front and back. They come out square.
+    ///   - guide: How much of the shorter side the guide square covered, if there was one.
+    static func cutOut(_ original: Data, isSquare: Bool, guide: Double?) async throws -> Cut {
+        try await onQueue {
+            let photo = try decode(original, maxPixels: sourcePixels)
+            // Edges are easier to find in a smaller copy, and quicker.
+            let found = SleeveCrop.find(in: try decode(original, maxPixels: 1500), isSquare: isSquare)
+            let aspect = Double(photo.width) / Double(photo.height)
+            // Drawn in a touch, so no sliver of floor shows along an edge.
+            let corners = found?.inset(by: 0.008) ?? (isSquare ? .square(guide ?? 1, aspect: aspect) : .whole)
+            let (data, color) = try compress(flatten(photo, to: corners, isSquare: isSquare))
+            return Cut(image: StoredImage(data: data, mainColor: color), corners: corners, wasFound: found != nil)
+        }
+    }
+
+    /// A photo that hasn't been cut or compressed, at a size to show on screen.
+    static func preview(of original: Data, maxPixels: Int) async throws -> UIImage {
+        try await onQueue { UIImage(cgImage: try decode(original, maxPixels: maxPixels)) }
+    }
+
+    /// The largest photo a sleeve is cut from. Camera photos are about this big.
+    private static let sourcePixels = 4032
 
     /// A small copy to show on screen before the image has been saved.
     func preview(maxPixels: Int) async throws -> UIImage {
@@ -46,19 +94,19 @@ struct StoredImage: Equatable, Sendable {
         }
     }
 
-    private static func compress(_ original: Data, square: Double?) throws -> (Data, MainColor?) {
-        // Decoded larger when it's going to be cut down, to keep the detail.
-        guard var image = ImageCoding.decode(original, maxPixels: square == nil ? maxPixels : maxPixels * 4 / 3) else {
+    private static func decode(_ original: Data, maxPixels: Int) throws -> CGImage {
+        guard let image = ImageCoding.decode(original, maxPixels: maxPixels) else { throw Failure.unreadable }
+        return image
+    }
+
+    private static func flatten(_ photo: CGImage, to corners: Corners, isSquare: Bool) throws -> CGImage {
+        guard let image = SleeveCrop.flatten(photo, to: corners, isSquare: isSquare, maxPixels: maxPixels) else {
             throw Failure.unreadable
         }
-        if let square {
-            let side = (Double(min(image.width, image.height)) * square).rounded(.down)
-            let middle = CGRect(
-                x: (Double(image.width) - side) / 2, y: (Double(image.height) - side) / 2, width: side, height: side
-            ).integral
-            guard let cropped = image.cropping(to: middle) else { throw Failure.unreadable }
-            image = cropped
-        }
+        return image
+    }
+
+    private static func compress(_ image: CGImage) throws -> (Data, MainColor?) {
         guard let data = ImageCoding.encode(image, quality: 0.8) else {
             throw Failure.couldNotCompress
         }

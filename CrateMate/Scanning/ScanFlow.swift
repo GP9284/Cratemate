@@ -32,12 +32,21 @@ struct ScanFlow {
         }
     }
 
+    /// The photo a shot was cut from, kept while scanning in case the corners need moving.
+    struct Source {
+        let original: Data
+        var corners: Corners
+        /// The sleeve's edges weren't found, and nobody has set the corners.
+        var isGuess: Bool
+    }
+
     struct Shot: Identifiable {
         let id = UUID()
         let subject: PhotoSubject
         let image: StoredImage
         /// A small copy to show on screen.
         let preview: UIImage
+        var source: Source?
     }
 
     private(set) var step = Step.front
@@ -51,8 +60,16 @@ struct ScanFlow {
     private var isRevisiting = false
     private var replacing: Shot.ID?
 
-    mutating func take(_ image: StoredImage, preview: UIImage) {
-        pending = Shot(subject: step.subject, image: image, preview: preview)
+    mutating func take(_ image: StoredImage, preview: UIImage, source: Source? = nil) {
+        pending = Shot(subject: step.subject, image: image, preview: preview, source: source)
+    }
+
+    /// Swaps the waiting photo for one cut at corners chosen by hand.
+    mutating func adjust(_ image: StoredImage, preview: UIImage, corners: Corners) {
+        guard var source = pending?.source else { return }
+        source.corners = corners
+        source.isGuess = false
+        take(image, preview: preview, source: source)
     }
 
     mutating func retake() {
