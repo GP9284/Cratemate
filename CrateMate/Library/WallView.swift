@@ -45,19 +45,16 @@ struct WallView: View {
                     if phase != .idle { isUserScrolling = true }
                 }
                 .onAppear { scrollToPlace(with: scroller) }
-                .onChange(of: columns) { scrollToPlace(with: scroller) }
-                .onChange(of: sort) {
-                    place.recordID = records.first?.persistentModelID
-                    scrollToPlace(with: scroller)
-                }
+                // Starts afresh when the covers move. Jumping within the old layout lands in the wrong spot.
+                .id([sort.rawValue, String(columns)])
             }
         }
     }
 
     /// Jumps once. Binding the scroll position instead stops it being scrolled by anything else.
     private func scrollToPlace(with scroller: ScrollViewProxy) {
-        guard let recordID = place.recordID else { return }
         isUserScrolling = false
+        guard let recordID = place.recordID else { return }
         scroller.scrollTo(recordID, anchor: .top)
     }
 

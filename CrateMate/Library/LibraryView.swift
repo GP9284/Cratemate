@@ -42,10 +42,20 @@ struct LibraryView: View {
         return descriptor
     }
 
+    /// Choosing a new order starts from the beginning.
+    private var newSort: Binding<LibrarySort> {
+        Binding {
+            sort
+        } set: { choice in
+            if choice != sort { place.recordID = nil }
+            sort = choice
+        }
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             LibraryHeader(
-                hasRecords: !records.isEmpty, mode: $mode, sort: $sort, columns: $columns
+                hasRecords: !records.isEmpty, mode: $mode, sort: newSort, columns: $columns
             ) { isAdding = true }
             if records.isEmpty {
                 emptyLibrary

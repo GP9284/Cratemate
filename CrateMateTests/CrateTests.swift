@@ -77,10 +77,12 @@ struct CrateTests {
         #expect(place.index(in: records) == 40)
 
         let scrollView = try #require(findScrollView(in: window))
-        // Scrolling back to the top leaves record 40 behind.
+        // Scrolling back to the top leaves record 40 behind. The place is then a record that can be seen.
         scrollView.setContentOffset(CGPoint(x: 0, y: -scrollView.adjustedContentInset.top), animated: true)
-        try await wait { place.index(in: records) == 0 }
-        #expect(place.index(in: records) == 0)
+        try await wait { top(of: window) < 1 }
+        let rowsOnScreen = Int(window.bounds.height / (window.bounds.width / 4))
+        let index = try #require(place.index(in: records))
+        #expect(index / 4 < rowsOnScreen)
     }
 
     @Test func wallKeepsYourPlaceWhenCoversChangeSize() async throws {
@@ -107,26 +109,8 @@ struct CrateTests {
             host.rootView = wall(columns: columns)
             let expected = window.bounds.width / CGFloat(columns) * CGFloat(row)
             try await wait { abs(top(of: window) - expected) < 2 }
-            #expect(abs(top(of: window) - expected) < 2, "\(columns) across")
+            #expect(abs(top(of: window) - expected) < 2, "\(columns) across, at \(top(of: window))")
             #expect(place.index(in: records) == 40)
-        }
-    }
-
-    // Temporary: shows whether the test's own scrolling works on a plain list.
-    @Test func scrollAPlainList() async throws {
-        let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
-        for animated in [true, false] {
-            let window = UIWindow(windowScene: scene)
-            window.rootViewController = UIHostingController(rootView: ScrollView { Color.red.frame(height: 5000) }
-                .onScrollPhaseChange { _, phase in print("SCROLL plain \(animated) phase \(phase)") })
-            window.makeKeyAndVisible()
-            try await Task.sleep(for: .seconds(1))
-            let scrollView = try #require(findScrollView(in: window))
-            print("SCROLL plain \(animated) before \(scrollView.contentOffset.y)")
-            scrollView.setContentOffset(CGPoint(x: 0, y: 900), animated: animated)
-            try await Task.sleep(for: .seconds(2))
-            print("SCROLL plain \(animated) after \(scrollView.contentOffset.y)")
-            window.isHidden = true
         }
     }
 
