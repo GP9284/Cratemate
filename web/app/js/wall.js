@@ -1,5 +1,6 @@
 // Every cover, edge to edge.
 import { byline, coverElement, loadCover, unloadCover } from './cover.js';
+import { pullFrom } from './pull-out.js';
 import { h } from './ui.js';
 import { visibleRows, wallLayout } from './wall-layout.js';
 
@@ -10,7 +11,10 @@ export function wallView({ records, startID, sort, columns, open, moved }) {
   let across, layout, hasStarted = false;
   const tiles = records.map((record) => h('button', {
     class: 'tile', 'aria-label': `${record.title}, ${byline(record)}`,
-    onclick: (event) => { keep(tiles.indexOf(event.currentTarget)); open(record); },
+    onclick: (event) => {
+      keep(tiles.indexOf(event.currentTarget));
+      open(record, pullFrom(event.currentTarget.firstChild));
+    },
   }, coverElement(record)));
   const grid = h('div', { class: 'tiles' }, tiles);
   const element = h('div', { class: 'wall' }, grid);

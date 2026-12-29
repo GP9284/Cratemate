@@ -1,6 +1,6 @@
 // The rules for records: what one holds, what can be saved, and how they're sorted.
 
-const TEXT_FIELDS = ['artist', 'title', 'label', 'catalogueNumber', 'format', 'barcode', 'notes'];
+const TEXT_FIELDS = ['artist', 'title', 'label', 'catalogueNumber', 'format', 'barcode', 'vinyl', 'notes'];
 
 /** An empty year is fine. Anything else must be a four-digit year. */
 export function isYearValid(year) {
@@ -22,7 +22,8 @@ export function applyDraft(record, draft) {
 export function newRecord() {
   return {
     id: crypto.randomUUID(), artist: '', title: '', year: null, label: '', catalogueNumber: '',
-    format: '', barcode: '', notes: '', musicBrainzID: null, dateAdded: Date.now(), coverID: null, coverColor: null, isSample: false,
+    format: '', barcode: '', vinyl: '', notes: '', dateAdded: Date.now(),
+    musicBrainzID: null, albumID: null, coverID: null, coverColor: null, vinylID: null, isSample: false,
   };
 }
 
@@ -34,8 +35,7 @@ export function cleanRecord(raw) {
   if (!record.artist || !record.title) return null;
   if (isYearValid(String(raw.year ?? ''))) record.year = raw.year ? Number(raw.year) : null;
   if (Number.isFinite(raw.dateAdded)) record.dateAdded = raw.dateAdded;
-  if (typeof raw.musicBrainzID === 'string') record.musicBrainzID = raw.musicBrainzID;
-  if (typeof raw.coverID === 'string') record.coverID = raw.coverID;
+  for (const id of ['musicBrainzID', 'albumID', 'coverID', 'vinylID']) if (typeof raw[id] === 'string') record[id] = raw[id];
   if (Number.isInteger(raw.coverColor)) record.coverColor = raw.coverColor & 0xffffff;
   return record;
 }
@@ -108,14 +108,14 @@ const plainText = (text) => text.normalize('NFKD').replace(/\p{M}/gu, '').toLowe
 const withoutPunctuation = (text) => text.replace(/[^\p{L}\p{N}\s]/gu, '');
 
 /**
- * Finds records by artist, title, label and catalogue number.
+ * Finds records by artist, title, label, catalogue number and what the vinyl looks like.
  * Each word can be anywhere, in any order, so "acdc" finds AC/DC and "debut bjork" finds Björk's Debut.
  */
 export function searchRecords(records, search) {
   const wanted = plainText(search).split(/\s+/).filter(Boolean);
   if (!wanted.length) return records;
   return records.filter((record) => {
-    const text = plainText([record.artist, record.title, record.label, record.catalogueNumber].join('\n'));
+    const text = plainText([record.artist, record.title, record.label, record.catalogueNumber, record.vinyl ?? ''].join('\n'));
     const letters = withoutPunctuation(text);
     // Catalogue numbers are written with and without spaces.
     const number = withoutPunctuation(plainText(record.catalogueNumber)).replace(/\s/g, '');

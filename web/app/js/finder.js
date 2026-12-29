@@ -1,10 +1,19 @@
-// Finds a record to add, by its barcode or by searching. Adding by hand is always there too.
+// Finds a record to add: by its barcode, by a photo, or by searching. Adding by hand is always there too.
 import { digitsOf, isBarcode, isSameBarcode } from './barcode.js';
 import { byline } from './cover.js';
 import { openEditor } from './editor.js';
-import { LookupError, coverAddresses, detailsFrom, downloadCover, lookUp } from './lookup.js';
+import { viewsForReading, readPhoto } from './images.js';
+import { LookupError, detailsFrom, downloadCover, groupByAlbum, lookUp, lookUpWords } from './lookup.js';
+import { readWords } from './read-words.js';
 import { scanBarcode } from './scanner.js';
 import { h, openDialog } from './ui.js';
+import { matchRow, openVersions, remoteCover } from './versions.js';
+
+/** Details to fill in when someone isn't sure which version they have. */
+function unsureDetails(album, barcode = '') {
+  const years = album.versions.map((version) => version.year).filter(Boolean);
+  return { title: album.title, artist: album.artist, year: years.length ? Math.min(...years) : null, barcode, albumID: album.albumID };
+}
 
 /** `records` is the library, for spotting ones already in it. `open` shows one of them. */
 export function openFinder({ records, save, open }) {
@@ -15,81 +24,114 @@ export function openFinder({ records, save, open }) {
   const field = h('input', {
     id: 'find', type: 'search', enterkeyhint: 'search', autocomplete: 'off', autocorrect: 'off', autocapitalize: 'none', spellcheck: 'false',
   });
+  const picker = h('input', { type: 'file', accept: 'image/*', class: 'file', onchange: (event) => {
+    const [file] = event.target.files;
+    event.target.value = '';
+    if (file) search((signal) => fromPhoto(file, signal));
+  } });
 
-  const edit = (options) => openEditor(null, async (record, cover) => {
-    await save(record, cover);
+  const edit = (options, versions) => openEditor(null, async (record, pictures) => {
+    await save(record, pictures);
+    versions?.close();
     dialog.close();
   }, options);
 
-  function choose(match) {
-    const mine = owned(match);
-    edit({
-      details: detailsFrom(match, barcode), getCover: () => downloadCover(match),
-      note: mine ? 'You already have this record. Saving adds another copy.' : 'Check the details, then save.',
+  function choose(album) {
+    const versions = openVersions(album, {
+      note: (version) => (owned(version) ? 'In your library' : ''),
+      choose: (version) => edit({
+        details: version ? detailsFrom(version, barcode) : unsureDetails(album, barcode),
+        getCover: () => downloadCover(version ?? { id: null, groupID: album.albumID }),
+        note: version && owned(version) ? 'You already have this record. Saving adds another copy.' : 'Check the details, then save.',
+      }, versions),
     });
   }
 
-  function resultRow(match) {
-    const image = h('img', { alt: '', loading: 'lazy' });
-    const addresses = coverAddresses(match, 250);
-    const next = () => {
-      const address = addresses.shift();
-      if (address) image.src = address;
-      else image.replaceWith();
-    };
-    image.addEventListener('error', next);
-    next();
-    const lines = [
-      [match.format, match.year, match.place], [match.label, match.catalogueNumber], [match.detail],
-    ].map((parts) => parts.filter(Boolean).join(', ')).filter(Boolean);
-    return h('li', {}, h('button', { class: 'match', onclick: () => choose(match) },
-      h('div', { class: 'cover plain' }, image),
-      h('div', {}, h('strong', {}, match.title), h('b', {}, match.artist), lines.map((line) => h('div', {}, line)),
-        owned(match) && h('b', {}, 'In your library'))));
+  function show(matches, nothing) {
+    if (!matches.length) {
+      status.textContent = nothing;
+      return;
+    }
+    const albums = groupByAlbum(matches);
+    status.textContent = albums.length === 1 ? 'Is this the one? Tap it to choose your version.' : `${albums.length} albums. Tap yours to choose the version.`;
+    results.append(h('ul', { class: 'matches' }, albums.map((album) => matchRow(remoteCover(album.versions[0]), album.title, [
+      h('b', {}, album.artist), album.versions.length > 1 ? 'Several versions' : [album.versions[0].format, album.versions[0].year].filter(Boolean).join(', '),
+      album.versions.some(owned) && h('b', {}, 'In your library'),
+    ], () => choose(album)))), h('p', { class: 'credit' }, 'Details from MusicBrainz. Covers from the Cover Art Archive.'));
   }
 
-  async function find(text) {
+  /** Runs one search at a time. A new one replaces the last. */
+  async function search(job) {
     searching?.abort();
-    if (!text.trim()) return;
     const mine = searching = new AbortController();
-    barcode = isBarcode(text) ? digitsOf(text) : '';
-    // This works without a connection.
-    const copies = barcode ? records.filter((r) => isSameBarcode(r.barcode, barcode)) : [];
-    results.replaceChildren(...copies.map((record) => h('div', { class: 'owned' },
-      h('div', {}, 'Already in your library: ', h('b', {}, record.title), `, ${byline(record)}`),
-      h('button', { class: 'outline pill', onclick: () => { dialog.close(); open(record); } }, 'Open it'))));
-    status.textContent = 'Searching…';
+    barcode = '';
+    results.replaceChildren();
     try {
-      const matches = await lookUp(text, { signal: mine.signal });
-      if (mine.signal.aborted) return;
-      if (matches.length) {
-        status.textContent = matches.length === 1 ? '1 match. Tap it to add it.' : `${matches.length} matches. Tap the one you have.`;
-        results.append(h('ul', { class: 'matches' }, matches.map(resultRow)),
-          h('p', { class: 'credit' }, 'Details from MusicBrainz. Covers from the Cover Art Archive.'));
-      } else {
-        status.textContent = barcode
-          ? 'That barcode isn’t in the database. Try the artist and title, or add it by hand and the barcode is kept.'
-          : 'Nothing found. Check the spelling, try the catalogue number, or add it by hand.';
-      }
+      await job(mine.signal);
     } catch (error) {
       if (mine.signal.aborted) return;
       status.textContent = error instanceof LookupError ? error.message : 'The search didn’t work. Try again, or add the record by hand.';
     }
   }
 
+  async function fromText(text, signal) {
+    if (isBarcode(text)) barcode = digitsOf(text);
+    // This works without a connection.
+    const copies = barcode ? records.filter((r) => isSameBarcode(r.barcode, barcode)) : [];
+    results.replaceChildren(...copies.map((record) => h('div', { class: 'owned' },
+      h('div', {}, 'Already in your library: ', h('b', {}, record.title), `, ${byline(record)}`),
+      h('button', { class: 'outline pill', onclick: () => { dialog.close(); open(record); } }, 'Open it'))));
+    status.textContent = 'Searching…';
+    const matches = await lookUp(text, { signal });
+    if (signal.aborted) return;
+    show(matches, barcode
+      ? 'That barcode isn’t in the database. Try a photo or the artist and title, or add it by hand and the barcode is kept.'
+      : 'Nothing found. Check the spelling, try the catalogue number, or add it by hand.');
+  }
+
+  async function fromPhoto(file, signal) {
+    field.value = '';
+    status.textContent = 'Reading the words on it… The first time takes a little longer.';
+    let found;
+    try {
+      const photo = await readPhoto(file);
+      // Lets the message appear before the hard work starts.
+      await new Promise((done) => { setTimeout(done, 30); });
+      found = await readWords(viewsForReading(photo));
+    } catch {
+      if (!signal.aborted) status.textContent = 'That photo couldn’t be read. Try another one, or search instead.';
+      return;
+    }
+    if (signal.aborted) return;
+    if (!found.words.length && !found.numbers.length) {
+      status.textContent = 'No words could be read on that photo. Try the back of the sleeve, the spine or the label.';
+      return;
+    }
+    // Left in the search field, so a misread word can be put right.
+    field.value = [...found.numbers.slice(0, 1), ...found.words].join(' ');
+    status.textContent = 'Searching for the words on it…';
+    const matches = await lookUpWords(found, { signal });
+    if (signal.aborted) return;
+    show(matches, 'Nothing matched those words. Keep just the artist and title below and search again, or photograph the label.');
+  }
+
   const dialog = openDialog('screen finder', 'Add a record', [
     h('header', { class: 'bar' }, h('button', { class: 'text-button', onclick: () => dialog.close() }, 'Cancel'), h('h2', {}, 'Add a record')),
     h('div', { class: 'scroller' },
-      h('button', { class: 'wide chosen-button', autofocus: true, onclick: async () => {
-        const code = await scanBarcode();
-        if (!code) return;
-        field.value = code;
-        find(code);
-      } }, 'Scan the barcode'),
+      h('div', { class: 'row' },
+        h('button', { class: 'wide chosen-button', autofocus: true, onclick: async () => {
+          const code = await scanBarcode();
+          if (!code) return;
+          field.value = code;
+          search((signal) => fromText(code, signal));
+        } }, 'Scan the barcode'),
+        h('label', { class: 'wide chosen-button file-button' }, 'Search by photo', picker)),
+      h('p', { class: 'credit' }, 'A photo is searched by the words on it. The back of the sleeve or the label works best.'),
       h('form', { class: 'field', onsubmit: (event) => {
         event.preventDefault();
         field.blur();
-        find(field.value);
+        const text = field.value;
+        if (text.trim()) search((signal) => fromText(text, signal));
       } }, h('label', { for: 'find' }, 'Or search by artist and title, catalogue number or barcode'),
       h('div', { class: 'row' }, field, h('button', { class: 'wide outline', type: 'submit' }, 'Search'))),
       status, results,

@@ -1,13 +1,14 @@
 // Lets the app open without a connection. The newest version is used whenever there is one.
 const CACHE = 'cratemate';
+/** The word reader isn't here, as it's big. It's kept after it's first used. */
 const FILES = [
   './', 'style.css', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
   'fonts/SofiaSans-Medium.woff2', 'fonts/SofiaSans-Bold.woff2', 'fonts/SofiaSansCondensed-ExtraBold.woff2',
   'vendor/zxing-wasm-3.1.9/share.js', 'vendor/zxing-wasm-3.1.9/reader/index.js', 'vendor/zxing-wasm-3.1.9/reader/zxing_reader.wasm',
-  ...['app', 'backup', 'barcode', 'corner-editor', 'corners', 'cover', 'cover-flow', 'crate', 'editor', 'find-sleeve', 'finder',
-    'flick', 'flick-browser', 'images', 'lookup',
+  ...['app', 'backup', 'barcode', 'choose-words', 'circle-editor', 'corner-editor', 'corners', 'cover', 'cover-flow', 'crate', 'editor', 'find-disc', 'find-sleeve', 'finder',
+    'flick', 'flick-browser', 'images', 'lookup', 'picture-field', 'pull-out', 'read-words',
     'record-view', 'records', 'samples', 'scanner', 'store', 'ui',
-    'wall', 'wall-layout'].map((name) => `js/${name}.js`),
+    'versions', 'vinyl', 'wall', 'wall-layout'].map((name) => `js/${name}.js`),
 ];
 
 self.addEventListener('install', (event) => {

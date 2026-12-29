@@ -1,46 +1,104 @@
-// A record pulled out of the crate, on a background taken from its cover.
+// A record pulled out of the library, on a background taken from its cover. Its vinyl slides out of the sleeve.
 import { byline, colorOf } from './cover.js';
 import { imageURL, thumbURL } from './images.js';
 import { cssColor, inkOn } from './records.js';
 import { loadPhoto } from './store.js';
 import { h, icon, openDialog } from './ui.js';
+import { discBackground } from './vinyl.js';
 
-export function openRecord(record, { edit, remove }) {
-  const color = colorOf(record);
-  const cover = h('div', { class: record.coverID ? 'big-cover' : 'big-cover plain' });
-  let full = null, isClosed = false;
-  if (record.coverID) {
-    const image = h('img', { alt: `Cover of ${record.title}` });
-    cover.append(image);
-    // The small one shows straight away, until the full photo is ready.
-    thumbURL(record.coverID).then((url) => { if (url && !full) image.src = url; }).catch(() => {});
-    loadPhoto(record.coverID).then((buffer) => {
+/** `source` is from `pullFrom`. `edit(record, options)`, `chooseVersion(record)` and `remove(record)` are the library's. */
+export async function openRecord(record, source, { edit, chooseVersion, remove }) {
+  await source?.lift();
+  const color = colorOf(record), urls = [];
+  let isClosed = false, isLeaving = false, isMoving = false;
+
+  /** The small picture shows straight away, until the full one is ready. */
+  function picture(id, alt) {
+    const image = h('img', { alt });
+    let hasFull = false;
+    thumbURL(id).then((url) => { if (url && !hasFull) image.src = url; }).catch(() => {});
+    loadPhoto(id).then(async (buffer) => {
       if (!buffer || isClosed) return;
-      full = imageURL(buffer);
-      image.src = full;
+      const url = imageURL(buffer), full = new Image();
+      urls.push(url);
+      full.src = url;
+      await full.decode();
+      hasFull = true;
+      image.src = url;
     }).catch(() => {});
+    return image;
   }
-  const details = [
-    ['Label', record.label], ['Catalogue number', record.catalogueNumber], ['Format', record.format], ['Barcode', record.barcode], ['Notes', record.notes],
-  ].filter(([, value]) => value);
 
+  const looks = record.vinyl || 'Black vinyl';
+  const disc = h('div', { class: 'disc' }, record.vinylID
+    ? picture(record.vinylID, `The vinyl of ${record.title}`)
+    : h('div', { class: 'drawn-disc', role: 'img', 'aria-label': looks, style: { 'background-image': discBackground(record.vinyl) } },
+      h('div', { class: 'disc-label', style: { background: cssColor(color), color: inkOn(color) } }, h('span', {}, record.title))));
+  const sleeve = h('div', { class: record.coverID ? 'big-cover' : 'big-cover plain' }, record.coverID && picture(record.coverID, `Cover of ${record.title}`));
+  const album = h('div', { class: 'album', onclick: () => slide() }, disc, sleeve);
+  const vinylButton = h('button', { class: 'outline pill', 'aria-pressed': 'false', onclick: () => slide() }, 'Take out the vinyl');
+  const addPicture = h('button', { class: 'outline pill', hidden: true, onclick: () => { dialog.close(); edit(record, { showVinyl: true }); } }, 'Add a picture of it');
+
+  async function slide() {
+    if (isMoving || isLeaving) return;
+    isMoving = true;
+    const isOut = album.classList.toggle('out');
+    album.classList.toggle('in', !isOut);
+    vinylButton.textContent = isOut ? 'Put the vinyl back' : 'Take out the vinyl';
+    vinylButton.setAttribute('aria-pressed', String(isOut));
+    addPicture.hidden = !isOut || Boolean(record.vinylID);
+    await Promise.all([disc, sleeve].flatMap((part) => part.getAnimations()).map((animation) => animation.finished.catch(() => {})));
+    isMoving = false;
+  }
+
+  async function leave() {
+    if (isLeaving) return;
+    isLeaving = true;
+    scroller.scrollTop = 0;
+    dialog.classList.add('leaving');
+    if (album.classList.contains('out')) {
+      album.classList.remove('out');
+      album.classList.add('in', 'quick');
+      await Promise.all([disc, sleeve].flatMap((part) => part.getAnimations()).map((animation) => animation.finished.catch(() => {})));
+    }
+    await source?.putBack(album);
+    isDropping = true;
+    dialog.close();
+  }
+
+  const details = [
+    ['Vinyl', record.vinyl], ['Format', record.format], ['Label', record.label], ['Catalogue number', record.catalogueNumber],
+    ['Barcode', record.barcode], ['Notes', record.notes],
+  ].filter(([, value]) => value);
+  const scroller = h('div', { class: 'scroller' }, album,
+    h('div', { class: 'row vinyl-buttons' }, vinylButton, addPicture),
+    h('h2', {}, record.title), h('p', { class: 'byline' }, byline(record)),
+    details.length > 0 && h('dl', {}, details.map(([name, value]) => h('div', { class: ['Notes', 'Vinyl'].includes(name) && 'across' }, h('dt', {}, name), h('dd', {}, value)))),
+    h('div', { class: 'row' },
+      record.albumID && h('button', { class: 'outline pill', onclick: () => chooseVersion(record, () => dialog.close()) }, 'Change version'),
+      h('button', { class: 'outline pill', onclick: async () => {
+        if (!confirm(`Delete “${record.title}”? Its pictures are deleted too. This can’t be undone.`)) return;
+        if (await remove(record)) dialog.close();
+      } }, 'Delete record')));
+
+  let isDropping = false;
   const dialog = openDialog('screen record', record.title, [
     h('header', { class: 'bar' },
-      h('button', { class: 'outline pill', onclick: () => dialog.close() }, icon('back'), 'Back to library'),
+      h('button', { class: 'outline pill', onclick: leave }, icon('back'), 'Back to library'),
       h('button', { class: 'outline pill', onclick: () => { dialog.close(); edit(record); } }, 'Edit')),
-    h('div', { class: 'scroller' }, cover,
-      h('h2', {}, record.title), h('p', { class: 'byline' }, byline(record)),
-      details.length > 0 && h('dl', {}, details.map(([name, value]) => h('div', { class: name === 'Notes' && 'notes' }, h('dt', {}, name), h('dd', {}, value)))),
-      h('button', { class: 'outline pill delete', onclick: async () => {
-        if (!confirm(`Delete “${record.title}”? Its cover is deleted too. This can’t be undone.`)) return;
-        if (await remove(record)) dialog.close();
-      } }, 'Delete record')),
+    scroller,
   ], {
+    canClose: () => { leave(); return false; },
     onClose: () => {
       isClosed = true;
-      if (full) URL.revokeObjectURL(full);
+      urls.forEach((url) => URL.revokeObjectURL(url));
     },
   });
-  dialog.style.background = cssColor(color);
+  // Straight away, rather than when the close is announced, so the cover isn't missing for a moment.
+  const close = dialog.close.bind(dialog);
+  dialog.close = () => { source?.release(isDropping); close(); };
+  dialog.style.setProperty('--record', cssColor(color));
   dialog.style.color = inkOn(color);
+  await source?.take(album);
+  album.classList.add('peeking');
 }

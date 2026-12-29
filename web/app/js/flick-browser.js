@@ -9,6 +9,7 @@ import { h } from './ui.js';
  * - `make(index)`: an element with the class "item"
  * - `arrange(size, isCalm)`: gives a function that places an item: (element, index, distance from the front)
  * - `changed(index, position)`: something moved
+ * - `open(record, item)`: the one in front was tapped
  */
 export function flickBrowser({ records, startID, perRecord, open, moved, visible, make, arrange, changed }) {
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -45,6 +46,8 @@ export function flickBrowser({ records, startID, perRecord, open, moved, visible
     }
     changed(index, position);
   }
+
+  const openFront = () => open(records[index], items.get(index));
 
   function skim(to) {
     cancelAnimationFrame(frame);
@@ -99,17 +102,17 @@ export function flickBrowser({ records, startID, perRecord, open, moved, visible
     }
     const tapped = target.closest('.item');
     if (event.type === 'pointercancel' || !tapped || !Number.isInteger(position)) glide(Math.round(position));
-    else if (Number(tapped.dataset.index) === index) open(records[index]);
+    else if (Number(tapped.dataset.index) === index) openFront();
     else glide(Number(tapped.dataset.index));
   };
   stage.addEventListener('pointerup', finish);
   stage.addEventListener('pointercancel', finish);
   // Taps are handled above. This is VoiceOver, which sends a click with no pointer.
-  stage.addEventListener('click', (event) => { if (event.detail === 0) open(records[index]); });
+  stage.addEventListener('click', (event) => { if (event.detail === 0) openFront(); });
   stage.addEventListener('keydown', (event) => {
     const moves = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1, PageDown: 10, PageUp: -10 };
     if (event.key in moves) glide(index + moves[event.key]);
-    else if (event.key === 'Enter' || event.key === ' ') open(records[index]);
+    else if (event.key === 'Enter' || event.key === ' ') openFront();
     else return;
     event.preventDefault();
   });
@@ -120,7 +123,7 @@ export function flickBrowser({ records, startID, perRecord, open, moved, visible
   });
   watcher.observe(stage);
   return {
-    stage, glide, skim,
+    stage, glide, skim, openFront,
     stop() {
       cancelAnimationFrame(frame);
       watcher.disconnect();

@@ -10,6 +10,12 @@ export function middleSquare(fraction, width, height) {
   return [{ x, y }, { x: 1 - x, y }, { x: 1 - x, y: 1 - y }, { x, y: 1 - y }];
 }
 
+/** The square around a circle. `x` and `r` are fractions of the width, and `y` of the height. */
+export function around({ x, y, r }, width, height) {
+  const down = r * width / height;
+  return [{ x: x - r, y: y - down }, { x: x + r, y: y - down }, { x: x + r, y: y + down }, { x: x - r, y: y + down }];
+}
+
 /** Positive on the inside of a side that runs clockwise. */
 const sideOf = (point, from, to) => (to.x - from.x) * (point.y - from.y) - (to.y - from.y) * (point.x - from.x);
 

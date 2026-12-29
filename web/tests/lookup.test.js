@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { barcodeForms, isBarcode, isSameBarcode } from '../app/js/barcode.js';
-import { LookupError, coverAddresses, detailsFrom, lookUp, matchFrom, queryFor } from '../app/js/lookup.js';
+import {
+  LookupError, coverAddresses, detailsFrom, groupByAlbum, lookUp, lookUpVersions, lookUpWords, matchFrom, queryFor, queryForWords,
+} from '../app/js/lookup.js';
 
 // Shortened from a real answer.
 const rumours = {
@@ -47,7 +49,7 @@ test('a match has the details of the pressing', () => {
   assert.equal(match.label, 'Warner Bros. Records');
   assert.deepEqual(detailsFrom(match, '0825646225354'), {
     title: 'Rumours', artist: 'Fleetwood Mac', year: 1977, label: 'Warner Bros. Records', catalogueNumber: 'BSK 3010',
-    format: 'LP', barcode: '0825646225354', musicBrainzID: 'r1',
+    format: 'LP', barcode: '0825646225354', vinyl: '', musicBrainzID: 'r1', albumID: 'g1',
   });
 });
 
@@ -86,4 +88,45 @@ test('a pressing without a picture falls back to the album’s', () => {
   assert.deepEqual(coverAddresses({ id: 'r', groupID: 'g' }, 250), [
     'https://coverartarchive.org/release/r/front-250', 'https://coverartarchive.org/release-group/g/front-250',
   ]);
+});
+
+test('coloured vinyl is described, but not the sleeve or the label', () => {
+  const vinyl = (disambiguation) => detailsFrom(matchFrom({ ...rumours, disambiguation })).vinyl;
+  assert.equal(vinyl('red vinyl'), 'Red vinyl');
+  assert.equal(vinyl('textured cover'), '');
+  assert.equal(vinyl('gold label'), '');
+});
+
+test('versions are grouped into albums, in order', () => {
+  const other = { ...rumours, id: 'r2' }, tusk = { ...rumours, id: 't', title: 'Tusk', 'release-group': { id: 'g2' } };
+  const albums = groupByAlbum([rumours, tusk, other].map(matchFrom));
+  assert.deepEqual(albums.map((a) => [a.title, a.versions.length]), [['Rumours', 2], ['Tusk', 1]]);
+});
+
+test('versions come oldest first, with undated ones last', async () => {
+  const releases = [{ ...rumours, id: 'new', date: '2011' }, { ...rumours, id: 'none', date: '' }, rumours];
+  const versions = await lookUpVersions('g1', { fetch: async () => answer(releases), wait });
+  assert.deepEqual(versions.map((v) => v.id), ['r1', 'new', 'none']);
+});
+
+test('words from a photo find the record that shares the most of them', async () => {
+  const found = { words: ['FLEETWOOD', 'MAC', 'RUMOURS', 'STEREO'], numbers: [] };
+  assert.ok(queryForWords(found).includes('artist:"RUMOURS" OR release:"RUMOURS"'));
+  const releases = [
+    { ...rumours, id: 'stereo', title: 'Stereo', 'artist-credit': [{ name: 'Someone' }], 'release-group': { id: 'x' } },
+    { ...rumours, id: 'tusk', title: 'Tusk' }, rumours,
+  ];
+  assert.deepEqual((await lookUpWords(found, { fetch: async () => answer(releases), wait })).map((m) => m.id), ['r1', 'tusk']);
+});
+
+test('an album named after its artist does not beat the one on the photo', async () => {
+  const found = { words: ['FLEETWOOD', 'MAC', 'Rumours'], numbers: [] };
+  const named = { ...rumours, id: 'named', title: 'Fleetwood Mac' };
+  assert.equal((await lookUpWords(found, { fetch: async () => answer([named, rumours]), wait }))[0].id, 'r1');
+});
+
+test('a catalogue number on a photo beats the words', async () => {
+  const found = { words: ['FLEETWOOD', 'MAC'], numbers: ['bsk-3010'] };
+  const other = { ...rumours, id: 'other', 'label-info': [] };
+  assert.equal((await lookUpWords(found, { fetch: async () => answer([other, rumours]), wait }))[0].id, 'r1');
 });
