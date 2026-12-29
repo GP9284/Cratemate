@@ -16,6 +16,7 @@ struct LibraryHeader: View {
     @Binding var filter: LibraryFilter
     @Binding var isSearching: Bool
     let show: (LibrarySheet) -> Void
+    let review: () -> Void
 
     @FocusState private var isTyping: Bool
 
@@ -63,6 +64,7 @@ struct LibraryHeader: View {
                 Button("Choose records for this crate", systemImage: "checklist") { show(.chooseRecords(crate)) }
             }
             Button("Play history", systemImage: "clock") { show(.plays) }
+            Button("Year in review", systemImage: "sparkles", action: review)
             Button("Manage crates", systemImage: "shippingbox") { show(.manageCrates) }
         } label: {
             HStack(spacing: 8) {
