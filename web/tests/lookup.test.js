@@ -49,7 +49,7 @@ test('a match has the details of the pressing', () => {
   assert.equal(match.label, 'Warner Bros. Records');
   assert.deepEqual(detailsFrom(match, '0825646225354'), {
     title: 'Rumours', artist: 'Fleetwood Mac', year: 1977, label: 'Warner Bros. Records', catalogueNumber: 'BSK 3010',
-    format: 'LP', barcode: '0825646225354', vinyl: '', musicBrainzID: 'r1', albumID: 'g1',
+    format: 'LP', barcode: '0825646225354', vinyl: '', musicBrainzID: 'r1', albumID: 'g1', discs: 1,
   });
 });
 

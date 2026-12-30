@@ -1,5 +1,6 @@
 // Adds a record, or edits one that's already in the library.
 import { pictureField } from './picture-field.js';
+import { MOST_DISCS, cleanDiscs } from './plays.js';
 import { applyDraft, canSave, isYearValid, newRecord } from './records.js';
 import { h, openDialog } from './ui.js';
 import { CURRENCIES, GRADES, chosenCurrency, discogsSearch, parseAmount } from './value.js';
@@ -36,6 +37,9 @@ export function openEditor(existing, save, { details = {}, getCover, note, showV
     select.value = original[name] ?? '';
     return select;
   };
+  inputs.discs = h('select', { id: 'field-discs' },
+    Array.from({ length: MOST_DISCS }, (_, i) => h('option', { value: i + 1 }, i + 1)));
+  inputs.discs.value = cleanDiscs(original.discs);
   inputs.vinylCondition = grade('vinylCondition');
   inputs.sleeveCondition = grade('sleeveCondition');
   inputs.value = h('input', { id: 'field-value', inputmode: 'decimal', autocomplete: 'off', 'aria-describedby': 'value-problem' });
@@ -101,7 +105,8 @@ export function openEditor(existing, save, { details = {}, getCover, note, showV
       h('h2', {}, existing ? 'Edit record' : 'Add record'), saveButton),
     h('form', { id: 'record-form', class: 'scroller', novalidate: true, onsubmit: submit, oninput: refresh },
       note && h('p', { class: 'status' }, note), problem, cover.element,
-      FIELDS.map(field), vinylHeading, vinyl.element, field(VINYL),
+      FIELDS.map((each) => [field(each), each.name === 'format' && field({ name: 'discs', label: 'Number of discs' })]),
+      vinylHeading, vinyl.element, field(VINYL),
       h('h3', {}, 'Condition and value'),
       field({ name: 'vinylCondition', label: 'Vinyl condition' }), field({ name: 'sleeveCondition', label: 'Sleeve condition' }),
       h('div', { class: 'field' }, h('label', { for: 'field-value' }, 'Median value'),

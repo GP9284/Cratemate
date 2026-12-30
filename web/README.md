@@ -1,6 +1,6 @@
 # CrateMate web app
 
-CrateMate as a web app. You can look through your records as a crate, a cover flow or a wall, search them, add records by barcode, photo or search, choose which version you have, and photograph the sleeve and the vinyl. Each record can have a star rating, its condition and its median value. Pulling a record out lets you slide the vinyl out of its sleeve.
+CrateMate as a web app. You can look through your records as a crate, a cover flow or a wall, search them, add records by barcode, photo or search, choose which version you have, and photograph the sleeve and the vinyl. Each record can have a star rating, its condition and its median value, and you can note each time you play it. Pulling a record out lets you slide the vinyl out of its sleeve.
 
 ## Put it on your iPhone or iPad
 
@@ -24,6 +24,12 @@ Searching by photo reads the words on the sleeve or label. It doesn't recognise 
 
 Tap a star on a record's screen to rate it, and tap the same star again to take the rating away. The library can be sorted by rating, and **Show** in Settings leaves out records rated lower than you choose. That choice is forgotten when the app closes.
 
+## Plays
+
+**Played it** on a record's screen notes a play of every side, for today. **Choose sides** picks which sides and the day, and a double album has sides A to D once **Number of discs** is set. The library can be sorted by most or recently played, and **Show** in Settings can list the ones never played.
+
+**Play history**, on a record or in Settings, is where plays are changed or deleted. Deleting a record keeps its plays. Backups include them.
+
 ## Condition and value
 
 Each record can have a grade for its vinyl and sleeve, and a median value. The value is typed in: Discogs lists the median under Statistics on a record's page, but doesn't give it out to apps, so the editor has a button that searches Discogs for the record. The currency is chosen in Settings, under the **⋯** button. Each value keeps the currency it was entered in, and nothing is converted.
@@ -43,6 +49,7 @@ There's nothing to install or build. In this folder, `npm start` serves the app 
 - `app/js/pull-out.js` and `app/js/record-view.js`: pulling a record out and sliding out its vinyl
 - `app/vendor/`: copied from npm. [zxing-wasm](https://github.com/Sec-ant/zxing-wasm) reads barcodes (MIT). [Tesseract.js](https://github.com/naptha/tesseract.js) reads words (Apache 2.0), with its English data. Only the source map links were removed
 - `app/js/value.js`: condition grades, currencies and the Discogs search
+- `app/js/plays.js` and `app/js/play-log.js`: the rules for plays, and the screens for noting them
 - `app/sw.js`: lets the app open offline. New files need adding to its list
 - `tests/`: tests for the parts that don't need a browser
 

@@ -1,4 +1,5 @@
 // The rules for records: what one holds, what can be saved, and how they're sorted.
+import { cleanDiscs } from './plays.js';
 import { GRADES, parseAmount } from './value.js';
 
 const TEXT_FIELDS = ['artist', 'title', 'label', 'catalogueNumber', 'format', 'barcode', 'vinyl', 'notes'];
@@ -19,6 +20,7 @@ export function applyDraft(record, draft) {
   const result = { ...record, isSample: false };
   for (const field of TEXT_FIELDS) result[field] = draft[field].trim();
   result.year = draft.year.trim() === '' ? null : Number(draft.year);
+  result.discs = cleanDiscs(draft.discs ?? record.discs);
   for (const field of CONDITIONS) result[field] = draft[field] ?? '';
 
   const value = parseAmount(draft.value ?? '');
@@ -34,13 +36,21 @@ export const RATINGS = [1, 2, 3, 4, 5];
 export const ratingName = (rating) => (rating ? `${rating} star${rating === 1 ? '' : 's'}` : 'Not rated');
 export const minimumName = (rating) => (rating === 5 ? ratingName(5) : `${ratingName(rating)} and up`);
 
-/** 0 keeps them all. Records with no rating are never as good as one star. */
-export const ratedAtLeast = (records, minimum) => (minimum ? records.filter((r) => r.rating >= minimum) : records);
+/**
+ * `shown` is 0 for them all, a number of stars for those rated that well, or "never" for those never played.
+ * Records with no rating are never as good as one star.
+ */
+export function onlyShown(records, shown, totals = new Map()) {
+  if (shown === 'never') return records.filter((r) => !totals.has(r.id));
+  return shown ? records.filter((r) => r.rating >= shown) : records;
+}
+
+export const shownName = (shown) => (shown === 'never' ? 'never played' : `rated ${minimumName(shown)}`);
 
 export function newRecord() {
   return {
     id: crypto.randomUUID(), artist: '', title: '', year: null, label: '', catalogueNumber: '',
-    format: '', barcode: '', vinyl: '', notes: '', dateAdded: Date.now(),
+    format: '', discs: 1, barcode: '', vinyl: '', notes: '', dateAdded: Date.now(),
     vinylCondition: '', sleeveCondition: '', value: null, valueCurrency: null, valueDate: null, rating: null,
     musicBrainzID: null, albumID: null, coverID: null, coverColor: null, vinylID: null, isSample: false,
   };
@@ -60,20 +70,24 @@ export function cleanRecord(raw) {
     if (Number.isFinite(raw.valueDate)) record.valueDate = raw.valueDate;
   }
   if (RATINGS.includes(raw.rating)) record.rating = raw.rating;
+  record.discs = cleanDiscs(raw.discs);
   for (const id of ['musicBrainzID', 'albumID', 'coverID', 'vinylID']) if (typeof raw[id] === 'string') record[id] = raw[id];
   if (Number.isInteger(raw.coverColor)) record.coverColor = raw.coverColor & 0xffffff;
   return record;
 }
 
-export const SORTS = { color: 'Colour', newest: 'Newest', artist: 'Artist', title: 'Title', year: 'Year', rating: 'Rating' };
+export const SORTS = {
+  color: 'Colour', newest: 'Newest', artist: 'Artist', title: 'Title', year: 'Year', rating: 'Rating',
+  mostPlayed: 'Most played', recent: 'Recently played',
+};
 
 /** "The Beatles" is found under B. */
 const sortName = (name) => name.replace(/^the /i, '');
 const words = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 const missing = (value) => (value === null ? Infinity : value);
 
-export function sortRecords(records, sort) {
-  // Records without a year, a cover or a rating go last.
+export function sortRecords(records, sort, totals = new Map()) {
+  // Records without a year, a cover, a rating or a play go last.
   const key = {
     color: (r) => missing(r.coverColor === null ? null : colorPosition(r.coverColor)),
     newest: (r) => -r.dateAdded,
@@ -82,6 +96,8 @@ export function sortRecords(records, sort) {
     year: (r) => missing(r.year),
     // Best first.
     rating: (r) => (r.rating ? -r.rating : Infinity),
+    mostPlayed: (r) => -(totals.get(r.id)?.count ?? 0),
+    recent: (r) => -(totals.get(r.id)?.last ?? -Infinity),
   }[sort];
   const compare = (a, b) => (typeof a === 'string' ? words.compare(a, b) : a < b ? -1 : a > b ? 1 : 0);
   return records.map((record) => ({ record, key: key(record) }))

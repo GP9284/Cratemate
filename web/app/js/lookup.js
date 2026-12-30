@@ -129,6 +129,7 @@ export function matchFrom(release) {
     catalogueNumber: known(info.find((i) => known(i['catalog-number']))?.['catalog-number']),
     barcode: release.barcode ?? '',
     format: formatName(media, release['release-group']?.['primary-type']),
+    discs: media.filter((medium) => /vinyl/i.test(medium.format ?? '')).length,
     isVinyl: media.some((medium) => /vinyl/i.test(medium.format ?? '')),
     detail: release.disambiguation ?? '',
   };
@@ -144,10 +145,14 @@ function formatName(media, type) {
 }
 
 /** What to fill in for a new record. */
-export function detailsFrom({ id, groupID, title, artist, year, label, catalogueNumber, format, barcode, detail }, scanned = '') {
+export function detailsFrom({ id, groupID, title, artist, year, label, catalogueNumber, format, discs, barcode, detail }, scanned = '') {
   // Other notes are about the sleeve or the pressing.
   const vinyl = /\bvinyl\b|splatter|marbled|picture disc|translucent/i.test(detail) ? detail[0].toUpperCase() + detail.slice(1) : '';
-  return { title, artist, year, label, catalogueNumber, format, barcode: barcode || scanned, vinyl, musicBrainzID: id, albumID: groupID };
+  return {
+    title, artist, year, label, catalogueNumber, format, barcode: barcode || scanned, vinyl, musicBrainzID: id, albumID: groupID,
+    // Left alone when nothing says how many there are.
+    ...(discs && { discs }),
+  };
 }
 
 /** Best first. When a pressing has no picture, the album's usual cover is nearly always the same. */

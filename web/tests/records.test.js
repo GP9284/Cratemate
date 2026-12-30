@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  applyDraft, canSave, cleanRecord, inkOn, isYearValid, mainColor, minimumName, newRecord, ratedAtLeast, ratingName, searchRecords, sortRecords,
+  applyDraft, canSave, cleanRecord, inkOn, isYearValid, mainColor, minimumName, newRecord, onlyShown, ratingName, searchRecords, sortRecords,
 } from '../app/js/records.js';
 
 const draft = (changes) => ({
@@ -98,9 +98,9 @@ test('sorting by rating puts the best first and unrated ones last', () => {
 
 test('a minimum rating leaves out lower and unrated records', () => {
   const records = [1, 3, 4, 5, null, undefined].map((rating) => record({ title: String(rating), rating }));
-  assert.deepEqual(titles(ratedAtLeast(records, 4)), ['4', '5']);
-  assert.deepEqual(titles(ratedAtLeast(records, 1)), ['1', '3', '4', '5']);
-  assert.equal(ratedAtLeast(records, 0), records);
+  assert.deepEqual(titles(onlyShown(records, 4)), ['4', '5']);
+  assert.deepEqual(titles(onlyShown(records, 1)), ['1', '3', '4', '5']);
+  assert.equal(onlyShown(records, 0), records);
 });
 
 test('a rating survives editing and backups, and nonsense is dropped', () => {
