@@ -165,6 +165,12 @@ dialog::backdrop { background: rgb(0 0 0 / 45%); }
 .plays p { font-weight: 700; }
 .solid { background: var(--on-record); color: var(--record); }
 .logged { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tracks h4 { margin-top: 12px; font-size: 17px; }
+.tracks ol { list-style: none; padding: 0; }
+.tracks li { display: flex; gap: 10px; padding: 4px 0; }
+.tracks .number { min-width: 2.2em; font-weight: 700; }
+.tracks .song { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.tracks > p { margin-top: 6px; }
 .sides { display: flex; flex-wrap: wrap; gap: 8px; }
 .side { background: var(--control); }
 .history { display: flex; flex-direction: column; gap: 6px; }

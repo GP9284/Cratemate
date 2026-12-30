@@ -1,5 +1,6 @@
 // The rules for records: what one holds, what can be saved, and how they're sorted.
 import { cleanDiscs } from './plays.js';
+import { cleanTracks, discsFor, parseTracks, tracksText } from './tracks.js';
 import { GRADES, parseAmount } from './value.js';
 
 const TEXT_FIELDS = ['artist', 'title', 'label', 'catalogueNumber', 'format', 'barcode', 'vinyl', 'notes'];
@@ -21,6 +22,12 @@ export function applyDraft(record, draft) {
   for (const field of TEXT_FIELDS) result[field] = draft[field].trim();
   result.year = draft.year.trim() === '' ? null : Number(draft.year);
   result.discs = cleanDiscs(draft.discs ?? record.discs);
+  // Only a listing that was typed over is replaced, so a looked-up one keeps its lengths.
+  if (draft.tracks !== undefined && draft.tracks.trim() !== tracksText(record.tracks).trim()) {
+    result.tracks = parseTracks(draft.tracks, record.tracks);
+    result.tracksGuessed = false;
+    result.discs = cleanDiscs(Math.max(result.discs, discsFor(result.tracks)));
+  }
   for (const field of CONDITIONS) result[field] = draft[field] ?? '';
 
   const value = parseAmount(draft.value ?? '');
@@ -50,7 +57,7 @@ export const shownName = (shown) => (shown === 'never' ? 'never played' : `rated
 export function newRecord() {
   return {
     id: crypto.randomUUID(), artist: '', title: '', year: null, label: '', catalogueNumber: '',
-    format: '', discs: 1, barcode: '', vinyl: '', notes: '', dateAdded: Date.now(),
+    format: '', discs: 1, tracks: null, tracksGuessed: false, barcode: '', vinyl: '', notes: '', dateAdded: Date.now(),
     vinylCondition: '', sleeveCondition: '', value: null, valueCurrency: null, valueDate: null, rating: null,
     musicBrainzID: null, albumID: null, coverID: null, coverColor: null, vinylID: null, isSample: false,
   };
@@ -71,6 +78,8 @@ export function cleanRecord(raw) {
   }
   if (RATINGS.includes(raw.rating)) record.rating = raw.rating;
   record.discs = cleanDiscs(raw.discs);
+  record.tracks = cleanTracks(raw.tracks);
+  record.tracksGuessed = raw.tracksGuessed === true;
   for (const id of ['musicBrainzID', 'albumID', 'coverID', 'vinylID']) if (typeof raw[id] === 'string') record[id] = raw[id];
   if (Number.isInteger(raw.coverColor)) record.coverColor = raw.coverColor & 0xffffff;
   return record;

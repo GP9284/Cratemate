@@ -191,7 +191,8 @@ async function pullOut(record, source) {
   try {
     await openRecord(record, source, {
       edit: (chosen, options) => openEditor(chosen, save, options), chooseVersion, remove, history,
-      rate: (chosen) => saveRecord(chosen),
+      // Songs can arrive after the record has been changed or deleted, which this mustn't undo.
+      keep: (chosen) => (records.includes(chosen) ? saveRecord(chosen) : undefined),
       // The library only needs drawing again if what's changed decides what's where.
       closed() {
         const isRatingUsed = sort === 'rating' || typeof shown === 'number' && shown > 0;

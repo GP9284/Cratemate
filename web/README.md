@@ -30,6 +30,12 @@ Tap a star on a record's screen to rate it, and tap the same star again to take 
 
 **Play history**, on a record or in Settings, is where plays are changed or deleted. Deleting a record keeps its plays. Backups include them.
 
+## Tracks
+
+A record's screen lists its songs under the side each is on. They come from MusicBrainz for the pressing chosen, the first time the record is opened, and are then kept. A record added by hand has **Find the track listing**, which uses a pressing of the same album and says so. The listing can be typed or put right in **Edit**, such as `A1. Dreams`.
+
+**Search images**, on a record's screen and by the vinyl in the edit form, opens a web search for pictures of it. A picture saved to Photos can then be added with **Choose photo**.
+
 ## Condition and value
 
 Each record can have a grade for its vinyl and sleeve, and a median value. The value is typed in: Discogs lists the median under Statistics on a record's page, but doesn't give it out to apps, so the editor has a button that searches Discogs for the record. The currency is chosen in Settings, under the **⋯** button. Each value keeps the currency it was entered in, and nothing is converted.
@@ -50,6 +56,8 @@ There's nothing to install or build. In this folder, `npm start` serves the app 
 - `app/vendor/`: copied from npm. [zxing-wasm](https://github.com/Sec-ant/zxing-wasm) reads barcodes (MIT). [Tesseract.js](https://github.com/naptha/tesseract.js) reads words (Apache 2.0), with its English data. Only the source map links were removed
 - `app/js/value.js`: condition grades, currencies and the Discogs search
 - `app/js/plays.js` and `app/js/play-log.js`: the rules for plays, and the screens for noting them
+- `app/js/tracks.js` and `app/js/track-list.js`: the songs on each side, and showing them
+- `app/js/swipe.js`: swiping right to go back
 - `app/sw.js`: lets the app open offline. New files need adding to its list
 - `tests/`: tests for the parts that don't need a browser
 

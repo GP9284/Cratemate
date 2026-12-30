@@ -5,19 +5,20 @@ import { playPanel } from './play-log.js';
 import { RATINGS, cssColor, inkOn, ratingName } from './records.js';
 import { loadPhoto } from './store.js';
 import { swipeBack } from './swipe.js';
+import { trackList } from './track-list.js';
 import { h, icon, openDialog } from './ui.js';
 import { conditionText, formatAmount } from './value.js';
-import { discBackground } from './vinyl.js';
+import { discBackground, pictureSearch } from './vinyl.js';
 
 /** The user's own rating. Tapping a star rates the record, and tapping it again takes the rating away. */
-function ratingStars(record, rate) {
+function ratingStars(record, keep) {
   const words = h('span', { role: 'status' });
   const stars = RATINGS.map((star) => h('button', { class: 'star', 'aria-label': ratingName(star), onclick: async () => {
     const before = record.rating ?? null;
     record.rating = before === star ? null : star;
     draw();
     try {
-      await rate(record);
+      await keep(record);
     } catch {
       record.rating = before;
       draw();
@@ -36,10 +37,10 @@ function ratingStars(record, rate) {
 }
 
 /**
- * `source` is from `pullFrom`. `edit(record, options)`, `chooseVersion(record)`, `remove(record)`, `rate(record)`
+ * `source` is from `pullFrom`. `edit(record, options)`, `chooseVersion(record)`, `remove(record)`, `keep(record)`
  * and `history` are the library's, and `closed` tells it the screen has gone.
  */
-export async function openRecord(record, source, { edit, chooseVersion, remove, rate, history, closed }) {
+export async function openRecord(record, source, { edit, chooseVersion, remove, keep, history, closed }) {
   await source?.lift();
   const color = colorOf(record), urls = [];
   let isClosed = false, isLeaving = false, isMoving = false;
@@ -109,10 +110,12 @@ export async function openRecord(record, source, { edit, chooseVersion, remove, 
     ['Barcode', record.barcode], ['Notes', record.notes],
   ].filter(([, value]) => value);
   const scroller = h('div', { class: 'scroller' }, album,
-    h('div', { class: 'row vinyl-buttons' }, vinylButton, addPicture),
+    h('div', { class: 'row vinyl-buttons' }, vinylButton, addPicture,
+      h('a', { class: 'outline pill', href: pictureSearch(record), target: '_blank', rel: 'noopener noreferrer' }, 'Search images')),
     h('h2', {}, record.title), h('p', { class: 'byline' }, byline(record)),
-    ratingStars(record, rate),
+    ratingStars(record, keep),
     playPanel(record, history),
+    trackList(record, keep),
     details.length > 0 && h('dl', {}, details.map(([name, value]) => h('div', { class: ['Median value', 'Notes', 'Vinyl'].includes(name) && 'across' }, h('dt', {}, name), h('dd', {}, value)))),
     h('div', { class: 'row' },
       record.albumID && h('button', { class: 'outline pill', onclick: () => chooseVersion(record, () => dialog.close()) }, 'Change version'),
