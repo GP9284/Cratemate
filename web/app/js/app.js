@@ -18,6 +18,8 @@ import { count, h, icon, openDialog } from './ui.js';
 import { CURRENCIES, chooseCurrency, chosenCurrency, currencyName, totalText } from './value.js';
 import { openVersions } from './versions.js';
 import { wallView } from './wall.js';
+import { openYearReview } from './year-screen.js';
+import { offeredYear, yearsOf } from './year.js';
 
 const main = document.querySelector('main');
 // The colours are for the bar at the top of the phone, in light and dark.
@@ -57,6 +59,7 @@ function show() {
   main.replaceChildren(...[
     search === null ? titleBar() : searchBar(),
     total && h('p', { class: 'total worth' }, total),
+    search === null && yearOffer(),
     search === null && importLine(),
     records.length > 0 && h('div', { class: 'modes', role: 'group', 'aria-label': 'Library view' },
       Object.entries(MODES).map(([value, { name }]) => pill(name, value === mode, () => {
@@ -70,6 +73,19 @@ function show() {
   ].filter(Boolean));
   main.querySelector('.sorts [aria-pressed=true]')?.scrollIntoView({ inline: 'center', block: 'nearest' });
   showRecords();
+}
+
+/** A December reminder that the year in review is there. Dismissing it lasts until next year. */
+function yearOffer() {
+  const year = offeredYear();
+  if (!year || localStorage.getItem('yearDismissed') === String(year) || !yearsOf(plays).includes(year)) return null;
+  const offer = h('div', { class: 'year-offer' },
+    h('button', { onclick: () => openYearReview({ plays, records }) }, `Your ${year} in records is ready`, icon('forward')),
+    h('button', { 'aria-label': 'Dismiss', onclick: () => {
+      localStorage.setItem('yearDismissed', year);
+      offer.remove();
+    } }, icon('close')));
+  return offer;
 }
 
 /** How the import is getting on, which also leads back to it. */
@@ -382,6 +398,10 @@ function openMenu() {
       dialog.close();
       openHistory({ history, changed: show });
     } }, 'Play history'),
+    plays.length > 0 && h('button', { class: 'wide outline', onclick: () => {
+      dialog.close();
+      openYearReview({ plays, records });
+    } }, 'Year in review'),
     h('button', { class: 'wide outline', onclick: () => {
       dialog.close();
       showDiscogs();

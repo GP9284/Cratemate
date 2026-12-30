@@ -46,6 +46,10 @@ A record's screen lists its songs under the side each is on. They come from Musi
 
 A sign-in button that sends you to Discogs and back would need a secret key kept on a server, which this app doesn't have.
 
+## Year in review
+
+**Year in review**, under the **⋯** button once a play has been noted, shows a year as cards to swipe through: totals, favourites, the longest run of days, what's new and what's waiting to be played. Any year with plays can be chosen, and a card can be shared as a picture. What anything is worth is never on one. In December the library offers it at the top.
+
 ## Condition and value
 
 Each record can have a grade for its vinyl and sleeve, and a median value. The value is typed in: Discogs lists the median under Statistics on a record's page, but doesn't give it out to apps, so the editor has a button that searches Discogs for the record. The currency is chosen in Settings, under the **⋯** button. Each value keeps the currency it was entered in, and nothing is converted.
@@ -68,6 +72,7 @@ There's nothing to install or build. In this folder, `npm start` serves the app 
 - `app/js/plays.js` and `app/js/play-log.js`: the rules for plays, and the screens for noting them
 - `app/js/tracks.js` and `app/js/track-list.js`: the songs on each side, and showing them
 - `app/js/swipe.js`: swiping right to go back
+- `app/js/year.js`, `year-card.js` and `year-screen.js`: what's in the year in review, drawing its cards, and showing them
 - `app/js/discogs.js`, `discogs-map.js` and `discogs-import.js`: asking Discogs, reading what it says, and importing
 - `app/js/discogs-screen.js` and `discogs-panel.js`: connecting an account, and a record's price
 - `app/sw.js`: lets the app open offline. New files need adding to its list

@@ -8,7 +8,7 @@ const FILES = [
   ...['app', 'backup', 'barcode', 'choose-words', 'circle-editor', 'corner-editor', 'corners', 'cover', 'cover-flow', 'crate', 'discogs', 'discogs-import', 'discogs-map', 'discogs-panel', 'discogs-screen', 'editor', 'find-disc', 'find-sleeve', 'finder',
     'flick', 'flick-browser', 'images', 'lookup', 'picture-field', 'play-log', 'plays', 'pull-out', 'read-words',
     'record-view', 'records', 'samples', 'scanner', 'store', 'swipe', 'track-list', 'tracks', 'ui',
-    'value', 'versions', 'vinyl', 'wall', 'wall-layout'].map((name) => `js/${name}.js`),
+    'value', 'versions', 'vinyl', 'wall', 'wall-layout', 'year', 'year-card', 'year-screen'].map((name) => `js/${name}.js`),
 ];
 
 self.addEventListener('install', (event) => {
