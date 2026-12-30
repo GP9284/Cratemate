@@ -4,6 +4,7 @@ import { discogsPanel } from './discogs-panel.js';
 import { imageURL, thumbURL } from './images.js';
 import { playPanel } from './play-log.js';
 import { RATINGS, cssColor, inkOn, ratingName } from './records.js';
+import { openShare } from './share-screen.js';
 import { loadPhoto } from './store.js';
 import { swipeBack } from './swipe.js';
 import { trackList } from './track-list.js';
@@ -113,7 +114,8 @@ export async function openRecord(record, source, { edit, chooseVersion, remove, 
   ].filter(([, value]) => value);
   const scroller = h('div', { class: 'scroller' }, album,
     h('div', { class: 'row vinyl-buttons' }, vinylButton, addPicture,
-      h('a', { class: 'outline pill', href: pictureSearch(record), target: '_blank', rel: 'noopener noreferrer' }, 'Search images')),
+      h('a', { class: 'outline pill', href: pictureSearch(record), target: '_blank', rel: 'noopener noreferrer' }, 'Search images'),
+      h('button', { class: 'outline pill', onclick: () => openShare(record) }, 'Share')),
     h('h2', {}, record.title), h('p', { class: 'byline' }, byline(record)),
     ratingStars(record, keep),
     playPanel(record, history),

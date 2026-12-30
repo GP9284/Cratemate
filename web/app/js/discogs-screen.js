@@ -1,6 +1,6 @@
-// Connecting a Discogs account, bringing its collection in, and taking it out again.
-import { importState, startImport, stopImport, watchImport } from './discogs-import.js';
-import { collectionCount, collectionValue, connect, discogsAccount, forgetDiscogs } from './discogs.js';
+// Connecting a Discogs account, bringing its collection in and keeping it up to date, and taking it out again.
+import { importState, resetImport, settleGone, startImport, stopImport, watchImport } from './discogs-import.js';
+import { bringBack, collectionCount, collectionValue, connect, discogsAccount, forgetDiscogs, lastSync } from './discogs.js';
 import { count, h, openDialog } from './ui.js';
 
 const DEVELOPERS = 'https://www.discogs.com/settings/developers';
@@ -99,7 +99,59 @@ export function openDiscogs({ library }) {
         ? `Import your collection? It has ${count(total, 'item')}. Only the vinyl comes in.`
         : `Your collection there has ${count(total, 'item')}.`;
     };
-    const start = h('button', { class: 'wide chosen-button', onclick: () => startImport({ username, library, changed: library.changed }) });
+    const sync = () => startImport({ username, library, changed: library.changed });
+    const start = h('button', { class: 'wide chosen-button', onclick: sync });
+    const when = h('p', { class: 'note' });
+    const gone = h('div', { class: 'gone' });
+    const back = h('button', { class: 'wide outline', hidden: true, onclick: () => {
+      bringBack();
+      sync();
+    } }, 'Bring back the ones deleted here');
+
+    async function loaded(ids) {
+      return (await Promise.all(ids.map((id) => library.load(id)))).filter(Boolean);
+    }
+
+    /** Kept as records of their own, so that they aren't asked about again. */
+    async function keep(ids) {
+      try {
+        for (const { discogsSaw, ...record } of await loaded(ids)) await library.save({ ...record, discogsInstanceID: null, fromDiscogs: false }, []);
+        await library.changed();
+        settleGone(ids);
+      } catch {
+        status.textContent = 'That couldn’t be saved. Try again.';
+      }
+    }
+
+    async function drop(ids, name) {
+      const what = ids.length === 1 ? `“${name}”? Its pictures are` : `these ${ids.length} records? Their pictures are`;
+      if (!confirm(`Delete ${what} deleted too. Your play history stays. This can’t be undone.`)) return;
+      try {
+        await library.remove(await loaded(ids));
+        settleGone(ids);
+      } catch {
+        status.textContent = 'They couldn’t be deleted. Try again.';
+      }
+    }
+
+    let listed = null;
+    /** Records that have left the collection. What happens to them is up to the user. */
+    function listGone(records) {
+      if (records === listed) return;
+      listed = records;
+      const ids = records.map((record) => record.id);
+      gone.replaceChildren(...(records.length ? [
+        h('h3', {}, 'No longer in your Discogs collection'),
+        h('p', {}, 'They’re still here. Keep them or delete them.'),
+        h('ul', {}, records.map(({ id, title, artist }) => h('li', {},
+          h('span', {}, h('b', {}, title), artist),
+          h('button', { class: 'outline pill', 'aria-label': `Keep ${title}`, onclick: () => keep([id]) }, 'Keep'),
+          h('button', { class: 'outline pill danger', 'aria-label': `Delete ${title}`, onclick: () => drop([id], title) }, 'Delete')))),
+        records.length > 1 ? h('div', { class: 'row' },
+          h('button', { class: 'wide outline', onclick: () => keep(ids) }, 'Keep all'),
+          h('button', { class: 'wide outline danger', onclick: () => drop(ids) }, 'Delete all')) : '',
+      ] : []));
+    }
     const leaving = h('div', { class: 'leaving-choice' });
     const disconnect = h('button', { class: 'wide outline', onclick: () => {
       if (!imported().length) return leave('Disconnected.');
@@ -123,14 +175,19 @@ export function openDiscogs({ library }) {
 
     function leave(message) {
       stopImport();
+      resetImport();
       forgetDiscogs();
       library.changed();
       askForToken(message);
     }
 
-    function follow({ isRunning, message }) {
+    function follow({ isRunning, message, gone: missing, leftOut }) {
+      const at = lastSync(username);
       start.hidden = isRunning;
-      start.textContent = imported().length ? 'Import new records' : 'Import my collection';
+      start.textContent = at || library.records().some((record) => record.discogsInstanceID) ? 'Sync now' : 'Import my collection';
+      when.textContent = at ? `Last synced ${new Date(at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}.` : '';
+      back.hidden = isRunning || !leftOut;
+      listGone(isRunning ? [] : missing);
       stop.hidden = !isRunning;
       status.textContent = message;
       remove.update(isChoosing);
@@ -139,7 +196,7 @@ export function openDiscogs({ library }) {
 
     fill(
       h('p', {}, `Connected as ${username}.`),
-      holds, start, stop, status, worth,
+      holds, start, when, stop, status, back, gone, worth,
       disconnect, leaving, remove,
     );
     follow(importState());

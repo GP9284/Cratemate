@@ -13,7 +13,7 @@ export function h(tag, props = {}, ...children) {
   return element;
 }
 
-const ICONS = {
+export const ICONS = {
   plus: 'M12 5v14M5 12h14', more: 'M5 12h.01M12 12h.01M19 12h.01', up: 'M5 15l7-7 7 7', down: 'M5 9l7 7 7-7', back: 'M15 5l-7 7 7 7', close: 'M6 6l12 12M18 6L6 18', forward: 'M9 5l7 7-7 7',
   star: 'M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1.1 5.8-5.3-2.9-5.3 2.9 1.1-5.8-4.3-4.1 5.9-.8z',
   search: 'M10.5 4.5a6 6 0 1 0 0 12a6 6 0 1 0 0-12M15 15l5 5', grid: 'M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z',
@@ -51,3 +51,20 @@ export function openDialog(className, label, content, { canClose = () => true, o
 }
 
 export const count = (number, word) => `${number} ${word}${number === 1 ? '' : 's'}`;
+
+/** Opens the share sheet for a picture, with `words` where they can go too. Saves it where there's no share sheet. */
+export async function sendPicture(file, words = '') {
+  if (navigator.canShare?.({ files: [file] })) {
+    const data = { files: [file] };
+    if (words && navigator.canShare({ ...data, text: words })) data.text = words;
+    try {
+      await navigator.share(data);
+    } catch (error) {
+      if (error.name !== 'AbortError') alert('The card couldn’t be shared. Try again.');
+    }
+    return;
+  }
+  const address = URL.createObjectURL(file);
+  h('a', { href: address, download: file.name }).click();
+  setTimeout(() => URL.revokeObjectURL(address), 60_000);
+}

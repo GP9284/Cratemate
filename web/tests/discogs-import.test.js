@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { coverFinder, importState, startImport, stopImport } from '../app/js/discogs-import.js';
-import { connect, discogsAccount, findRelease, marketPrice } from '../app/js/discogs.js';
+import { coverFinder, importState, settleGone, startImport, stopImport } from '../app/js/discogs-import.js';
+import { connect, discogsAccount, findRelease, lastSync, leaveOut, bringBack, marketPrice } from '../app/js/discogs.js';
 
 const saved = new Map();
 globalThis.localStorage = { getItem: (k) => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, v), removeItem: (k) => saved.delete(k) };
@@ -51,7 +51,7 @@ test('every page is imported, then the covers, and running again adds nothing', 
   assert.equal(importState().message, '3 records added.');
   assert.deepEqual([...library.records.values()].map((r) => r.coverID), ['c', 'c', 'c']);
   await run();
-  assert.equal(importState().message, '0 records added. 3 had been imported before.');
+  assert.equal(importState().message, 'Nothing new on Discogs.');
 });
 
 test('a stopped import says so, and the next one finishes it', async () => {
@@ -59,7 +59,7 @@ test('a stopped import says so, and the next one finishes it', async () => {
   const fetch = async () => answer({ pagination: { pages: 1, items: 2 }, releases: [entry(1), entry(2)] });
   const run = (getCover) => startImport({ username: 'tester', library, changed: () => {}, options: { fetch, wait }, getCover });
   await run(async () => { stopImport(); return null; });
-  assert.equal(importState().message, 'Stopped. 2 records added so far. Import again to carry on.');
+  assert.equal(importState().message, 'Stopped. 2 records added so far. Sync again to carry on.');
   assert.equal(importState().isRunning, false);
   await run(cover);
   assert.deepEqual([...library.records.values()].map((r) => r.coverID), ['c', 'c']);
@@ -88,4 +88,69 @@ test('Discogs is searched by barcode, then catalogue number, then name, until so
   const record = { artist: 'Band', title: 'Album', barcode: '123', catalogueNumber: 'X 1', year: null };
   assert.equal((await findRelease(record, { fetch, wait })).id, 7);
   assert.deepEqual(asked, ['barcode', 'catno', 'release_title']);
+});
+
+/** A collection that can be changed between syncs. */
+function collection(items) {
+  const shop = { items, total: null, isDown: false };
+  shop.fetch = async () => {
+    if (shop.isDown) return answer({}, 500);
+    return answer({ pagination: { pages: 1, items: shop.total ?? shop.items.length }, releases: shop.items });
+  };
+  shop.sync = (library) => startImport({ username: 'tester', library, changed: () => {}, options: { fetch: shop.fetch, wait }, getCover: cover });
+  return shop;
+}
+const renamed = (id, title) => ({ ...entry(id), basic_information: { ...entry(id).basic_information, title } });
+
+test('a sync adds what is new, updates what changed and keeps what was edited here', async () => {
+  const library = fakeLibrary(), shop = collection([entry(1), entry(2)]);
+  await shop.sync(library);
+  assert.ok(lastSync('tester'));
+  assert.equal(lastSync('someone else'), null);
+  const [first, second] = [...library.records.values()];
+  library.records.set(second.id, { ...second, title: 'My name for it', notes: 'Mine' });
+  shop.items = [renamed(1, 'New name'), renamed(2, 'Their name'), entry(3)];
+  await shop.sync(library);
+  assert.equal(importState().message, '1 record added. 1 record updated.');
+  assert.equal(library.records.get(first.id).title, 'New name');
+  assert.deepEqual([library.records.get(second.id).title, library.records.get(second.id).notes], ['My name for it', 'Mine']);
+  assert.equal(library.records.get(first.id).coverID, 'c');
+});
+
+test('what has left the collection is listed, not deleted', async () => {
+  const library = fakeLibrary(), shop = collection([entry(1), entry(2)]);
+  await shop.sync(library);
+  shop.items = [entry(1)];
+  await shop.sync(library);
+  assert.equal(library.records.size, 2);
+  assert.deepEqual(importState().gone, [{ id: 'discogs-2', title: 'Album 2', artist: 'Band' }]);
+  assert.equal(importState().message, '1 no longer in your collection there.');
+  settleGone(['discogs-2']);
+  assert.deepEqual(importState().gone, []);
+});
+
+test('a sync that fails or only half arrives removes nothing', async () => {
+  const library = fakeLibrary(), shop = collection([entry(1), entry(2)]);
+  await shop.sync(library);
+  shop.items = [entry(1)];
+  shop.total = 2;
+  await shop.sync(library);
+  assert.deepEqual(importState().gone, []);
+  assert.match(importState().message, /removals weren’t checked/);
+  shop.isDown = true;
+  await shop.sync(library);
+  assert.deepEqual(importState().gone, []);
+  assert.equal(library.records.size, 2);
+});
+
+test('what was deleted here stays deleted until asked back', async () => {
+  const library = fakeLibrary(), shop = collection([entry(1), entry(2)]);
+  await shop.sync(library);
+  library.records.delete('discogs-2');
+  leaveOut(2);
+  await shop.sync(library);
+  assert.deepEqual([library.records.size, importState().leftOut], [1, 1]);
+  bringBack();
+  await shop.sync(library);
+  assert.deepEqual([library.records.size, importState().leftOut], [2, 0]);
 });
