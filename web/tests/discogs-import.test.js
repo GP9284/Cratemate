@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { outOfCrate } from '../app/js/crate-list.js';
 import { coverFinder, importState, settleGone, startImport, stopImport } from '../app/js/discogs-import.js';
-import { connect, discogsAccount, findRelease, lastSync, leaveOut, bringBack, marketPrice } from '../app/js/discogs.js';
+import { planFolders } from '../app/js/discogs-map.js';
+import {
+  bringBack, chooseFolders, connect, discogsAccount, findRelease, folderChoice, lastSync, leaveOut, marketPrice, skipFolder,
+} from '../app/js/discogs.js';
+import { newRecord } from '../app/js/records.js';
 
 const saved = new Map();
 globalThis.localStorage = { getItem: (k) => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, v), removeItem: (k) => saved.delete(k) };
@@ -153,4 +158,98 @@ test('what was deleted here stays deleted until asked back', async () => {
   bringBack();
   await shop.sync(library);
   assert.deepEqual([library.records.size, importState().leftOut], [2, 0]);
+});
+
+const FOLDERS = [{ id: 0, name: 'All' }, { id: 1, name: 'Uncategorized' }, { id: 5, name: 'Jazz' }, { id: 6, name: 'Party' }];
+const filed = (id, folder) => ({ ...entry(id), folder_id: folder });
+const copy = (id, more = {}) => ({ ...newRecord(), id: `r${id}`, discogsInstanceID: id, ...more });
+const plan = ({ items, records, crates = [], folders = FOLDERS, ...more }) => planFolders({ folders, items, records, crates, username: 'tester', ...more });
+
+test('each folder becomes a crate, using one already made by that name', () => {
+  const mine = { id: 'mine', name: 'jazz', order: 0 };
+  const records = [copy(1), copy(2), copy(3, { crateIDs: ['mine'] }), copy(4)];
+  const { crates, move } = plan({ items: [filed(1, 5), filed(2, 6), filed(3, 1), filed(4, 5)], records, crates: [mine] });
+  assert.deepEqual(crates.map((crate) => [crate.name, crate.discogs.folder, crate.discogs.made]), [['jazz', 5, false], ['Party', 6, true]]);
+  assert.equal(mine.discogs, undefined);
+  const [jazz, party] = crates;
+  assert.deepEqual(records.map((record) => move(record).crateIDs), [[jazz.id], [party.id], ['mine'], [jazz.id]]);
+  // Nothing to do for one in no folder of its own.
+  assert.equal(move(records[2]), records[2]);
+});
+
+test('a record only moves when its folder changes there, so what was rearranged here stays', () => {
+  const jazz = { id: 'j', name: 'Jazz', order: 0, discogs: { user: 'tester', folder: 5, name: 'Jazz', made: true } };
+  // Taken out of its crate here, and put in another.
+  const record = copy(1, { discogsFolder: 5, crateIDs: ['other'] });
+  const same = plan({ items: [filed(1, 5)], records: [record], crates: [jazz] });
+  assert.equal(same.move(record), record);
+  assert.deepEqual(same.crates, []);
+  const moved = plan({ items: [filed(1, 6)], records: [record], crates: [jazz] });
+  assert.deepEqual(moved.move(record).crateIDs, ['other', moved.crates[0].id]);
+  assert.equal(moved.move(record).discogsFolder, 6);
+  // Not said which folder, so left alone.
+  const unsaid = copy(1, { discogsFolder: 5, crateIDs: ['j'] });
+  assert.equal(plan({ items: [entry(1)], records: [unsaid], crates: [jazz] }).move(unsaid), unsaid);
+  // Out of every folder there.
+  const out = plan({ items: [filed(1, 1)], records: [copy(1, { discogsFolder: 5, crateIDs: ['j', 'other'] })], crates: [jazz] });
+  const after = out.move(copy(1, { discogsFolder: 5, crateIDs: ['j', 'other'] }));
+  assert.deepEqual([after.crateIDs, after.discogsFolder], [['other'], null]);
+});
+
+test('a folder renamed there renames its crate, unless it was renamed here', () => {
+  const crate = (name) => ({ id: 'j', name, order: 0, discogs: { user: 'tester', folder: 5, name: 'Jazz', made: true } });
+  const folders = [{ id: 5, name: 'Modern jazz' }];
+  assert.equal(plan({ folders, items: [], records: [], crates: [crate('Jazz')] }).crates[0].name, 'Modern jazz');
+  const [kept] = plan({ folders, items: [], records: [], crates: [crate('My jazz')] }).crates;
+  assert.deepEqual([kept.name, kept.discogs.name], ['My jazz', 'Modern jazz']);
+  // Another account's folders are numbered on their own.
+  const theirs = { ...crate('Jazz'), discogs: { user: 'someone', folder: 5, name: 'Jazz', made: true } };
+  assert.equal(plan({ items: [filed(1, 5)], records: [copy(1)], crates: [theirs] }).crates[0].id === 'j', false);
+});
+
+test('a crate deleted here isn’t made again, and its records can follow it back', () => {
+  const jazz = { id: 'j', name: 'Jazz', order: 0, discogs: { user: 'tester', folder: 5, name: 'Jazz', made: true } };
+  const gone = outOfCrate(copy(1, { discogsFolder: 5, crateIDs: ['j', 'x'] }), jazz);
+  assert.deepEqual([gone.crateIDs, gone.discogsFolder], [['x'], null]);
+  const skipped = plan({ items: [filed(1, 5)], records: [gone], skipped: new Set([5]) });
+  assert.deepEqual(skipped.crates, []);
+  assert.equal(skipped.move(gone), gone);
+  assert.equal(plan({ items: [filed(1, 5)], records: [gone] }).crates[0].name, 'Jazz');
+});
+
+test('a sync makes crates from folders only when asked to', async () => {
+  const library = fakeLibrary(), crates = new Map();
+  library.crates = async () => [...crates.values()];
+  library.saveCrates = async (list) => list.forEach((crate) => crates.set(crate.id, crate));
+  let isDown = false;
+  const fetch = async (address) => {
+    if (new URL(address).pathname.endsWith('/folders')) return isDown ? answer({}, 404) : answer({ folders: FOLDERS });
+    return answer({ pagination: { pages: 1, items: 2 }, releases: [filed(1, 5), filed(2, 1)] });
+  };
+  const sync = () => startImport({ username: 'tester', library, changed: () => {}, options: { fetch, wait }, getCover: cover });
+  await sync();
+  assert.equal(crates.size, 0);
+  chooseFolders('tester', true);
+  assert.equal(folderChoice('someone').isOn, false);
+  isDown = true;
+  await sync();
+  assert.equal(importState().message, 'Nothing new on Discogs. Your folders couldn’t be read, so crates are as they were. Sync again.');
+  isDown = false;
+  await sync();
+  assert.equal(importState().message, '1 record sorted into crates.');
+  const [jazz] = crates.values();
+  assert.deepEqual([...library.records.values()].map((record) => record.crateIDs), [[jazz.id], []]);
+  await sync();
+  assert.equal(importState().message, 'Nothing new on Discogs.');
+  // Deleted here.
+  crates.delete(jazz.id);
+  skipFolder('tester', 5);
+  for (const record of library.records.values()) library.records.set(record.id, outOfCrate(record, jazz));
+  await sync();
+  assert.equal(crates.size, 0);
+  chooseFolders('tester', false);
+  chooseFolders('tester', true);
+  await sync();
+  assert.equal(crates.size, 1);
+  chooseFolders('tester', false);
 });

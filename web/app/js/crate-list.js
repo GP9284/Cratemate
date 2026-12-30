@@ -3,7 +3,13 @@
 /** A crate read from a file. Null if it isn't one. */
 export function cleanCrate(raw) {
   if (typeof raw?.id !== 'string' || !raw.id || typeof raw.name !== 'string' || !raw.name.trim()) return null;
-  return { id: raw.id, name: raw.name.trim(), order: Number.isFinite(raw.order) ? raw.order : 0 };
+  const crate = { id: raw.id, name: raw.name.trim(), order: Number.isFinite(raw.order) ? raw.order : 0 };
+  // The Discogs folder it follows, whose it is, what it was last called there, and whether a sync made the crate.
+  const link = raw.discogs;
+  if (typeof link?.user === 'string' && Number.isInteger(link.folder) && typeof link.name === 'string') {
+    crate.discogs = { user: link.user, folder: link.folder, name: link.name, made: link.made === true };
+  }
+  return crate;
 }
 
 export const inOrder = (crates) => [...crates].sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
@@ -21,6 +27,13 @@ export function movedUp(crates, id) {
 }
 
 export const isIn = (record, crateID) => Boolean(record.crateIDs?.includes(crateID));
+
+/** A record as it is once a crate is deleted. One that followed a Discogs folder into it can follow it back. */
+export function outOfCrate(record, crate) {
+  const result = { ...record, crateIDs: crateIDsWith(record, crate.id, false) };
+  if (crate.discogs && record.discogsFolder === crate.discogs.folder) result.discogsFolder = null;
+  return result;
+}
 
 /** The crates a record is in once it's put in or taken out of one. */
 export function crateIDsWith(record, crateID, wanted) {

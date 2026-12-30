@@ -1,12 +1,12 @@
 // The library screen, and what ties the others together.
 import { BackupError, makeBackup, readBackup } from './backup.js';
 import { coverFlowView } from './cover-flow.js';
-import { crateIDsWith, inOrder, isIn, movedUp, newCrate } from './crate-list.js';
+import { crateIDsWith, inOrder, isIn, movedUp, newCrate, outOfCrate } from './crate-list.js';
 import { openCrateRecords, openCrates, openShow } from './crate-screens.js';
 import { crateView } from './crate.js';
 import { importState, watchImport } from './discogs-import.js';
 import { openDiscogs } from './discogs-screen.js';
-import { discogsAccount, leaveOut } from './discogs.js';
+import { discogsAccount, leaveOut, skipFolder } from './discogs.js';
 import { openEditor } from './editor.js';
 import { openFinder } from './finder.js';
 import { detailsFrom, downloadCover } from './lookup.js';
@@ -132,6 +132,12 @@ const discogsLibrary = {
   all: allRecords,
   load: loadRecord,
   save: (record, pictures) => saveRecord(record, pictures),
+  crates: allCrates,
+  saveCrates,
+  async removeCrates(gone) {
+    for (const crate of gone) await deleteCrate(crate.id);
+    await reload();
+  },
   async remove(gone) {
     await deleteRecords(gone);
     await reload();
@@ -275,8 +281,10 @@ const shelves = {
   },
   async remove(crate) {
     await deleteCrate(crate.id);
+    // So that a sync doesn't make it again.
+    if (crate.discogs) skipFolder(crate.discogs.user, crate.discogs.folder);
     crates = crates.filter((each) => each.id !== crate.id);
-    for (const record of records) if (isIn(record, crate.id)) record.crateIDs = record.crateIDs.filter((id) => id !== crate.id);
+    for (const record of records) if (isIn(record, crate.id)) Object.assign(record, outOfCrate(record, crate));
   },
   async put(record, crate, wanted) {
     await setInCrate(record.id, crate.id, wanted);

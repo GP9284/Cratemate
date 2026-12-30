@@ -2,7 +2,7 @@
 import { bestRelease, detailsFromRelease, gradeFrom } from './discogs-map.js';
 
 const API = 'https://api.discogs.com';
-const KEY = 'discogs', LEFT_OUT = 'discogsLeftOut', SYNCED_AT = 'discogsSynced';
+const KEY = 'discogs', LEFT_OUT = 'discogsLeftOut', SYNCED_AT = 'discogsSynced', FOLDERS = 'discogsFolders';
 /** The currencies its marketplace can quote in. */
 const MARKET_CURRENCIES = ['USD', 'GBP', 'EUR', 'CAD', 'AUD', 'JPY', 'CHF', 'MXN', 'BRL', 'NZD', 'SEK', 'ZAR'];
 const UNREACHABLE = 'Discogs didn’t answer. Check your connection. If you’ve revoked the token, disconnect and connect again.';
@@ -38,6 +38,19 @@ function saved(key) {
 export const leftOut = () => new Set(saved(LEFT_OUT) ?? []);
 export const leaveOut = (instanceID) => localStorage.setItem(LEFT_OUT, JSON.stringify([...leftOut().add(instanceID)]));
 export const bringBack = () => localStorage.removeItem(LEFT_OUT);
+
+/** Whether an account's folders make crates, and the folders whose crates were deleted here. */
+export function folderChoice(username) {
+  const found = saved(FOLDERS);
+  return found?.username === username ? { isOn: found.isOn === true, skipped: new Set(found.skipped) } : { isOn: false, skipped: new Set() };
+}
+const rememberFolders = (username, isOn, skipped) => localStorage.setItem(FOLDERS, JSON.stringify({ username, isOn, skipped: [...skipped] }));
+/** Turning it on again brings back the crates deleted here. */
+export const chooseFolders = (username, isOn) => rememberFolders(username, isOn, isOn ? [] : folderChoice(username).skipped);
+export function skipFolder(username, folder) {
+  const { isOn, skipped } = folderChoice(username);
+  rememberFolders(username, isOn, skipped.add(folder));
+}
 
 /** When this account's collection was last brought up to date, or null. */
 export function lastSync(username) {
@@ -103,6 +116,9 @@ const userPath = (username) => `/users/${encodeURIComponent(username)}/collectio
 
 /** How many things are in the collection, vinyl or not. */
 export const collectionCount = async (username, options) => (await get(`${userPath(username)}/folders/0`, { tries: 1, ...options })).count;
+
+/** The collection's folders, as { id, name }. */
+export const collectionFolders = async (username, options) => (await get(`${userPath(username)}/folders`, options)).folders ?? [];
 
 /** A hundred of the collection, oldest first. Folder 0 holds everything. */
 export const collectionPage = (username, page, options) =>

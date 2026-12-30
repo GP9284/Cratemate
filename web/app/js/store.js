@@ -1,5 +1,5 @@
 // The library, kept in this browser's own database on this device.
-import { crateIDsWith } from './crate-list.js';
+import { crateIDsWith, outOfCrate } from './crate-list.js';
 import { photoPages } from './records.js';
 
 const NAME = 'cratemate';
@@ -65,12 +65,15 @@ export const saveCrates = (crates) => change((store) => { for (const crate of cr
 /** Its records stay. */
 export function deleteCrate(id) {
   return change((store) => {
-    store('crates').delete(id);
-    const all = store('records').getAll();
-    all.onsuccess = () => {
-      for (const record of all.result) {
-        if (record.crateIDs?.includes(id)) store('records').put({ ...record, crateIDs: crateIDsWith(record, id, false) });
-      }
+    const old = store('crates').get(id);
+    old.onsuccess = () => {
+      store('crates').delete(id);
+      const all = store('records').getAll();
+      all.onsuccess = () => {
+        for (const record of all.result) {
+          if (record.crateIDs?.includes(id)) store('records').put(outOfCrate(record, old.result ?? { id }));
+        }
+      };
     };
   });
 }
