@@ -191,6 +191,10 @@ export function sortRecords(records, sort, totals = new Map()) {
 }
 
 const channels = (color) => [color >> 16 & 255, color >> 8 & 255, color & 255];
+/** The sleeves in the icon, for records with no picture. The same record always gets the same one. */
+const SLEEVES = [0xeb6d50, 0xf4b242, 0x469b96, 0xf7ecd3, 0x29445d];
+export const plainColor = (record) => SLEEVES[[...record?.id ?? ''].reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % SLEEVES.length];
+
 export const cssColor = (color) => `rgb(${channels(color).join(' ')})`;
 
 /** The most common colour in an image, for sorting and tinting. `data` is RGBA. */

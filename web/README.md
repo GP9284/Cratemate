@@ -20,6 +20,10 @@ Barcodes, searches and the words read from a photo are sent to [MusicBrainz](htt
 
 Searching by photo reads the words on the sleeve or label. It doesn't recognise artwork, so a cover with no words on it won't be found.
 
+## The look
+
+The colours, the wooden crate, the lettered titles and the divider tabs that switch views all come from the app's icon. The tokens are at the top of `app/style.css`. Records with no picture get one of the icon's sleeve colours, and the header and crate stay the same in light and dark.
+
 ## Crates and filters
 
 Tap the **Library** title to choose what's shown: all your records or one of your crates, narrowed by genre, decade, format, rating or never played. These combine, work in all three views and with search, and are forgotten when the app closes.

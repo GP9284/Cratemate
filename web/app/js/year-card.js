@@ -1,17 +1,17 @@
 // Draws a card of the year in review as a picture, so what's on screen is exactly what gets shared.
-import { cssColor, inkOn } from './records.js';
+import { cssColor, inkOn, plainColor } from './records.js';
 
 export const WIDTH = 390, MARGIN = 28;
 export const CARD = { width: WIDTH, height: 693 };
 const GAP = 18, INSIDE = WIDTH - 2 * MARGIN;
-const PLAIN = 0x8a8f94;
+// The icon's colours.
 const COLORS = {
-  totals: 0x1f2a44, topArtist: 0x5a2a6b, topGenre: 0x1d5c4d, oneSided: 0xd8432f, busiestMonth: 0xf2b632,
-  streak: 0xef7a29, added: 0x2f8f9d, unplayed: 0xefe3d3,
+  totals: 0x29445d, topArtist: 0xbd4129, topGenre: 0x2b7470, oneSided: 0x5e3317, busiestMonth: 0xfdce4c,
+  streak: 0xf38b2c, added: 0x469b96, unplayed: 0xf7ecd3,
 };
 
 /** Behind the card, matching the cover where there's one record on it. */
-export const cardColor = (card) => COLORS[card.type] ?? card.played?.record?.coverColor ?? PLAIN;
+export const cardColor = (card) => COLORS[card.type] ?? card.played?.record?.coverColor ?? plainColor(card.played?.record);
 
 export const title = (size) => `800 ${size}px "Sofia Sans Condensed", sans-serif`;
 export const text = (size, weight = 700) => `${weight} ${size}px "Sofia Sans", sans-serif`;
@@ -50,6 +50,19 @@ export function paragraph(context, words, { font, height, most = 3, x = MARGIN, 
   };
 }
 
+/** The app's name, lettered as on its icon. */
+export function signature(context, words, x, y) {
+  context.save();
+  context.font = title(24);
+  context.lineJoin = 'round';
+  context.lineWidth = 7;
+  context.strokeStyle = '#1f3143';
+  context.strokeText(words, x, y);
+  context.fillStyle = '#f7ecd3';
+  context.fillText(words, x, y);
+  context.restore();
+}
+
 /** A square picture of a record, or its name on a plain colour when it has none. */
 function sleeve(context, played, picture, x, y, side) {
   const ink = context.fillStyle;
@@ -58,7 +71,7 @@ function sleeve(context, played, picture, x, y, side) {
     context.drawImage(picture, (picture.width - least) / 2, (picture.height - least) / 2, least, least, x, y, side, side);
     return;
   }
-  const color = played.record?.coverColor ?? PLAIN;
+  const color = played.record?.coverColor ?? plainColor(played.record);
   context.fillStyle = cssColor(color);
   context.fillRect(x, y, side, side);
   context.fillStyle = inkOn(color);
@@ -160,7 +173,6 @@ export function drawCard({ blocks, color, footer, pictures, scale = 3 }) {
     part.draw(y);
     y += part.height;
   });
-  context.font = text(15);
-  context.fillText(footer, MARGIN, bottom);
+  signature(context, footer, MARGIN, bottom - 6);
   return canvas;
 }

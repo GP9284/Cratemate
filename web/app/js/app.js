@@ -26,11 +26,10 @@ import { openYearReview } from './year-screen.js';
 import { offeredYear, yearsOf } from './year.js';
 
 const main = document.querySelector('main');
-// The colours are for the bar at the top of the phone, in light and dark.
 const MODES = {
-  crate: { name: 'Crate', view: crateView, colors: ['#d3e6e6', '#10363e'] },
-  coverFlow: { name: 'Cover flow', view: coverFlowView, colors: ['#fbeaf1', '#1f1024'] },
-  wall: { name: 'Wall', view: wallView, colors: ['#ffffff', '#17151b'] },
+  crate: { name: 'Crate', view: crateView },
+  coverFlow: { name: 'Cover flow', view: coverFlowView },
+  wall: { name: 'Wall', view: wallView },
 };
 const remembered = (key, choices, usual) => {
   const value = localStorage.getItem(key);
@@ -56,7 +55,6 @@ const pill = (name, isChosen, onclick) => h('button', { class: 'choice', 'aria-p
 
 function show() {
   document.documentElement.dataset.mode = mode;
-  document.querySelectorAll('meta[name=theme-color]').forEach((meta, i) => { meta.content = MODES[mode].colors[i]; });
   if (!records.length) search = null;
   filter = stillThere(filter);
   const crate = crates.find((each) => each.id === filter.crate);
@@ -66,17 +64,16 @@ function show() {
     'Tap Share, then Add to Home Screen, before adding records. Ones you add here in Safari won’t appear in the Home Screen app.');
   // Under the title, where it has the whole width.
   const total = search === null && totalText(here, chosenCurrency());
+  const tabs = records.length > 0 && h('div', { class: 'modes', role: 'group', 'aria-label': 'Library view' },
+    Object.entries(MODES).map(([value, { name }]) => pill(name, value === mode, () => {
+      mode = value;
+      localStorage.setItem('mode', mode);
+      show();
+    })));
   main.replaceChildren(...[
-    search === null ? titleBar(crate, here) : searchBar(),
-    total && h('p', { class: 'total worth' }, total),
+    h('div', { class: 'masthead' }, search === null ? titleBar(crate, here) : searchBar(), total && h('p', { class: 'total worth' }, total), tabs),
     search === null && yearOffer(),
     search === null && importLine(),
-    records.length > 0 && h('div', { class: 'modes', role: 'group', 'aria-label': 'Library view' },
-      Object.entries(MODES).map(([value, { name }]) => pill(name, value === mode, () => {
-        mode = value;
-        localStorage.setItem('mode', mode);
-        show();
-      }))),
     records.length > 0 && mode === 'wall' && wallControls(),
     hint,
     h('div', { class: 'results' }),
@@ -200,6 +197,7 @@ function showRecords() {
   const place = main.querySelector('.results');
   if (!records.length) {
     place.replaceChildren(h('div', { class: 'empty' },
+      h('img', { class: 'badge', src: 'icons/icon-512.png', alt: '' }),
       h('h2', {}, 'No records yet'), h('p', {}, 'Add the first one from your collection.'),
       h('button', { class: 'wide chosen-button', onclick: add }, 'Add a record'),
       h('button', { class: 'wide outline', onclick: showDiscogs }, 'Import from Discogs'),

@@ -3,7 +3,7 @@ import { byline, colorOf } from './cover.js';
 import { RATINGS, cssColor, inkOn, ratingName } from './records.js';
 import { ICONS } from './ui.js';
 import { formatAmount } from './value.js';
-import { MARGIN, WIDTH, paragraph, text, title } from './year-card.js';
+import { MARGIN, paragraph, signature, text, title, WIDTH } from './year-card.js';
 
 const INSIDE = WIDTH - 2 * MARGIN, SCALE = 3, STAR = 26;
 /** Very long notes would make a picture too tall to read. */
@@ -76,7 +76,7 @@ function madeUpCover(context, color) {
       square.rect(MARGIN, y, INSIDE, INSIDE);
       context.fillStyle = cssColor(color);
       lift(context, square);
-      for (const [size, paint] of [[0.255, '#1b1b1f'], [0.106, '#b4326b'], [0.028, '#ddd']]) {
+      for (const [size, paint] of [[0.255, '#1d2226'], [0.106, '#469b96'], [0.028, '#f7ecd3']]) {
         context.fillStyle = paint;
         context.beginPath();
         context.arc(WIDTH / 2, y + INSIDE / 2, INSIDE * size, 0, 2 * Math.PI);
@@ -141,7 +141,7 @@ export function drawShareCard({ content, color, picture, isDisc }) {
     content.rating && [14, stars(context, content.rating)],
     content.value && [14, paragraph(context, content.value, { font: text(19), height: 26 })],
     content.notes && [14, notes(context, content.notes)],
-    [22, paragraph(context, 'CrateMate', { font: text(15), height: 20 })],
+    [20, { height: 28, draw: (y) => signature(context, 'CrateMate', MARGIN, y) }],
   ].filter(Boolean);
   const height = Math.ceil(2 * MARGIN + parts.reduce((sum, [space, part]) => sum + space + part.height, 0));
   canvas.width = WIDTH * SCALE;

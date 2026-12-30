@@ -2,30 +2,42 @@
 @font-face { font-family: 'Sofia Sans'; font-weight: 700; font-display: swap; src: url('fonts/SofiaSans-Bold.woff2') format('woff2'); }
 @font-face { font-family: 'Sofia Sans Condensed'; font-weight: 800; font-display: swap; src: url('fonts/SofiaSansCondensed-ExtraBold.woff2') format('woff2'); }
 
+/* The colours, the wooden crate and the divider tabs are the app icon's. */
 :root {
   color-scheme: light dark;
-  --background: #d3e6e6;
-  --control: #b4d1d2;
-  --ink: #10363e;
+  /* These are the same in light and dark. */
+  --sun: linear-gradient(135deg, #fdce4c, #f38b2c);
+  --sunshine: #fdce4c;
+  --navy: #1f3143;
+  --cream: #f7ecd3;
+  --teal: #2b7470;
+  --coral: #bd4129;
+  --faves: #29445d;
+  --wood: #c3864e;
+  --wood-light: #d8a366;
+  --wood-line: #5e3317;
+  /* A navy edge round cream letters, as in the icon's name. */
+  --sticker: -3px 0 var(--navy), 3px 0 var(--navy), 0 -3px var(--navy), 0 3px var(--navy), -2px -2px var(--navy), 2px -2px var(--navy),
+    -2px 2px var(--navy), 2px 2px var(--navy), -2px 4px var(--navy), 2px 4px var(--navy), 0 5px var(--navy);
+  /* Cream paper, which turns navy in the dark. */
+  --background: #fbf4e2;
+  --control: #f1e4c4;
+  --ink: #1f3143;
   --danger: #a3231a;
-  --chosen: #2a1708;
-  --chosen-ink: #fffdf8;
-  /* The crate itself looks the same in light and dark. */
-  --wood: #dba765;
-  --wood-edge: #f0c78e;
-  --wood-ink: #2a1708;
-  --paper: #fffdf8;
+  --chosen: #29445d;
+  --chosen-ink: #fbf4e2;
   --title: 'Sofia Sans Condensed', sans-serif;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --background: #10363e; --control: #1d4a53; --ink: #fff; --danger: #ffb0a6; --chosen: #dba765; --chosen-ink: #2a1708; }
+  :root {
+    --sun: linear-gradient(135deg, #f4c04a, #e27e28); --sunshine: #f4c04a; --faves: #3f6385;
+    --background: #15232f; --control: #243a4e; --ink: #f7ecd3; --danger: #ffb4a2; --chosen: #fdce4c; --chosen-ink: #1f3143;
+  }
 }
-[data-mode=coverFlow] { --background: #fbeaf1; --control: #f1d0de; --ink: #2a1230; --chosen: #b4326b; --chosen-ink: #fff; }
-[data-mode=wall] { --background: #fff; --control: #e7e4ec; --ink: #17151b; --chosen: #17151b; --chosen-ink: #fff; }
-@media (prefers-color-scheme: dark) {
-  [data-mode=coverFlow] { --background: #1f1024; --control: #3b2340; --ink: #fff; --chosen: #f59bb6; --chosen-ink: #2a1230; }
-  [data-mode=wall] { --background: #17151b; --control: #33303a; --ink: #fff; --chosen: #fff; --chosen-ink: #17151b; }
-}
+/* The colour of the tab for the view that's showing. */
+[data-mode=crate] { --tab: var(--teal); }
+[data-mode=coverFlow] { --tab: var(--coral); }
+[data-mode=wall] { --tab: var(--faves); }
 
 * { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
@@ -43,7 +55,7 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 /* Buttons */
 .round { width: 44px; height: 44px; border-radius: 50%; background: var(--control); display: grid; place-items: center; flex: none; }
 .wide { flex: 1; min-height: 52px; padding: 8px 18px; border-radius: 26px; font-weight: 700; font-size: 18px; line-height: 1.15; display: flex; align-items: center; justify-content: center; text-align: center; }
-.wood-button { background: var(--wood-ink); color: var(--paper); }
+.wood-button { background: var(--navy); color: var(--cream); box-shadow: 0 0 0 3px var(--cream), 0 5px 0 3px rgb(0 0 0 / 25%); }
 .chosen-button { background: var(--chosen); color: var(--chosen-ink); }
 .outline { border: 2px solid currentColor; }
 .pill { min-height: 44px; padding: 0 18px; border-radius: 22px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; }
@@ -59,17 +71,38 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .file { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; font-size: 0; }
 
 /* Library */
-main { height: 100dvh; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top); }
+main { height: 100dvh; display: flex; flex-direction: column; }
+/* The top is the icon's sunshine, with the views as divider tabs standing on its edge. */
+.masthead { flex: none; margin-bottom: 8px; padding-top: env(safe-area-inset-top); background: var(--sun); color: var(--navy); border-bottom: 5px solid var(--tab, var(--navy)); }
+.masthead .top { padding-block: 6px 4px; }
+.masthead :focus-visible { outline-color: var(--navy); }
+.masthead .round { background: var(--cream); color: var(--navy); border: 2px solid var(--navy); box-shadow: 0 3px 0 rgb(31 49 67 / 30%); }
+.masthead .search { background: var(--cream); border: 2px solid var(--navy); color: var(--navy); }
+.masthead h1 { color: var(--cream); text-shadow: var(--sticker); }
+.masthead .top p { margin-top: 2px; line-height: 1.25; }
+.masthead .shelf { text-shadow: inherit; }
+/* No padding below, or the top of a cut-off third line would show in it. */
+.masthead .shelf span { margin: -3px -4px; padding: 0 4px; line-height: 1.2; }
+.masthead .shelf svg { color: var(--navy); }
 .top { display: flex; align-items: center; gap: 8px; padding: 10px max(20px, env(safe-area-inset-right)) 10px max(20px, env(safe-area-inset-left)); }
 .top div { margin-right: auto; }
 .top p { font-weight: 700; font-size: 16px; }
 .hint { margin: 0 20px 8px; padding: 10px 14px; border-radius: 14px; background: var(--control); font-size: 15px; }
-.empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 20px; text-align: center; }
-.empty .wide { flex: none; }
+.empty { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 20px; text-align: center; }
+/* In the middle when there's room, and scrolled when there isn't. */
+.empty > :first-child { margin-top: auto; }
+.empty > :last-child { margin-bottom: auto; }
+.empty > * { flex: none; }
+.badge { width: min(176px, 26vh); height: auto; aspect-ratio: 1; border-radius: 22.4%; box-shadow: 0 8px 20px rgb(31 49 67 / 35%); }
 
-.modes, .wall-controls { display: flex; margin: 0 20px 8px; }
-.modes { border-radius: 22px; background: var(--control); }
-.modes .choice { flex: 1; padding: 0 6px; }
+.wall-controls { display: flex; margin: 0 20px 8px; }
+.modes { display: flex; align-items: flex-end; gap: 5px; margin: 0 14px; }
+.modes .choice { flex: 1; padding: 0 6px; border-radius: 16px 16px 0 0; border: 2px solid var(--navy); border-bottom: 0; background: var(--own); color: #fbf4e2; box-shadow: inset 0 -9px 9px -6px rgb(0 0 0 / 45%); }
+.modes .choice:nth-child(1) { --own: var(--teal); }
+.modes .choice:nth-child(2) { --own: var(--coral); }
+.modes .choice:nth-child(3) { --own: var(--faves); }
+/* The tab for what's showing is pulled up, and runs into the edge below. */
+.modes .choice[aria-pressed=true] { min-height: 50px; font-size: 18px; background: var(--own); color: #fbf4e2; box-shadow: none; }
 .choice { min-height: 44px; padding: 0 13px; border-radius: 22px; font-weight: 700; font-size: 16px; white-space: nowrap; }
 .choice[aria-pressed=true] { background: var(--chosen); color: var(--chosen-ink); }
 .wall-controls { gap: 8px; }
@@ -79,7 +112,8 @@ main { height: 100dvh; display: flex; flex-direction: column; padding-top: env(s
 .results { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .total { padding: 0 20px 6px; font-weight: 700; font-size: 16px; }
 .worth { margin-top: -6px; padding-bottom: 10px; }
-.no-matches { justify-content: flex-start; }
+.masthead .worth { margin-top: -8px; }
+.no-matches > :first-child { margin-top: 0; }
 .filtered { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 0; }
 
 /* Crate */
@@ -90,12 +124,20 @@ main { height: 100dvh; display: flex; flex-direction: column; padding-top: env(s
 .stage { flex: 1; min-height: 0; position: relative; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
 .stage:focus-visible { outline-offset: -4px; }
 .sleeve { position: absolute; top: 0; transform-origin: top; box-shadow: 0 -3px 14px rgb(0 0 0 / 35%); will-change: transform; }
-.plain { background-image: radial-gradient(circle, #ddd 0 4%, #b4326b 4% 15%, #1b1b1f 15% 36%, transparent 36.5%) !important; }
+.plain { background-image: radial-gradient(circle, #f7ecd3 0 4%, #469b96 4% 15%, #1d2226 15% 36%, transparent 36.5%) !important; }
 .crate-front {
   position: relative; z-index: 1; display: flex; flex-direction: column; gap: 18px;
-  padding: 34px max(20px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
-  border-top: 7px solid var(--wood-edge); box-shadow: 0 -6px 18px rgb(0 0 0 / 35%); color: var(--wood-ink);
-  background: var(--wood) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M0 19C35 2 65 36 100 19M0 50C35 70 65 30 100 50M0 85C35 70 65 100 100 85' fill='none' stroke='%23c48f4c' stroke-width='2' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") 0 0 / 100% 100%;
+  padding: 42px max(20px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+  border-top: 3px solid var(--wood-line); box-shadow: 0 -6px 18px rgb(0 0 0 / 30%);
+  /* Two slats with a gap between, nailed at the ends. */
+  background:
+    radial-gradient(circle, var(--wood-line) 0 4px, transparent 4.5px) left 5px top 3px / 12px 12px no-repeat,
+    radial-gradient(circle, var(--wood-line) 0 4px, transparent 4.5px) right 5px top 3px / 12px 12px no-repeat,
+    radial-gradient(circle, var(--wood-line) 0 4px, transparent 4.5px) left 5px top 36px / 12px 12px no-repeat,
+    radial-gradient(circle, var(--wood-line) 0 4px, transparent 4.5px) right 5px top 36px / 12px 12px no-repeat,
+    linear-gradient(var(--wood-light) 0 2px, transparent 2px 17px, var(--wood-line) 17px 20px, #2f1a0b 20px 27px, var(--wood-line) 27px 30px, var(--wood-light) 30px 32px, transparent 32px),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M0 19C35 2 65 36 100 19M0 50C35 70 65 30 100 50M0 85C35 70 65 100 100 85' fill='none' stroke='%23ad6e3e' stroke-width='2' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") 0 0 / 100% 100%,
+    var(--wood);
 }
 .crate-buttons { display: flex; gap: 10px; }
 .crate-buttons .round, .crate-buttons .wide { height: 56px; border-radius: 28px; }
@@ -141,6 +183,19 @@ dialog::backdrop { background: rgb(0 0 0 / 45%); }
 .bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 20px; }
 .scroller { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 8px 20px max(24px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 16px; }
 .scroller > * { flex: none; width: 100%; max-width: 560px; margin-inline: auto; }
+
+/* The same sunshine heads the sheets, and the screens for filling things in. */
+.sheet > h2:first-child, .sheet > .sheet-head:first-child {
+  margin: -22px -20px 0; padding: 18px 20px 14px; background: var(--sun); border-bottom: 5px solid var(--navy); color: var(--navy);
+}
+.sheet > h2:first-child, .sheet-head:first-child h2, .editor .bar h2, .finder .bar h2 { color: var(--cream); text-shadow: var(--sticker); }
+.sheet > .sheet-head:first-child .text-button { color: var(--navy); }
+.sheet > :first-child :focus-visible { outline-color: var(--navy); }
+.screen:is(.editor, .finder, .crates, .choosing, .share) { padding-top: 0; }
+.screen:is(.editor, .finder, .crates, .choosing, .share) > header.bar { padding-top: calc(env(safe-area-inset-top) + 10px); background: var(--sun); border-bottom: 5px solid var(--navy); color: var(--navy); }
+.screen:is(.editor, .finder, .crates, .choosing, .share) > header.bar :focus-visible { outline-color: var(--navy); }
+.screen:is(.editor, .finder, .crates, .choosing, .share) > header.bar .outline { background: var(--cream); color: var(--navy); border-color: var(--navy); }
+.screen:is(.editor, .finder, .crates, .choosing, .share) > .scroller { padding-top: 16px; }
 
 /* Record */
 /* The cover travels from the library, so only what's around it fades in. */
@@ -317,7 +372,7 @@ a.pill { color: inherit; text-decoration: none; }
 .turner { display: flex; align-items: center; font-weight: 700; font-size: 16px; font-variant-numeric: tabular-nums; }
 .step { width: 44px; height: 44px; display: grid; place-items: center; }
 .step svg { width: 22px; }
-.year-offer { display: flex; align-items: center; margin: 0 20px 8px; border-radius: 14px; background: #1f2a44; color: #fff; }
+.year-offer { display: flex; align-items: center; margin: 0 20px 8px; border-radius: 14px; background: var(--faves); color: var(--cream); }
 .year-offer button { min-height: 48px; font-weight: 700; font-size: 16px; }
 .year-offer button:first-child { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 8px 10px 16px; text-align: left; }
 .year-offer button:last-child { width: 44px; display: grid; place-items: center; }
@@ -377,6 +432,13 @@ a.pill { color: inherit; text-decoration: none; }
 .filters .field { min-width: 0; }
 .show .row { justify-content: flex-start; }
 .show .pill[aria-pressed=true] { background: var(--chosen); color: var(--chosen-ink); border-color: var(--chosen); }
+/* A crate is a divider, so its button is a tab in one of the icon's colours. */
+.show [data-crate] { --own: var(--teal); border-color: var(--ink); border-radius: 15px 15px 7px 7px; box-shadow: inset 0 7px 0 var(--own); }
+.show [data-crate]:nth-child(3n) { --own: var(--coral); }
+.show [data-crate]:nth-child(3n+1) { --own: var(--faves); }
+.show [data-crate='']:nth-child(n) { --own: var(--sunshine); }
+.show .pill[data-crate][aria-pressed=true] { background: var(--own); color: #fbf4e2; border-color: var(--ink); box-shadow: none; }
+.show .pill[data-crate=''][aria-pressed=true] { color: var(--navy); }
 .never[aria-pressed=false] svg, .crates-panel [aria-pressed=false] svg { display: none; }
 /* At the top of the screen, clear of the keyboard. */
 .sheet.naming { margin: 0 auto auto; border-radius: 0 0 24px 24px; padding-top: calc(env(safe-area-inset-top) + 22px); }
@@ -386,6 +448,9 @@ a.pill { color: inherit; text-decoration: none; }
 /* Crates */
 .crate-list, .ticks { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .crate-list li { display: flex; align-items: center; gap: 6px; }
+.crate-list li::before { content: ''; flex: none; width: 14px; height: 46px; margin-right: 6px; border: 2px solid var(--ink); border-radius: 7px 7px 2px 2px; background: var(--teal); }
+.crate-list li:nth-child(3n+2)::before { background: var(--coral); }
+.crate-list li:nth-child(3n)::before { background: var(--faves); }
 .crate-list li span { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
 .crate-list strong { font: 800 24px/1.15 var(--title); }
 .crates footer, .choosing footer { padding-bottom: max(10px, env(safe-area-inset-bottom)); }
