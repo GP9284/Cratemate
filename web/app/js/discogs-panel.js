@@ -1,7 +1,7 @@
 // What Discogs says about a record, on its screen.
-import { discogsAccount, marketPrice } from './discogs.js';
+import { discogsAccount, findRelease, marketPrice } from './discogs.js';
 import { h } from './ui.js';
-import { GRADES, chosenCurrency, formatAmount } from './value.js';
+import { GRADES, chosenCurrency, discogsSearch, formatAmount } from './value.js';
 
 /** Such as "3 for sale, from £18.00." */
 export function priceText({ isSuggested, count: forSale, value, currency }, condition) {
@@ -10,18 +10,52 @@ export function priceText({ isSuggested, count: forSale, value, currency }, cond
   return `${forSale} for sale, from ${formatAmount(value, currency)}.`;
 }
 
-/** Null for a record that didn't come from Discogs. Prices are looked up afresh each time, and never saved. */
-export function discogsPanel(record) {
-  if (!record.discogsID) return null;
-  const price = h('p', { role: 'status' });
-  if (discogsAccount()) {
-    price.textContent = 'Getting the price…';
-    marketPrice(record, chosenCurrency()).then(
-      (found) => { price.textContent = priceText(found, record.vinylCondition); },
-      () => { price.textContent = 'The price couldn’t be loaded.'; });
+/** What's been matched while the app is open, so each record is only searched for once. */
+const matches = new Map();
+
+async function releaseFor(record) {
+  if (record.discogsID) return { id: record.discogsID };
+  const { id, barcode, catalogueNumber, artist, title, year } = record;
+  const key = JSON.stringify([id, barcode, catalogueNumber, artist, title, year]);
+  if (!matches.has(key)) {
+    matches.set(key, findRelease(record).catch((error) => {
+      matches.delete(key);
+      throw error;
+    }));
   }
-  return h('div', { class: 'on-discogs' },
-    h('h3', {}, 'On Discogs'), price,
-    h('a', { class: 'outline pill', href: `https://www.discogs.com/release/${record.discogsID}`, target: '_blank', rel: 'noopener noreferrer' }, 'View on Discogs'),
-    h('p', {}, 'Data provided by Discogs.'));
+  return matches.get(key);
+}
+
+const releasePage = (id) => `https://www.discogs.com/release/${id}`;
+
+/**
+ * Prices are looked up afresh each time, and never saved. A record that didn't come from Discogs is matched
+ * to a release there, and says which, as it may be another pressing.
+ */
+export function discogsPanel(record) {
+  const price = h('p', { role: 'status' }), match = h('p');
+  const link = h('a', {
+    class: 'outline pill', href: record.discogsID ? releasePage(record.discogsID) : discogsSearch(record), target: '_blank', rel: 'noopener noreferrer',
+  }, 'View on Discogs');
+  const isConnected = Boolean(discogsAccount());
+
+  async function show() {
+    const release = await releaseFor(record);
+    if (!release) {
+      price.textContent = 'No match found on Discogs.';
+      return;
+    }
+    link.href = releasePage(release.id);
+    match.textContent = release.about ? `Matched to ${release.about}. Check it’s your pressing.` : '';
+    const goesFor = await marketPrice({ discogsID: release.id, vinylCondition: record.vinylCondition }, chosenCurrency());
+    price.textContent = priceText(goesFor, record.vinylCondition);
+  }
+
+  if (isConnected) {
+    price.textContent = 'Getting the price…';
+    show().catch(() => { price.textContent = 'The price couldn’t be loaded.'; });
+  } else {
+    price.textContent = 'Connect Discogs under ⋯ to see what it goes for.';
+  }
+  return h('div', { class: 'on-discogs' }, h('h3', {}, 'On Discogs'), price, match, link, isConnected && h('p', {}, 'Data provided by Discogs.'));
 }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { coverFinder, importState, startImport, stopImport } from '../app/js/discogs-import.js';
-import { connect, discogsAccount, marketPrice } from '../app/js/discogs.js';
+import { connect, discogsAccount, findRelease, marketPrice } from '../app/js/discogs.js';
 
 const saved = new Map();
 globalThis.localStorage = { getItem: (k) => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, v), removeItem: (k) => saved.delete(k) };
@@ -76,4 +76,16 @@ test('after three pictures fail, Discogs is not asked for more', async () => {
   for (let i = 0; i < 5; i++) assert.equal(await find({ artist: 'A', title: 'B', catalogueNumber: '' }, 'https://i.discogs.com/x.jpg', new AbortController().signal), null);
   assert.equal(asked.filter((host) => host === 'i.discogs.com').length, 3);
   assert.equal(asked.filter((host) => host === 'musicbrainz.org').length, 5);
+});
+
+test('Discogs is searched by barcode, then catalogue number, then name, until something fits', async () => {
+  const asked = [];
+  const fetch = async (address) => {
+    const query = new URL(address).searchParams;
+    asked.push(['barcode', 'catno', 'release_title'].find((name) => query.has(name)));
+    return answer({ results: query.has('barcode') || query.has('catno') ? [] : [{ id: 7, title: 'Band - Album' }] });
+  };
+  const record = { artist: 'Band', title: 'Album', barcode: '123', catalogueNumber: 'X 1', year: null };
+  assert.equal((await findRelease(record, { fetch, wait })).id, 7);
+  assert.deepEqual(asked, ['barcode', 'catno', 'release_title']);
 });

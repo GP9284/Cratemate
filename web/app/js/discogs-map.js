@@ -137,3 +137,23 @@ export function planImport(items, records) {
   }
   return plan;
 }
+
+/**
+ * Which search result is most likely this record, as { id, about }. Null if none will do. A barcode is
+ * trusted, but found by name the title must match. The catalogue number, then the year, settle which.
+ */
+export function bestRelease(results, record, { isByBarcode = false } = {}) {
+  const fits = results.filter((result) => {
+    // Written "Artist - Title", with a star or a number after some names.
+    const [artist, ...rest] = String(result.title ?? '').split(' - ');
+    const found = plain(plainName(artist.replace(/\*/g, ''))), wanted = plain(record.artist);
+    return isByBarcode || plain(rest.join(' - ')) === plain(record.title) && (found.startsWith(wanted) || wanted.startsWith(found));
+  });
+  const score = (result) => (record.catalogueNumber && plain(result.catno ?? '') === plain(record.catalogueNumber) ? 2 : 0)
+    + (record.year && Number(result.year) === record.year ? 1 : 0);
+  const [best] = fits.map((result, i) => ({ result, i })).sort((a, b) => score(b.result) - score(a.result) || a.i - b.i);
+  if (!best) return null;
+  const { id, label, catno, year, country } = best.result;
+  // Discogs writes "none" where there's no catalogue number.
+  return { id, about: [plainName(label?.[0]), catno?.toLowerCase() !== 'none' && catno, year, country].filter(Boolean).join(', ') };
+}

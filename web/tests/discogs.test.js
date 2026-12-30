@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { artistName, coverAddress, detailsFromRelease, gradeFrom, isVinyl, planImport, recordFrom } from '../app/js/discogs-map.js';
+import { artistName, bestRelease, coverAddress, detailsFromRelease, gradeFrom, isVinyl, planImport, recordFrom } from '../app/js/discogs-map.js';
 import { cleanRecord, newRecord } from '../app/js/records.js';
 
 const item = {
@@ -88,4 +88,16 @@ test('the Discogs details survive a backup', () => {
 test('a medley’s songs are listed', () => {
   const { tracks } = detailsFromRelease({ tracklist: [{ type_: 'index', title: 'Medley', position: '', sub_tracks: [{ type_: 'track', position: 'B1a', title: 'One' }] }] });
   assert.deepEqual(tracks.map((track) => track.title), ['One']);
+});
+
+test('a record not from Discogs is matched by name, then catalogue number and year', () => {
+  const record = { ...newRecord(), artist: 'Fleetwood Mac', title: 'Rumours', catalogueNumber: 'K56344', year: 1977 };
+  const result = (id, title, extra = {}) => ({ id, title, ...extra });
+  const results = [
+    result(1, 'Fleetwood Mac - Rumours Live'), result(2, 'Other Band - Rumours'), result(3, 'Fleetwood Mac - Rumours', { year: '2011' }),
+    result(4, 'Fleetwood Mac (2)* - Rumours', { year: '1977', catno: 'K 56344', label: ['Warner Bros. Records'], country: 'UK' }),
+  ];
+  assert.deepEqual(bestRelease(results, record), { id: 4, about: 'Warner Bros. Records, K 56344, 1977, UK' });
+  assert.equal(bestRelease(results.slice(0, 2), record), null);
+  assert.equal(bestRelease(results.slice(0, 2), record, { isByBarcode: true }).id, 1);
 });

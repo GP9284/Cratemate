@@ -42,6 +42,8 @@ A record's screen lists its songs under the side each is on. They come from Musi
 
 **Import my collection** brings in the vinyl, with its grades, notes, rating, genres, the date it was added and its cover. A record already added by hand is matched rather than added twice, and keeps what was typed. Importing again only adds what's new. A record's screen then shows what Discogs suggests or what copies are for sale at, and takes its songs from the same pressing. Prices aren't saved, as Discogs doesn't allow old ones to be shown.
 
+A record added by hand shows the same price and **View on Discogs**. It's matched by barcode, then catalogue number, then artist and title, and says which pressing it was matched to, as that may not be the one on the shelf. Without a connection to Discogs, **View on Discogs** searches the website instead.
+
 **Disconnect** keeps the imported records or removes them. Records added by hand, and the play history, always stay.
 
 A sign-in button that sends you to Discogs and back would need a secret key kept on a server, which this app doesn't have.
