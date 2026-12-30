@@ -1,5 +1,6 @@
 // Shows a record's card and what can go on it, before sending it.
 import { colorOf } from './cover.js';
+import { photoPages } from './records.js';
 import { loadPhoto } from './store.js';
 import { swipeBack } from './swipe.js';
 import { h, icon, openDialog, sendPicture } from './ui.js';
@@ -8,7 +9,8 @@ import { loadFonts } from './year-card.js';
 
 export function openShare(record) {
   const chosen = new Set(), pictures = new Map();
-  let isDisc = !record.coverID && Boolean(record.vinylID);
+  const pages = photoPages(record);
+  let shown = pages[0];
   let file = null, link = '', address = '', drawing = 0;
 
   const preview = h('img', { class: 'share-preview', alt: '', hidden: true });
@@ -19,19 +21,19 @@ export function openShare(record) {
     flip(event.currentTarget);
     draw();
   } }, label);
-  const both = record.coverID && record.vinylID && h('div', { class: 'row', role: 'group', 'aria-label': 'Picture' });
-  if (both) {
-    const buttons = ['Cover', 'Vinyl'].map((label, i) => toggle(label, i === 0, () => {
-      isDisc = i === 1;
+  const which = pages.length > 1 && h('div', { class: 'row', role: 'group', 'aria-label': 'Picture' });
+  if (which) {
+    const buttons = pages.map((page, i) => toggle(page.side === 'front' ? 'Cover' : page.title.replace(/, (\d+) of \d+/, ' $1'), i === 0, () => {
+      shown = page;
       buttons.forEach((button, j) => button.setAttribute('aria-pressed', String(i === j)));
     }));
-    both.append(...buttons);
+    which.append(...buttons);
   }
   const choices = shareChoices(record);
 
   const dialog = openDialog('screen share', 'Share record', [
     h('header', { class: 'bar' }, h('button', { class: 'outline pill', onclick: () => dialog.close() }, icon('back'), 'Back to record')),
-    h('div', { class: 'scroller' }, preview, problem, both,
+    h('div', { class: 'scroller' }, preview, problem, which,
       choices.length > 0 && h('div', { class: 'include' }, h('h3', {}, 'Include'),
         h('div', { class: 'row', role: 'group', 'aria-label': 'Include' }, choices.map(([name, label]) => toggle(label, false, (button) => {
           const isOn = !chosen.delete(name);
@@ -67,10 +69,10 @@ export function openShare(record) {
     send.disabled = true;
     problem.textContent = '';
     const content = shareContent(record, chosen);
-    const loaded = await picture(isDisc ? record.vinylID : record.coverID);
+    const loaded = await picture(shown?.id);
     await loadFonts();
     if (current !== drawing) return;
-    const canvas = drawShareCard({ content, color: colorOf(record), picture: loaded, isDisc: isDisc && Boolean(loaded) });
+    const canvas = drawShareCard({ content, color: colorOf(record), picture: loaded, isDisc: shown?.side === 'vinyl' && Boolean(loaded) });
     // Made ahead of time, as iPhones only allow sharing straight after a tap.
     const blob = await new Promise((done) => { canvas.toBlob(done, 'image/jpeg', 0.92); });
     canvas.width = canvas.height = 0;

@@ -52,6 +52,11 @@ export async function makeCover(photo, corners) {
   return coverFrom(canvasFrom(flatten(pixels(photo), corners, SLEEVE_PIXELS)));
 }
 
+/** Cuts out something that needn't be square, such as a gatefold. */
+export async function makeWhole(photo, corners) {
+  return coverFrom(canvasFrom(flatten(pixels(photo), corners, PHOTO_PIXELS, { keepShape: true })));
+}
+
 /** Where the disc is, as { x, y, r }: fractions of the photo's width, height and width. */
 export function guessDisc(photo) {
   const { width, height } = photo;

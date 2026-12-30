@@ -42,6 +42,23 @@ test('a damaged photo still brings back the details', async () => {
   assert.equal(saved[0].record.vinylID, 'v1');
 });
 
+test('the back and each inside photo come back, in order', async () => {
+  const gatefold = { ...records[1], backID: 'b1', insideIDs: ['i1', 'i2'] };
+  const pictureOf = async (id) => ({ photo: new TextEncoder().encode(`photo of ${id}`).buffer, thumb });
+  const { saved } = await read(await makeBackup([gatefold], pictureOf));
+  assert.deepEqual(saved[0].record, gatefold);
+  assert.deepEqual(saved[0].pictures.map((p) => [p.id, new TextDecoder().decode(p.photo)]),
+    [['b1', 'photo of b1'], ['i1', 'photo of i1'], ['i2', 'photo of i2']]);
+});
+
+test('an inside photo that is missing or damaged is let go, and the others are kept', async () => {
+  const gatefold = { ...records[1], insideIDs: ['i1', 'i2', 'i3'] };
+  const file = await makeBackup([gatefold], async (id) => (id === 'i2' ? null : { photo, thumb }));
+  const { saved } = await read(file);
+  assert.deepEqual(saved[0].record.insideIDs, ['i1', 'i3']);
+  assert.deepEqual(saved[0].pictures.map((p) => p.id), ['i1', 'i3']);
+});
+
 test('other files are turned away', async () => {
   for (const text of ['', 'hello', '{"app":"Other"}', '{"app":"CrateMate","version":2,"records":0}']) {
     await assert.rejects(read(new Blob([text])), BackupError);

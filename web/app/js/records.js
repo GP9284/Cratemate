@@ -66,9 +66,19 @@ export function newRecord() {
     id: crypto.randomUUID(), artist: '', title: '', year: null, label: '', catalogueNumber: '',
     format: '', discs: 1, tracks: null, tracksGuessed: false, barcode: '', vinyl: '', notes: '', dateAdded: Date.now(),
     vinylCondition: '', sleeveCondition: '', value: null, valueCurrency: null, valueDate: null, rating: null,
-    musicBrainzID: null, albumID: null, coverID: null, coverColor: null, vinylID: null, isSample: false,
+    musicBrainzID: null, albumID: null, coverID: null, coverColor: null, backID: null, insideIDs: [], vinylID: null, isSample: false,
     genres: [], styles: [], country: '', discogsID: null, discogsInstanceID: null, fromDiscogs: false,
   };
+}
+
+/** The photos of a record in the order they're looked through, each with its side and name. */
+export function photoPages({ coverID, backID, insideIDs = [], vinylID }) {
+  return [
+    coverID && { id: coverID, side: 'front', title: 'Front' },
+    backID && { id: backID, side: 'back', title: 'Back' },
+    ...insideIDs.map((id, i) => ({ id, side: 'inside', title: insideIDs.length > 1 ? `Inside, ${i + 1} of ${insideIDs.length}` : 'Inside' })),
+    vinylID && { id: vinylID, side: 'vinyl', title: 'Vinyl' },
+  ].filter(Boolean);
 }
 
 /** A record read from a file, keeping only what's expected. Null if it isn't a record. */
@@ -88,7 +98,8 @@ export function cleanRecord(raw) {
   record.discs = cleanDiscs(raw.discs);
   record.tracks = cleanTracks(raw.tracks);
   record.tracksGuessed = raw.tracksGuessed === true;
-  for (const id of ['musicBrainzID', 'albumID', 'coverID', 'vinylID']) if (typeof raw[id] === 'string') record[id] = raw[id];
+  for (const id of ['musicBrainzID', 'albumID', 'coverID', 'backID', 'vinylID']) if (typeof raw[id] === 'string') record[id] = raw[id];
+  if (Array.isArray(raw.insideIDs)) record.insideIDs = raw.insideIDs.filter((id) => typeof id === 'string' && id);
   for (const list of ['genres', 'styles']) if (Array.isArray(raw[list])) record[list] = raw[list].filter((each) => typeof each === 'string');
   if (typeof raw.country === 'string') record.country = raw.country;
   for (const id of ['discogsID', 'discogsInstanceID']) if (Number.isInteger(raw[id])) record[id] = raw[id];

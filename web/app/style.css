@@ -179,8 +179,7 @@ dialog::backdrop { background: rgb(0 0 0 / 45%); }
 .play-row .cover { width: 44px; height: 44px; flex: none; }
 .play-what { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
 .album { position: relative; z-index: 1; aspect-ratio: 1; cursor: pointer; }
-.big-cover { position: absolute; inset: 0; z-index: 2; box-shadow: 0 8px 26px rgb(0 0 0 / 35%); }
-.big-cover img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.big-cover { position: absolute; inset: 0; z-index: 2; }
 .disc { position: absolute; inset: 3%; z-index: 1; border-radius: 50%; overflow: hidden; box-shadow: 0 5px 18px rgb(0 0 0 / 45%); transition: transform 0.4s ease-out; }
 .disc img { width: 100%; height: 100%; display: block; object-fit: cover; }
 .drawn-disc { width: 100%; height: 100%; display: grid; place-items: center; }
@@ -332,3 +331,38 @@ a.pill { color: inherit; text-decoration: none; }
 .share [aria-pressed=true] { background: var(--chosen); color: var(--chosen-ink); border-color: var(--chosen); }
 .share .include { text-align: center; }
 .share footer { padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+
+/* The sleeve's sides */
+.face { position: absolute; inset: 0; box-shadow: 0 8px 26px rgb(0 0 0 / 35%); }
+.face img { width: 100%; height: 100%; display: block; object-fit: cover; }
+/* All of it, whatever its shape. The shadow follows the picture rather than the square. */
+.face.inside, .face.missing { box-shadow: none; }
+.face.inside img { object-fit: contain; filter: drop-shadow(0 8px 18px rgb(0 0 0 / 35%)); }
+.face.inside .enlarge { right: calc(8px + max(0%, (1 - var(--ratio, 1)) * 50%)); bottom: calc(8px + max(0%, (1 - 1 / var(--ratio, 1)) * 50%)); }
+.face.plain, .face.missing { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 12px; padding: 16px; }
+.face.missing { justify-content: center; border: 2px dashed; border-radius: 8px; text-align: center; font-weight: 700; }
+.face.plain button { background: var(--record); color: var(--on-record); }
+.enlarge { position: absolute; right: 8px; bottom: 8px; min-width: 44px; height: 44px; padding: 0 10px; display: flex; align-items: center; justify-content: center; gap: 5px; border-radius: 22px; background: rgb(0 0 0 / 60%); color: #fff; font-weight: 700; }
+.enlarge svg { width: 20px; }
+.album.turned .disc { visibility: hidden; }
+.sleeve-sides { justify-content: center; }
+.sleeve-sides [aria-pressed=true] { background: var(--on-record); color: var(--record); border-color: var(--on-record); }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Full-screen photos */
+.viewer { background: #000; color: #fff; }
+.viewer h2 { font-size: 26px; flex: 1; text-align: center; }
+.viewer footer { padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+.zoom { flex: 0 0 100%; min-width: 0; height: 100%; display: flex; overflow: auto; scroll-snap-align: start; scroll-snap-stop: always; touch-action: pan-x pan-y; scrollbar-width: none; }
+.zoom.zoomed { overscroll-behavior: contain; }
+.zoom img { margin: auto; flex: none; max-width: 100%; max-height: 100%; }
+.zoom.zoomed img { max-width: none; max-height: none; }
+/* A black disc would be lost against black. */
+.zoom.vinyl { background: #383838; }
+.zoom.vinyl img { border-radius: 50%; }
+
+/* The editor's extra pictures */
+.picture-list { display: flex; flex-direction: column; gap: 22px; }
+.picture-item { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.picture-item > .picture-field { width: 100%; }
+.cover-preview.for-inside img { object-fit: contain; }

@@ -4,7 +4,9 @@ import { discogsPanel } from './discogs-panel.js';
 import { imageURL, thumbURL } from './images.js';
 import { playPanel } from './play-log.js';
 import { RATINGS, cssColor, inkOn, ratingName } from './records.js';
+import { openViewer } from './photo-viewer.js';
 import { openShare } from './share-screen.js';
+import { sleeveSides } from './sleeve.js';
 import { loadPhoto } from './store.js';
 import { swipeBack } from './swipe.js';
 import { trackList } from './track-list.js';
@@ -69,19 +71,42 @@ export async function openRecord(record, source, { edit, chooseVersion, remove, 
     ? picture(record.vinylID, `The vinyl of ${record.title}`)
     : h('div', { class: 'drawn-disc', role: 'img', 'aria-label': looks, style: { 'background-image': discBackground(record.vinyl) } },
       h('div', { class: 'disc-label', style: { background: cssColor(color), color: inkOn(color) } }, h('span', {}, record.title))));
-  const sleeve = h('div', { class: record.coverID ? 'big-cover' : 'big-cover plain' }, record.coverID && picture(record.coverID, `Cover of ${record.title}`));
-  const album = h('div', { class: 'album', onclick: () => slide() }, disc, sleeve);
+  const sides = sleeveSides(record, {
+    picture,
+    open: (id) => openViewer(record, id),
+    add: () => {
+      const at = sides.side === 'front' ? undefined : 'sleeve';
+      dialog.close();
+      edit(record, { at });
+    },
+    // The vinyl only comes out of the front.
+    turned: (side) => {
+      album.classList.toggle('turned', side !== 'front');
+      if (side !== 'front' && album.classList.contains('out')) setOut(false);
+    },
+  });
+  const sleeve = sides.element;
+  const album = h('div', { class: 'album', onclick: () => {
+    if (sides.side === 'front') slide();
+    else if (sides.photo) openViewer(record, sides.photo);
+  } }, disc, sleeve);
   const vinylButton = h('button', { class: 'outline pill', 'aria-pressed': 'false', onclick: () => slide() }, 'Take out the vinyl');
-  const addPicture = h('button', { class: 'outline pill', hidden: true, onclick: () => { dialog.close(); edit(record, { showVinyl: true }); } }, 'Add a picture of it');
+  const addPicture = h('button', { class: 'outline pill', hidden: true, onclick: () => { dialog.close(); edit(record, { at: 'vinyl' }); } }, 'Add a picture of it');
 
-  async function slide() {
-    if (isMoving || isLeaving) return;
-    isMoving = true;
-    const isOut = album.classList.toggle('out');
+  function setOut(isOut) {
+    album.classList.toggle('out', isOut);
     album.classList.toggle('in', !isOut);
     vinylButton.textContent = isOut ? 'Put the vinyl back' : 'Take out the vinyl';
     vinylButton.setAttribute('aria-pressed', String(isOut));
     addPicture.hidden = !isOut || Boolean(record.vinylID);
+  }
+
+  async function slide() {
+    if (isMoving || isLeaving) return;
+    const isOut = !album.classList.contains('out');
+    if (isOut && sides.side !== 'front') sides.show('front');
+    isMoving = true;
+    setOut(isOut);
     await Promise.all([disc, sleeve].flatMap((part) => part.getAnimations()).map((animation) => animation.finished.catch(() => {})));
     isMoving = false;
   }
@@ -90,6 +115,8 @@ export async function openRecord(record, source, { edit, chooseVersion, remove, 
     if (isLeaving) return;
     isLeaving = true;
     scroller.scrollTop = 0;
+    // The front is what goes back into the library.
+    if (sides.side !== 'front') sides.reset();
     dialog.classList.add('leaving');
     if (album.classList.contains('out')) {
       album.classList.remove('out');
@@ -112,7 +139,7 @@ export async function openRecord(record, source, { edit, chooseVersion, remove, 
     ['Barcode', record.barcode], ['Pressed in', record.country],
     ['Genre', [...(record.genres ?? []), ...(record.styles ?? [])].join(', ')], ['Notes', record.notes],
   ].filter(([, value]) => value);
-  const scroller = h('div', { class: 'scroller' }, album,
+  const scroller = h('div', { class: 'scroller' }, album, sides.buttons,
     h('div', { class: 'row vinyl-buttons' }, vinylButton, addPicture,
       h('a', { class: 'outline pill', href: pictureSearch(record), target: '_blank', rel: 'noopener noreferrer' }, 'Search images'),
       h('button', { class: 'outline pill', onclick: () => openShare(record) }, 'Share')),

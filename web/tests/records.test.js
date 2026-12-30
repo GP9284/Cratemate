@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  applyDraft, canSave, cleanRecord, inkOn, isYearValid, mainColor, minimumName, newRecord, onlyShown, ratingName, searchRecords, sortRecords,
+  applyDraft, canSave, cleanRecord, inkOn, isYearValid, mainColor, minimumName, newRecord, onlyShown, photoPages, ratingName, searchRecords, sortRecords,
 } from '../app/js/records.js';
 
 const draft = (changes) => ({
@@ -113,4 +113,22 @@ test('a rating survives editing and backups, and nonsense is dropped', () => {
 test('ratings are named', () => {
   assert.deepEqual([null, 1, 3].map(ratingName), ['Not rated', '1 star', '3 stars']);
   assert.deepEqual([5, 4, 1].map(minimumName), ['5 stars', '4 stars and up', '1 star and up']);
+});
+
+test('the photos are looked through front, back, inside, then the vinyl', () => {
+  const all = record({ coverID: 'c', backID: 'b', insideIDs: ['i1', 'i2'], vinylID: 'v' });
+  assert.deepEqual(photoPages(all).map((page) => [page.id, page.title]),
+    [['c', 'Front'], ['b', 'Back'], ['i1', 'Inside, 1 of 2'], ['i2', 'Inside, 2 of 2'], ['v', 'Vinyl']]);
+  assert.deepEqual(photoPages(record({ insideIDs: ['i'] })).map((page) => page.title), ['Inside']);
+  assert.deepEqual(photoPages(record({})), []);
+  // Records saved before there were back and inside photos have neither.
+  assert.deepEqual(photoPages({ coverID: 'c' }).map((page) => page.id), ['c']);
+});
+
+test('a record from a file keeps its back and inside photos', () => {
+  const kept = cleanRecord(record({ backID: 'b', insideIDs: ['i1', 7, '', 'i2'] }));
+  assert.equal(kept.backID, 'b');
+  assert.deepEqual(kept.insideIDs, ['i1', 'i2']);
+  assert.deepEqual(cleanRecord(record({ insideIDs: 'i1' })).insideIDs, []);
+  assert.notEqual(newRecord().insideIDs, newRecord().insideIDs);
 });

@@ -9,6 +9,24 @@ const NOT_FROM = 'input, textarea, select';
 
 export const isSwipeBack = (across, time, width) => across > width * FAR || across > FLICK && across / time > QUICK;
 
+/** A screen of cards swiped sideways goes back with a swipe right on the first one. */
+export function swipeBackFirst(pager, back) {
+  let start = null;
+  pager.addEventListener('touchstart', (event) => {
+    const [touch] = event.touches;
+    start = event.touches.length === 1 && pager.scrollLeft <= 0 ? { x: touch.clientX, y: touch.clientY, time: event.timeStamp } : null;
+  }, { passive: true });
+  pager.addEventListener('touchmove', (event) => {
+    if (event.touches.length !== 1) start = null;
+  }, { passive: true });
+  pager.addEventListener('touchend', (event) => {
+    if (!start) return;
+    const [touch] = event.changedTouches, across = touch.clientX - start.x;
+    if (across > 2 * Math.abs(touch.clientY - start.y) && isSwipeBack(across, event.timeStamp - start.time, pager.clientWidth)) back();
+    start = null;
+  }, { passive: true });
+}
+
 /** `back()` is what the screen's back button does. It returns false if the screen is staying after all. */
 export function swipeBack(dialog, back) {
   let start = null;

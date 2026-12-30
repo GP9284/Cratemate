@@ -1,5 +1,5 @@
 // Adds a record, or edits one that's already in the library.
-import { pictureField } from './picture-field.js';
+import { pictureField, pictureList } from './picture-field.js';
 import { MOST_DISCS, cleanDiscs } from './plays.js';
 import { applyDraft, canSave, isYearValid, newRecord } from './records.js';
 import { swipeBack } from './swipe.js';
@@ -23,9 +23,9 @@ const NOTES = { name: 'notes', label: 'Notes' };
 /**
  * `save(record, pictures)` keeps it. Nothing reaches the library until then.
  * It can start with `details` that were looked up, a `getCover` that downloads its picture, and a `note`.
- * `showVinyl` starts at the part about the vinyl.
+ * `at` starts further down, at 'sleeve' for its back and inside, or at 'vinyl'.
  */
-export function openEditor(existing, save, { details = {}, getCover, note, showVinyl = false } = {}) {
+export function openEditor(existing, save, { details = {}, getCover, note, at } = {}) {
   const original = { ...newRecord(), ...existing, ...details };
   // The songs belonged to the other pressing.
   if (existing && original.musicBrainzID !== existing.musicBrainzID) Object.assign(original, { tracks: null, tracksGuessed: false });
@@ -69,7 +69,9 @@ export function openEditor(existing, save, { details = {}, getCover, note, showV
   const saveButton = h('button', { class: 'text-button', type: 'submit', form: 'record-form' }, 'Save');
   const cover = pictureField('sleeve', original.coverID, () => refresh());
   const vinyl = pictureField('disc', original.vinylID, () => refresh());
-  const pictures = [cover, vinyl];
+  const back = pictureField('back', original.backID, () => refresh());
+  const inside = pictureList('inside', original.insideIDs ?? [], () => refresh());
+  const pictures = [cover, back, inside, vinyl];
   const canLeave = () => !(pictures.some((p) => p.hasChanges) || JSON.stringify(draft()) !== started) || confirm('Discard your changes?');
 
   function refresh() {
@@ -89,12 +91,14 @@ export function openEditor(existing, save, { details = {}, getCover, note, showV
     if (saveButton.disabled) return;
     const record = applyDraft(original, draft());
     if (cover.picture !== undefined) Object.assign(record, { coverID: cover.picture?.id ?? null, coverColor: cover.picture?.color ?? null });
+    if (back.picture !== undefined) record.backID = back.picture?.id ?? null;
+    record.insideIDs = inside.ids;
     if (vinyl.picture !== undefined) record.vinylID = vinyl.picture?.id ?? null;
     isSaving = true;
     problem.textContent = '';
     refresh();
     try {
-      await save(record, pictures.map((p) => p.picture).filter(Boolean));
+      await save(record, [cover.picture, back.picture, ...inside.pictures, vinyl.picture].filter(Boolean));
       dialog.close();
     } catch (error) {
       isSaving = false;
@@ -108,7 +112,7 @@ export function openEditor(existing, save, { details = {}, getCover, note, showV
 
   const field = ({ name, label }) => h('div', { class: 'field' }, h('label', { for: `field-${name}` }, label), inputs[name],
     name === 'year' && yearProblem);
-  const vinylHeading = h('h3', {}, 'The vinyl');
+  const sleeveHeading = h('h3', {}, 'Back and inside'), vinylHeading = h('h3', {}, 'The vinyl');
   dialog = openDialog('screen editor', existing ? 'Edit record' : 'Add record', [
     h('header', { class: 'bar' },
       h('button', { class: 'text-button', type: 'button', onclick: () => { if (canLeave()) dialog.close(); } }, 'Cancel'),
@@ -116,6 +120,8 @@ export function openEditor(existing, save, { details = {}, getCover, note, showV
     h('form', { id: 'record-form', class: 'scroller', novalidate: true, onsubmit: submit, oninput: refresh },
       note && h('p', { class: 'status' }, note), problem, cover.element,
       FIELDS.flatMap((each) => [field(each), each.name === 'format' && field({ name: 'discs', label: 'Number of discs' })]),
+      sleeveHeading, back.element,
+      h('p', { class: 'note' }, 'Inside can be a gatefold, inner sleeves, inserts or the labels.'), inside.element,
       vinylHeading, vinyl.element, h('div', { class: 'row' }, images), field(VINYL),
       h('h3', {}, 'Tracks'),
       h('div', { class: 'field' }, h('label', { for: 'field-tracks' }, 'Songs, one to a line'), inputs.tracks,
@@ -135,5 +141,5 @@ export function openEditor(existing, save, { details = {}, getCover, note, showV
   });
   refresh();
   if (getCover) cover.download(getCover);
-  if (showVinyl) vinylHeading.scrollIntoView();
+  ({ sleeve: sleeveHeading, vinyl: vinylHeading })[at]?.scrollIntoView();
 }

@@ -45,13 +45,16 @@ export function sizeOf(corners, width, height) {
 }
 
 /**
- * What's inside the corners, seen head on. A sleeve is square, however it looked in the photo.
- * `photo` and the result are { data, width, height } with RGBA data.
+ * What's inside the corners, seen head on. A sleeve is square, however it looked in the photo, unless
+ * `keepShape`, for a gatefold or an insert. `photo` and the result are { data, width, height } with RGBA data.
  */
-export function flatten(photo, corners, maxPixels) {
+export function flatten(photo, corners, maxPixels, { keepShape = false } = {}) {
   const { width, height } = photo;
   const size = sizeOf(corners, width, height);
+  const fit = keepShape ? Math.min(1, maxPixels / Math.max(size.width, size.height)) : 1;
   const side = Math.max(1, Math.min(maxPixels, Math.round((size.width + size.height) / 2)));
+  const across = keepShape ? Math.max(1, Math.round(size.width * fit)) : side;
+  const down = keepShape ? Math.max(1, Math.round(size.height * fit)) : side;
 
   // Works backwards: where in the photo each pixel of the square comes from.
   const [p0, p1, p2, p3] = corners.map((c) => ({ x: c.x * width, y: c.y * height }));
@@ -62,11 +65,11 @@ export function flatten(photo, corners, maxPixels) {
   const xu = p1.x - p0.x + g * p1.x, xv = p3.x - p0.x + h * p3.x;
   const yu = p1.y - p0.y + g * p1.y, yv = p3.y - p0.y + h * p3.y;
 
-  const from = photo.data, data = new Uint8ClampedArray(side * side * 4);
-  for (let row = 0, out = 0; row < side; row++) {
-    const v = (row + 0.5) / side;
-    for (let column = 0; column < side; column++, out += 4) {
-      const u = (column + 0.5) / side, w = g * u + h * v + 1;
+  const from = photo.data, data = new Uint8ClampedArray(across * down * 4);
+  for (let row = 0, out = 0; row < down; row++) {
+    const v = (row + 0.5) / down;
+    for (let column = 0; column < across; column++, out += 4) {
+      const u = (column + 0.5) / across, w = g * u + h * v + 1;
       // Pixels are measured from their middles.
       const x = Math.min(width - 1, Math.max(0, (xu * u + xv * v + p0.x) / w - 0.5));
       const y = Math.min(height - 1, Math.max(0, (yu * u + yv * v + p0.y) / w - 0.5));
@@ -80,5 +83,5 @@ export function flatten(photo, corners, maxPixels) {
       data[out + 3] = 255;
     }
   }
-  return { data, width: side, height: side };
+  return { data, width: across, height: down };
 }

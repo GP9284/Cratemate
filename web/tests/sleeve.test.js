@@ -87,6 +87,17 @@ test('the whole of a square photo comes out unchanged', () => {
   assert.deepEqual(flatten({ data, width: 10, height: 10 }, WHOLE, 10).data, data);
 });
 
+test('a gatefold keeps its shape rather than being squared', () => {
+  const data = Uint8ClampedArray.from({ length: 20 * 10 * 4 }, (_, i) => (i % 4 === 3 ? 255 : i % 251));
+  const wide = { data, width: 20, height: 10 };
+  const whole = flatten(wide, WHOLE, 100, { keepShape: true });
+  assert.deepEqual([whole.width, whole.height], [20, 10]);
+  assert.deepEqual(whole.data, data);
+  const smaller = flatten(wide, WHOLE, 10, { keepShape: true });
+  assert.deepEqual([smaller.width, smaller.height], [10, 5]);
+  assert.equal(smaller.data.length, 10 * 5 * 4);
+});
+
 test('crossed or squashed corners are refused', () => {
   assert.ok(isUsable(middleSquare(0.8, 4, 3)));
   assert.ok(!isUsable(quad([0.8, 0.1], [0.2, 0.1], [0.8, 0.9], [0.2, 0.9])));
