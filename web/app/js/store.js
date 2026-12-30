@@ -1,4 +1,5 @@
 // The library, kept in this browser's own database on this device.
+import { photoPages } from './records.js';
 
 const NAME = 'cratemate';
 let opening;
@@ -87,7 +88,7 @@ export function deleteRecords(records, { withPlays = false } = {}) {
   });
 }
 
-const picturesOf = ({ coverID, vinylID }) => [coverID, vinylID].filter(Boolean);
+const picturesOf = (record) => photoPages(record).map((page) => page.id);
 
 function forget(store, id) {
   store('photos').delete(id);

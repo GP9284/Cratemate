@@ -1,15 +1,23 @@
-// Chooses, cuts out and shows one picture in the editor: the sleeve or the vinyl.
+// Chooses, cuts out and shows the editor's pictures: the sleeve, what's inside it, and the vinyl.
 import { editCircle } from './circle-editor.js';
 import { editCorners } from './corner-editor.js';
-import { coverFrom, guessCorners, guessDisc, imageURL, makeCover, makeDisc, readPhoto, thumbURL } from './images.js';
+import { WHOLE } from './corners.js';
+import { coverFrom, guessCorners, guessDisc, imageURL, makeCover, makeDisc, makeWhole, readPhoto, thumbURL } from './images.js';
 import { h } from './ui.js';
 
+const sleeve = {
+  name: 'cover', take: 'Photograph sleeve', guess: (photo) => { const { corners, isGuess } = guessCorners(photo); return { shape: corners, isGuess }; },
+  cut: makeCover, edit: editCorners, adjust: 'Adjust the corners', looking: 'Looking for the sleeve…', cutting: 'Straightening…',
+  found: 'Straightened. If it isn’t right, adjust the corners.', hint: 'Drag the corners to the edges of the sleeve.',
+  unclear: 'The edges weren’t clear. Drag the corners to the edges of the sleeve.',
+};
 const KINDS = {
-  sleeve: {
-    name: 'cover', take: 'Photograph sleeve', guess: (photo) => { const { corners, isGuess } = guessCorners(photo); return { shape: corners, isGuess }; },
-    cut: makeCover, edit: editCorners, adjust: 'Adjust the corners', looking: 'Looking for the sleeve…', cutting: 'Straightening…',
-    found: 'Straightened. If it isn’t right, adjust the corners.', hint: 'Drag the corners to the edges of the sleeve.',
-    unclear: 'The edges weren’t clear. Drag the corners to the edges of the sleeve.',
+  sleeve,
+  back: { ...sleeve, name: 'back photo', take: 'Photograph the back' },
+  // Kept as it was taken, as it could be any shape.
+  inside: {
+    ...sleeve, name: 'inside photo', take: 'Photograph the inside', guess: () => ({ shape: WHOLE, isGuess: false }), cut: makeWhole,
+    adjust: 'Crop or straighten', looking: 'Adding…', found: 'Added. Crop it if you need to.', hint: 'Drag the corners to what you want to keep.',
   },
   disc: {
     name: 'vinyl picture', take: 'Photograph vinyl', guess: guessDisc,
@@ -156,5 +164,62 @@ export function pictureField(kind, currentID, changed) {
       refresh();
     },
     stop() { if (preview) URL.revokeObjectURL(preview); },
+  };
+}
+
+/** As many pictures of a kind as are wanted, in order. There's always a space to add another. */
+export function pictureList(kind, currentIDs, changed) {
+  const element = h('div', { class: 'picture-list' });
+  let items = [];
+  const idOf = ({ field, id }) => (field.picture === undefined ? id : field.picture?.id ?? null);
+  const ids = () => items.map(idOf).filter(Boolean);
+
+  function add(id) {
+    const item = { id };
+    item.earlier = h('button', { class: 'quiet', type: 'button', onclick: () => {
+      const i = items.indexOf(item);
+      items.splice(i - 1, 2, item, items[i - 1]);
+      element.insertBefore(item.box, items[i].box);
+      label();
+      changed();
+    } }, 'Move earlier');
+    item.field = pictureField(kind, id, () => {
+      // It reports in while it's still being made.
+      if (!item.box) return;
+      tidy();
+      changed();
+    });
+    item.box = h('div', { class: 'picture-item' }, item.field.element, item.earlier);
+    items.push(item);
+    element.append(item.box);
+  }
+
+  function label() {
+    items.forEach((item, i) => { item.earlier.hidden = i === 0 || !idOf(item); });
+  }
+
+  /** Emptied ones go, and a full last one gets a space after it. */
+  function tidy() {
+    for (const item of items.slice(0, -1)) {
+      if (item.field.isBusy || idOf(item)) continue;
+      item.box.remove();
+      item.field.stop();
+      items = items.filter((other) => other !== item);
+    }
+    const last = items.at(-1);
+    if (!last.field.isBusy && idOf(last)) add(null);
+    label();
+  }
+
+  for (const id of currentIDs) add(id);
+  add(null);
+  label();
+  return {
+    element,
+    get ids() { return ids(); },
+    get pictures() { return items.map((item) => item.field.picture).filter(Boolean); },
+    get isBusy() { return items.some((item) => item.field.isBusy); },
+    get hasChanges() { return this.isBusy || JSON.stringify(ids()) !== JSON.stringify(currentIDs); },
+    stop() { items.forEach((item) => item.field.stop()); },
   };
 }

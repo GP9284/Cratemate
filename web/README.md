@@ -1,6 +1,6 @@
 # CrateMate web app
 
-CrateMate as a web app. You can look through your records as a crate, a cover flow or a wall, search them, add records by barcode, photo or search, choose which version you have, and photograph the sleeve and the vinyl. Each record can have a star rating, its condition and its median value, and you can note each time you play it. Pulling a record out lets you slide the vinyl out of its sleeve. Swiping right goes back.
+CrateMate as a web app. You can look through your records as a crate, a cover flow or a wall, search them, add records by barcode, photo or search, choose which version you have, and photograph the sleeve, inside and out, and the vinyl. Each record can have a star rating, its condition and its median value, and you can note each time you play it. Pulling a record out lets you slide the vinyl out of its sleeve. Swiping right goes back.
 
 ## Put it on your iPhone or iPad
 
@@ -36,9 +36,15 @@ A record's screen lists its songs under the side each is on. They come from Musi
 
 **Search images**, on a record's screen and by the vinyl in the edit form, opens a web search for pictures of it. A picture saved to Photos can then be added with **Choose photo**.
 
+## Back and inside
+
+**Front**, **Back** and **Inside**, under the sleeve on a record's screen, turn it over. A side with no photo offers to add one, which can also be done under **Back and inside** in **Edit**. The front and back are cropped square. Inside can be a gatefold, inner sleeves, inserts or the labels, so it takes as many photos as you like, in your order, and each keeps its shape until you crop it.
+
+Tap the corner button on a photo to see it full screen, swipe between the photos, and pinch or tap twice to read the small print. Backups include them all.
+
 ## Sharing a record
 
-**Share**, on a record's screen, makes a card with the cover, title, artist and year, and opens the share sheet. The vinyl's picture can go on it instead. Your rating, the value, your notes and the Discogs link are only added if you switch them on, and are switched off again next time. The card is drawn from scratch, so location and other details hidden in a photo aren't sent.
+**Share**, on a record's screen, makes a card with the cover, title, artist and year, and opens the share sheet. Any other photo of the record can go on it instead. Your rating, the value, your notes and the Discogs link are only added if you switch them on, and are switched off again next time. The card is drawn from scratch, so location and other details hidden in a photo aren't sent.
 
 ## Discogs
 
@@ -75,6 +81,7 @@ There's nothing to install or build. In this folder, `npm start` serves the app 
 - `app/js/scanner.js`, `app/js/lookup.js` and `app/js/finder.js`: reading a barcode, looking it up and choosing a match
 - `app/js/read-words.js` and `app/js/choose-words.js`: reading a photo and picking what to search for
 - `app/js/pull-out.js` and `app/js/record-view.js`: pulling a record out and sliding out its vinyl
+- `app/js/sleeve.js` and `app/js/photo-viewer.js`: turning the sleeve over, and its photos full screen
 - `app/vendor/`: copied from npm. [zxing-wasm](https://github.com/Sec-ant/zxing-wasm) reads barcodes (MIT). [Tesseract.js](https://github.com/naptha/tesseract.js) reads words (Apache 2.0), with its English data. Only the source map links were removed
 - `app/js/value.js`: condition grades, currencies and the Discogs search
 - `app/js/plays.js` and `app/js/play-log.js`: the rules for plays, and the screens for noting them

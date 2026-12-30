@@ -1,7 +1,7 @@
 // The year in review, as full-screen cards to swipe through.
 import { cssColor, inkOn } from './records.js';
 import { loadThumb } from './store.js';
-import { isSwipeBack } from './swipe.js';
+import { swipeBackFirst } from './swipe.js';
 import { h, icon, openDialog, sendPicture } from './ui.js';
 import { CARD, cardColor, drawCard, loadFonts } from './year-card.js';
 import { cardBlocks, cardText, yearOf, yearReview, yearsOf } from './year.js';
@@ -61,17 +61,7 @@ export function openYearReview({ plays, records }) {
   });
 
   // Swiping right on the first card goes back, as it does on other screens.
-  let start = null;
-  pager.addEventListener('touchstart', (event) => {
-    const [touch] = event.touches;
-    start = event.touches.length === 1 && pager.scrollLeft <= 0 ? { x: touch.clientX, y: touch.clientY, time: event.timeStamp } : null;
-  }, { passive: true });
-  pager.addEventListener('touchend', (event) => {
-    if (!start) return;
-    const [touch] = event.changedTouches, across = touch.clientX - start.x;
-    if (across > 2 * Math.abs(touch.clientY - start.y) && isSwipeBack(across, event.timeStamp - start.time, pager.clientWidth)) dialog.close();
-    start = null;
-  }, { passive: true });
+  swipeBackFirst(pager, () => dialog.close());
 
   function turn(to) {
     if (to < 0 || to >= cards.length) return;

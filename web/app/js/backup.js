@@ -14,7 +14,10 @@ export function toBase64(buffer) {
 export const fromBase64 = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0)).buffer;
 
 /** The names each picture has in a backup's lines. */
-const PICTURES = [{ key: 'coverID', photo: 'photo', thumb: 'thumb' }, { key: 'vinylID', photo: 'vinylPhoto', thumb: 'vinylThumb' }];
+const PICTURES = [
+  { key: 'coverID', photo: 'photo', thumb: 'thumb' }, { key: 'backID', photo: 'backPhoto', thumb: 'backThumb' },
+  { key: 'vinylID', photo: 'vinylPhoto', thumb: 'vinylThumb' },
+];
 
 /** `loadPicture(id)` gives { photo, thumb }, or null. */
 export async function makeBackup(records, loadPicture, plays = []) {
@@ -24,6 +27,14 @@ export async function makeBackup(records, loadPicture, plays = []) {
     for (const { key, photo, thumb } of PICTURES) {
       const picture = record[key] ? await loadPicture(record[key]) : null;
       if (picture) Object.assign(line, { [photo]: toBase64(picture.photo), [thumb]: toBase64(picture.thumb) });
+    }
+    // A list, in the same order as their IDs.
+    if (record.insideIDs?.length) {
+      line.inside = [];
+      for (const id of record.insideIDs) {
+        const picture = await loadPicture(id);
+        line.inside.push(picture ? { photo: toBase64(picture.photo), thumb: toBase64(picture.thumb) } : null);
+      }
     }
     // Turned into a file piece by piece, so a big library isn't held as one long text.
     parts.push(new Blob([JSON.stringify(line), '\n']));
@@ -64,6 +75,15 @@ export async function readBackup(file, save, savePlay) {
         if (key === 'coverID') record.coverColor = null;
       }
     }
+    record.insideIDs = record.insideIDs.filter((id, i) => {
+      try {
+        const { photo, thumb } = raw.inside[i];
+        pictures.push({ id, photo: fromBase64(photo), thumb: fromBase64(thumb) });
+        return true;
+      } catch {
+        return false;
+      }
+    });
     await save(record, pictures);
     restored += 1;
   }
