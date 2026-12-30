@@ -6,6 +6,7 @@ import { viewsForReading, readPhoto } from './images.js';
 import { LookupError, detailsFrom, downloadCover, groupByAlbum, lookUp, lookUpWords } from './lookup.js';
 import { readWords } from './read-words.js';
 import { scanBarcode } from './scanner.js';
+import { swipeBack } from './swipe.js';
 import { h, openDialog } from './ui.js';
 import { matchRow, openVersions, remoteCover } from './versions.js';
 
@@ -137,4 +138,5 @@ export function openFinder({ records, save, open }) {
       status, results,
       h('button', { class: 'plain-button', onclick: () => edit(barcode ? { details: { barcode } } : {}) }, 'Add it by hand')),
   ], { onClose: () => searching?.abort() });
+  swipeBack(dialog, () => dialog.close());
 }

@@ -1,6 +1,6 @@
 # CrateMate web app
 
-CrateMate as a web app. You can look through your records as a crate, a cover flow or a wall, search them, add records by barcode, photo or search, choose which version you have, and photograph the sleeve and the vinyl. Each record can have a star rating, its condition and its median value, and you can note each time you play it. Pulling a record out lets you slide the vinyl out of its sleeve.
+CrateMate as a web app. You can look through your records as a crate, a cover flow or a wall, search them, add records by barcode, photo or search, choose which version you have, and photograph the sleeve and the vinyl. Each record can have a star rating, its condition and its median value, and you can note each time you play it. Pulling a record out lets you slide the vinyl out of its sleeve. Swiping right goes back.
 
 ## Put it on your iPhone or iPad
 

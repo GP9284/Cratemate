@@ -132,6 +132,10 @@ dialog::backdrop { background: rgb(0 0 0 / 45%); }
 .sheet[open] { display: flex; flex-direction: column; gap: 14px; animation: rise 0.3s cubic-bezier(0.2, 0.8, 0.3, 1); }
 .sheet .wide { flex: none; }
 .sheet-head { display: flex; align-items: center; justify-content: space-between; }
+/* Swiping right goes back. Up and down is left to scroll. */
+.swipes, .swipes > * { touch-action: pan-y pinch-zoom; }
+.swipes > * { translate: var(--swiped, 0); transition: translate 0.2s; }
+.swipes.swiping > * { transition: none; }
 @keyframes rise { from { transform: translateY(40%); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .screen[open], .sheet[open] { animation: none; } }
 .bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 20px; }

@@ -4,6 +4,7 @@ import { imageURL, thumbURL } from './images.js';
 import { playPanel } from './play-log.js';
 import { RATINGS, cssColor, inkOn, ratingName } from './records.js';
 import { loadPhoto } from './store.js';
+import { swipeBack } from './swipe.js';
 import { h, icon, openDialog } from './ui.js';
 import { conditionText, formatAmount } from './value.js';
 import { discBackground } from './vinyl.js';
@@ -135,6 +136,7 @@ export async function openRecord(record, source, { edit, chooseVersion, remove, 
       closed?.();
     },
   });
+  swipeBack(dialog, leave);
   // Straight away, rather than when the close is announced, so the cover isn't missing for a moment.
   const close = dialog.close.bind(dialog);
   dialog.close = () => { source?.release(isDropping); close(); };

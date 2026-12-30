@@ -7,7 +7,7 @@ const FILES = [
   'vendor/zxing-wasm-3.1.9/share.js', 'vendor/zxing-wasm-3.1.9/reader/index.js', 'vendor/zxing-wasm-3.1.9/reader/zxing_reader.wasm',
   ...['app', 'backup', 'barcode', 'choose-words', 'circle-editor', 'corner-editor', 'corners', 'cover', 'cover-flow', 'crate', 'editor', 'find-disc', 'find-sleeve', 'finder',
     'flick', 'flick-browser', 'images', 'lookup', 'picture-field', 'play-log', 'plays', 'pull-out', 'read-words',
-    'record-view', 'records', 'samples', 'scanner', 'store', 'ui',
+    'record-view', 'records', 'samples', 'scanner', 'store', 'swipe', 'ui',
     'value', 'versions', 'vinyl', 'wall', 'wall-layout'].map((name) => `js/${name}.js`),
 ];
 

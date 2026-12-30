@@ -1,5 +1,6 @@
 // Chooses which version of an album someone has.
 import { LookupError, coverAddresses, lookUpVersions } from './lookup.js';
+import { swipeBack } from './swipe.js';
 import { h, openDialog } from './ui.js';
 
 /** A cover from the internet, trying each address in turn. */
@@ -60,6 +61,7 @@ export function openVersions(album, { note = () => '', choose }) {
     h('div', { class: 'scroller' }, h('p', { class: 'album-name' }, h('strong', {}, album.title), h('br'), album.artist),
       h('button', { class: 'wide outline', onclick: () => choose(null) }, 'I’m not sure'), status, list),
   ], { onClose: () => stopping.abort() });
+  swipeBack(dialog, () => dialog.close());
   show([]);
   if (album.albumID) load();
   else status.textContent = '';

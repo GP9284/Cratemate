@@ -2,6 +2,7 @@
 import { pictureField } from './picture-field.js';
 import { MOST_DISCS, cleanDiscs } from './plays.js';
 import { applyDraft, canSave, isYearValid, newRecord } from './records.js';
+import { swipeBack } from './swipe.js';
 import { h, openDialog } from './ui.js';
 import { CURRENCIES, GRADES, chosenCurrency, discogsSearch, parseAmount } from './value.js';
 
@@ -105,7 +106,7 @@ export function openEditor(existing, save, { details = {}, getCover, note, showV
       h('h2', {}, existing ? 'Edit record' : 'Add record'), saveButton),
     h('form', { id: 'record-form', class: 'scroller', novalidate: true, onsubmit: submit, oninput: refresh },
       note && h('p', { class: 'status' }, note), problem, cover.element,
-      FIELDS.map((each) => [field(each), each.name === 'format' && field({ name: 'discs', label: 'Number of discs' })]),
+      FIELDS.flatMap((each) => [field(each), each.name === 'format' && field({ name: 'discs', label: 'Number of discs' })]),
       vinylHeading, vinyl.element, field(VINYL),
       h('h3', {}, 'Condition and value'),
       field({ name: 'vinylCondition', label: 'Vinyl condition' }), field({ name: 'sleeveCondition', label: 'Sleeve condition' }),
@@ -116,6 +117,10 @@ export function openEditor(existing, save, { details = {}, getCover, note, showV
       field(NOTES),
       h('p', {}, 'Only the artist and title are needed. You can add the rest later.')),
   ], { canClose: canLeave, onClose: () => pictures.forEach((p) => p.stop()) });
+  swipeBack(dialog, () => {
+    if (!canLeave()) return false;
+    dialog.close();
+  });
   refresh();
   if (getCover) cover.download(getCover);
   if (showVinyl) vinylHeading.scrollIntoView();
