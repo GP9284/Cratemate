@@ -1,5 +1,6 @@
 // Looks records up in MusicBrainz, and their covers in the Cover Art Archive. Both are free and need no account.
 import { barcodeForms, digitsOf, isBarcode, isSameBarcode } from './barcode.js';
+import { tracksFrom } from './tracks.js';
 
 const RELEASES = 'https://musicbrainz.org/ws/2/release/', COVERS = 'https://coverartarchive.org';
 const MOST = 25;
@@ -43,13 +44,31 @@ export async function lookUpVersions(albumID, options) {
   return versions.sort((a, b) => (a.year ?? Infinity) - (b.year ?? Infinity) || a.place.localeCompare(b.place));
 }
 
-async function ask(query, limit, { signal, fetch = globalThis.fetch, wait = pause } = {}) {
+/** The songs on one pressing, as `tracksFrom` gives them. */
+export async function lookUpTracks(releaseID, options) {
+  return tracksFrom(await request(`${RELEASES}${encodeURIComponent(releaseID)}?inc=recordings&fmt=json`, options));
+}
+
+/** For a record that doesn't say which pressing it is: the songs on one of the album's. Null if none is found. */
+export async function lookUpTracksFor({ albumID, title, artist }, options) {
+  const isSame = (a, b) => plainWords(a).join('') === plainWords(b).join('');
+  const matches = albumID ? await lookUpVersions(albumID, options)
+    : (await lookUp(`${artist} ${title}`, options)).filter((match) => isSame(match.title, title) && isSame(match.artist, artist));
+  const match = matches.find((each) => each.isVinyl);
+  return match ? lookUpTracks(match.id, options) : null;
+}
+
+async function ask(query, limit, options) {
   const address = `${RELEASES}?${new URLSearchParams({ query, fmt: 'json', limit })}`;
+  return (await request(address, options)).releases.map(matchFrom);
+}
+
+async function request(address, { signal, fetch = globalThis.fetch, wait = pause } = {}) {
   for (let attempt = 0; ; attempt++) {
     let response;
     try {
       response = await fetch(address, { signal: AbortSignal.any([AbortSignal.timeout(10_000), ...(signal ? [signal] : [])]) });
-      if (response.ok) return (await response.json()).releases.map(matchFrom);
+      if (response.ok) return await response.json();
     } catch (error) {
       if (signal?.aborted) throw error;
       throw new LookupError('The record database couldn’t be reached. Check your connection, or add the record by hand.');
@@ -129,6 +148,7 @@ export function matchFrom(release) {
     catalogueNumber: known(info.find((i) => known(i['catalog-number']))?.['catalog-number']),
     barcode: release.barcode ?? '',
     format: formatName(media, release['release-group']?.['primary-type']),
+    discs: media.filter((medium) => /vinyl/i.test(medium.format ?? '')).length,
     isVinyl: media.some((medium) => /vinyl/i.test(medium.format ?? '')),
     detail: release.disambiguation ?? '',
   };
@@ -144,10 +164,14 @@ function formatName(media, type) {
 }
 
 /** What to fill in for a new record. */
-export function detailsFrom({ id, groupID, title, artist, year, label, catalogueNumber, format, barcode, detail }, scanned = '') {
+export function detailsFrom({ id, groupID, title, artist, year, label, catalogueNumber, format, discs, barcode, detail }, scanned = '') {
   // Other notes are about the sleeve or the pressing.
   const vinyl = /\bvinyl\b|splatter|marbled|picture disc|translucent/i.test(detail) ? detail[0].toUpperCase() + detail.slice(1) : '';
-  return { title, artist, year, label, catalogueNumber, format, barcode: barcode || scanned, vinyl, musicBrainzID: id, albumID: groupID };
+  return {
+    title, artist, year, label, catalogueNumber, format, barcode: barcode || scanned, vinyl, musicBrainzID: id, albumID: groupID,
+    // Left alone when nothing says how many there are.
+    ...(discs && { discs }),
+  };
 }
 
 /** Best first. When a pressing has no picture, the album's usual cover is nearly always the same. */

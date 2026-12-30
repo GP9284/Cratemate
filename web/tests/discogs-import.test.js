@@ -1,0 +1,79 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { coverFinder, importState, startImport, stopImport } from '../app/js/discogs-import.js';
+import { connect, discogsAccount, marketPrice } from '../app/js/discogs.js';
+
+const saved = new Map();
+globalThis.localStorage = { getItem: (k) => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, v), removeItem: (k) => saved.delete(k) };
+const TOKEN = 'abcdefghijabcdefghij';
+const answer = (body, status = 200) => ({ ok: status < 300, status, json: async () => body });
+const wait = async () => {};
+
+test('a token is checked before it is kept', async () => {
+  await assert.rejects(connect('short', {}), /doesn’t look like a token/);
+  await assert.rejects(connect(TOKEN, { fetch: async () => { throw new TypeError(); }, wait }), /didn’t accept that token/);
+  assert.equal(discogsAccount(), null);
+  let header;
+  const fetch = async (address, { headers }) => { header = headers.Authorization; return answer({ username: 'tester' }); };
+  assert.equal(await connect(` ${TOKEN} `, { fetch, wait }), 'tester');
+  assert.equal(header, `Discogs token=${TOKEN}`);
+  assert.deepEqual(discogsAccount(), { token: TOKEN, username: 'tester' });
+});
+
+test('a price is suggested for the condition, or else what is for sale', async () => {
+  const shop = (suggestions) => async (address) => (address.includes('price_suggestions') ? suggestions
+    : answer({ num_for_sale: 2, lowest_price: { value: 9, currency: 'GBP' } }));
+  const options = { fetch: shop(answer({ 'Very Good Plus (VG+)': { value: 12, currency: 'GBP' } })), wait };
+  assert.deepEqual(await marketPrice({ discogsID: 1, vinylCondition: 'VG+' }, 'GBP', options), { isSuggested: true, value: 12, currency: 'GBP' });
+  const refused = { fetch: shop(answer({}, 404)), wait };
+  assert.deepEqual(await marketPrice({ discogsID: 1, vinylCondition: 'VG+' }, 'GBP', refused), { isSuggested: false, count: 2, value: 9, currency: 'GBP' });
+});
+
+const entry = (id) => ({
+  instance_id: id, basic_information: { id, title: `Album ${id}`, artists: [{ name: 'Band' }], formats: [{ name: 'Vinyl', qty: '1' }], cover_image: `https://i.discogs.com/${id}.jpg` },
+});
+function fakeLibrary() {
+  const records = new Map();
+  return {
+    records,
+    all: async () => [...records.values()],
+    load: async (id) => records.get(id),
+    save: async (record) => { records.set(record.id, record); },
+  };
+}
+const cover = async () => ({ id: 'c', color: 1, photo: new ArrayBuffer(0), thumb: new ArrayBuffer(0) });
+
+test('every page is imported, then the covers, and running again adds nothing', async () => {
+  const library = fakeLibrary(), pages = [[entry(1), entry(2)], [entry(3)]];
+  const fetch = async (address) => answer({ pagination: { pages: 2, items: 3 }, releases: pages[Number(new URL(address).searchParams.get('page')) - 1] });
+  const run = () => startImport({ username: 'tester', library, changed: () => {}, options: { fetch, wait }, getCover: cover });
+  await run();
+  assert.equal(importState().message, '3 records added.');
+  assert.deepEqual([...library.records.values()].map((r) => r.coverID), ['c', 'c', 'c']);
+  await run();
+  assert.equal(importState().message, '0 records added. 3 had been imported before.');
+});
+
+test('a stopped import says so, and the next one finishes it', async () => {
+  const library = fakeLibrary();
+  const fetch = async () => answer({ pagination: { pages: 1, items: 2 }, releases: [entry(1), entry(2)] });
+  const run = (getCover) => startImport({ username: 'tester', library, changed: () => {}, options: { fetch, wait }, getCover });
+  await run(async () => { stopImport(); return null; });
+  assert.equal(importState().message, 'Stopped. 2 records added so far. Import again to carry on.');
+  assert.equal(importState().isRunning, false);
+  await run(cover);
+  assert.deepEqual([...library.records.values()].map((r) => r.coverID), ['c', 'c']);
+});
+
+test('after three pictures fail, Discogs is not asked for more', async () => {
+  const asked = [];
+  const fetch = async (address) => {
+    asked.push(new URL(address).hostname);
+    if (address.includes('i.discogs.com')) throw new TypeError();
+    return answer({ releases: [] });
+  };
+  const find = coverFinder({ fetch, wait, picture: async () => ({}) });
+  for (let i = 0; i < 5; i++) assert.equal(await find({ artist: 'A', title: 'B', catalogueNumber: '' }, 'https://i.discogs.com/x.jpg', new AbortController().signal), null);
+  assert.equal(asked.filter((host) => host === 'i.discogs.com').length, 3);
+  assert.equal(asked.filter((host) => host === 'musicbrainz.org').length, 5);
+});

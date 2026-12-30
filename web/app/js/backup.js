@@ -1,4 +1,5 @@
-// A backup is a text file: a heading, then a line for each record with its photo inside.
+// A backup is a text file: a heading, then a line for each record with its photo inside, and one for each play.
+import { cleanPlay } from './plays.js';
 import { cleanRecord } from './records.js';
 
 export class BackupError extends Error {}
@@ -16,7 +17,7 @@ export const fromBase64 = (text) => Uint8Array.from(atob(text), (c) => c.charCod
 const PICTURES = [{ key: 'coverID', photo: 'photo', thumb: 'thumb' }, { key: 'vinylID', photo: 'vinylPhoto', thumb: 'vinylThumb' }];
 
 /** `loadPicture(id)` gives { photo, thumb }, or null. */
-export async function makeBackup(records, loadPicture) {
+export async function makeBackup(records, loadPicture, plays = []) {
   const parts = [`${JSON.stringify({ app: 'CrateMate', version: 1, records: records.length })}\n`];
   for (const record of records) {
     const line = { record };
@@ -27,11 +28,16 @@ export async function makeBackup(records, loadPicture) {
     // Turned into a file piece by piece, so a big library isn't held as one long text.
     parts.push(new Blob([JSON.stringify(line), '\n']));
   }
+  // Older versions of the app pass over these lines.
+  for (const play of plays) parts.push(`${JSON.stringify({ play })}\n`);
   return new Blob(parts, { type: 'application/json' });
 }
 
-/** Calls `save(record, pictures)` for each record. Returns how many there were, and how many were missing or damaged. */
-export async function readBackup(file, save) {
+/**
+ * Calls `save(record, pictures)` for each record and `savePlay(play)` for each play.
+ * Returns how many records there were, and how many were missing or damaged.
+ */
+export async function readBackup(file, save, savePlay) {
   let heading = null, restored = 0;
   for await (const line of lines(file)) {
     if (!heading) {
@@ -40,7 +46,12 @@ export async function readBackup(file, save) {
       if (heading.version !== 1) throw new BackupError('That backup is from a newer version of CrateMate.');
       continue;
     }
-    const raw = parse(line), record = cleanRecord(raw?.record);
+    const raw = parse(line), play = cleanPlay(raw?.play);
+    if (play) {
+      await savePlay?.(play);
+      continue;
+    }
+    const record = cleanRecord(raw?.record);
     if (!record) continue;
     const pictures = [];
     for (const { key, photo, thumb } of PICTURES) {

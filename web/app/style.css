@@ -132,6 +132,10 @@ dialog::backdrop { background: rgb(0 0 0 / 45%); }
 .sheet[open] { display: flex; flex-direction: column; gap: 14px; animation: rise 0.3s cubic-bezier(0.2, 0.8, 0.3, 1); }
 .sheet .wide { flex: none; }
 .sheet-head { display: flex; align-items: center; justify-content: space-between; }
+/* Swiping right goes back. Up and down is left to scroll. */
+.swipes, .swipes > * { touch-action: pan-y pinch-zoom; }
+.swipes > * { translate: var(--swiped, 0); transition: translate 0.2s; }
+.swipes.swiping > * { transition: none; }
 @keyframes rise { from { transform: translateY(40%); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .screen[open], .sheet[open] { animation: none; } }
 .bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 20px; }
@@ -157,6 +161,23 @@ dialog::backdrop { background: rgb(0 0 0 / 45%); }
 .star svg { width: 30px; height: 30px; stroke-width: 2; }
 .star.filled svg { fill: currentColor; }
 .stars span { margin-left: 8px; font-weight: 700; }
+.plays { display: flex; flex-direction: column; gap: 8px; }
+.plays p { font-weight: 700; }
+.solid { background: var(--on-record); color: var(--record); }
+.logged { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tracks h4 { margin-top: 12px; font-size: 17px; }
+.tracks ol { list-style: none; padding: 0; }
+.tracks li { display: flex; gap: 10px; padding: 4px 0; }
+.tracks .number { min-width: 2.2em; font-weight: 700; }
+.tracks .song { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.tracks > p { margin-top: 6px; }
+.sides { display: flex; flex-wrap: wrap; gap: 8px; }
+.side { background: var(--control); }
+.history { display: flex; flex-direction: column; gap: 6px; }
+.history h3 { margin-top: 8px; }
+.play-row { display: flex; align-items: center; gap: 12px; min-height: 52px; text-align: left; }
+.play-row .cover { width: 44px; height: 44px; flex: none; }
+.play-what { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
 .album { position: relative; z-index: 1; aspect-ratio: 1; cursor: pointer; }
 .big-cover { position: absolute; inset: 0; z-index: 2; box-shadow: 0 8px 26px rgb(0 0 0 / 35%); }
 .big-cover img { width: 100%; height: 100%; display: block; object-fit: cover; }
@@ -268,3 +289,13 @@ a.pill { color: inherit; text-decoration: none; }
 .movable { touch-action: none; cursor: move; }
 .circle-size { display: flex; align-items: center; gap: 14px; padding: 0 20px; font-weight: 700; }
 .circle-size input { flex: 1; height: 44px; margin: 0; accent-color: #fff; }
+
+/* Discogs */
+.sheet-body { display: contents; }
+.steps { padding-left: 22px; display: flex; flex-direction: column; gap: 6px; }
+.connect, .leaving-choice { display: flex; flex-direction: column; gap: 12px; }
+.sheet a { color: inherit; }
+.sheet [role=status]:empty, .sheet-body p:empty, .leaving-choice:empty { display: none; }
+.importing { display: block; text-align: left; text-decoration: underline; }
+.on-discogs { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.on-discogs p:empty { display: none; }

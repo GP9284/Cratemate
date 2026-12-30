@@ -1,21 +1,25 @@
 // A record pulled out of the library, on a background taken from its cover. Its vinyl slides out of the sleeve.
 import { byline, colorOf } from './cover.js';
+import { discogsPanel } from './discogs-panel.js';
 import { imageURL, thumbURL } from './images.js';
+import { playPanel } from './play-log.js';
 import { RATINGS, cssColor, inkOn, ratingName } from './records.js';
 import { loadPhoto } from './store.js';
+import { swipeBack } from './swipe.js';
+import { trackList } from './track-list.js';
 import { h, icon, openDialog } from './ui.js';
 import { conditionText, formatAmount } from './value.js';
-import { discBackground } from './vinyl.js';
+import { discBackground, pictureSearch } from './vinyl.js';
 
 /** The user's own rating. Tapping a star rates the record, and tapping it again takes the rating away. */
-function ratingStars(record, rate) {
+function ratingStars(record, keep) {
   const words = h('span', { role: 'status' });
   const stars = RATINGS.map((star) => h('button', { class: 'star', 'aria-label': ratingName(star), onclick: async () => {
     const before = record.rating ?? null;
     record.rating = before === star ? null : star;
     draw();
     try {
-      await rate(record);
+      await keep(record);
     } catch {
       record.rating = before;
       draw();
@@ -34,10 +38,10 @@ function ratingStars(record, rate) {
 }
 
 /**
- * `source` is from `pullFrom`. `edit(record, options)`, `chooseVersion(record)`, `remove(record)` and `rate(record)`
- * are the library's, and `closed` tells it the screen has gone.
+ * `source` is from `pullFrom`. `edit(record, options)`, `chooseVersion(record)`, `remove(record)`, `keep(record)`
+ * and `history` are the library's, and `closed` tells it the screen has gone.
  */
-export async function openRecord(record, source, { edit, chooseVersion, remove, rate, closed }) {
+export async function openRecord(record, source, { edit, chooseVersion, remove, keep, history, closed }) {
   await source?.lift();
   const color = colorOf(record), urls = [];
   let isClosed = false, isLeaving = false, isMoving = false;
@@ -104,17 +108,23 @@ export async function openRecord(record, source, { edit, chooseVersion, remove, 
   const details = [
     ['Median value', worth], ['Condition', conditionText(record)],
     ['Vinyl', record.vinyl], ['Format', record.format], ['Label', record.label], ['Catalogue number', record.catalogueNumber],
-    ['Barcode', record.barcode], ['Notes', record.notes],
+    ['Barcode', record.barcode], ['Pressed in', record.country],
+    ['Genre', [...(record.genres ?? []), ...(record.styles ?? [])].join(', ')], ['Notes', record.notes],
   ].filter(([, value]) => value);
   const scroller = h('div', { class: 'scroller' }, album,
-    h('div', { class: 'row vinyl-buttons' }, vinylButton, addPicture),
+    h('div', { class: 'row vinyl-buttons' }, vinylButton, addPicture,
+      h('a', { class: 'outline pill', href: pictureSearch(record), target: '_blank', rel: 'noopener noreferrer' }, 'Search images')),
     h('h2', {}, record.title), h('p', { class: 'byline' }, byline(record)),
-    ratingStars(record, rate),
-    details.length > 0 && h('dl', {}, details.map(([name, value]) => h('div', { class: ['Median value', 'Notes', 'Vinyl'].includes(name) && 'across' }, h('dt', {}, name), h('dd', {}, value)))),
+    ratingStars(record, keep),
+    playPanel(record, history),
+    trackList(record, keep),
+    details.length > 0 && h('dl', {}, details.map(([name, value]) => h('div', { class: ['Median value', 'Genre', 'Notes', 'Vinyl'].includes(name) && 'across' }, h('dt', {}, name), h('dd', {}, value)))),
+    discogsPanel(record),
     h('div', { class: 'row' },
       record.albumID && h('button', { class: 'outline pill', onclick: () => chooseVersion(record, () => dialog.close()) }, 'Change version'),
       h('button', { class: 'outline pill', onclick: async () => {
-        if (!confirm(`Delete “${record.title}”? Its pictures are deleted too. This can’t be undone.`)) return;
+        const kept = history.of(record).length ? ' Its plays stay in your history.' : '';
+        if (!confirm(`Delete “${record.title}”? Its pictures are deleted too.${kept} This can’t be undone.`)) return;
         if (await remove(record)) dialog.close();
       } }, 'Delete record')));
 
@@ -132,10 +142,12 @@ export async function openRecord(record, source, { edit, chooseVersion, remove, 
       closed?.();
     },
   });
+  swipeBack(dialog, leave);
   // Straight away, rather than when the close is announced, so the cover isn't missing for a moment.
   const close = dialog.close.bind(dialog);
   dialog.close = () => { source?.release(isDropping); close(); };
   dialog.style.setProperty('--record', cssColor(color));
+  dialog.style.setProperty('--on-record', inkOn(color));
   dialog.style.color = inkOn(color);
   await source?.take(album);
   album.classList.add('peeking');

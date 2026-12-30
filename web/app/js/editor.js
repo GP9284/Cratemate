@@ -1,8 +1,12 @@
 // Adds a record, or edits one that's already in the library.
 import { pictureField } from './picture-field.js';
+import { MOST_DISCS, cleanDiscs } from './plays.js';
 import { applyDraft, canSave, isYearValid, newRecord } from './records.js';
+import { swipeBack } from './swipe.js';
+import { tracksText } from './tracks.js';
 import { h, openDialog } from './ui.js';
 import { CURRENCIES, GRADES, chosenCurrency, discogsSearch, parseAmount } from './value.js';
+import { pictureSearch } from './vinyl.js';
 
 const FIELDS = [
   { name: 'artist', label: 'Artist', autocapitalize: 'words' },
@@ -23,6 +27,8 @@ const NOTES = { name: 'notes', label: 'Notes' };
  */
 export function openEditor(existing, save, { details = {}, getCover, note, showVinyl = false } = {}) {
   const original = { ...newRecord(), ...existing, ...details };
+  // The songs belonged to the other pressing.
+  if (existing && original.musicBrainzID !== existing.musicBrainzID) Object.assign(original, { tracks: null, tracksGuessed: false });
   let isSaving = false, dialog = null;
 
   const inputs = Object.fromEntries([...FIELDS, VINYL, NOTES].map(({ name, label, ...rest }) => {
@@ -36,6 +42,11 @@ export function openEditor(existing, save, { details = {}, getCover, note, showV
     select.value = original[name] ?? '';
     return select;
   };
+  inputs.discs = h('select', { id: 'field-discs' },
+    Array.from({ length: MOST_DISCS }, (_, i) => h('option', { value: i + 1 }, i + 1)));
+  inputs.discs.value = cleanDiscs(original.discs);
+  inputs.tracks = h('textarea', { id: 'field-tracks', autocomplete: 'off', 'aria-describedby': 'tracks-note' });
+  inputs.tracks.value = tracksText(original.tracks);
   inputs.vinylCondition = grade('vinylCondition');
   inputs.sleeveCondition = grade('sleeveCondition');
   inputs.value = h('input', { id: 'field-value', inputmode: 'decimal', autocomplete: 'off', 'aria-describedby': 'value-problem' });
@@ -54,6 +65,7 @@ export function openEditor(existing, save, { details = {}, getCover, note, showV
   const valueProblem = h('p', { class: 'problem', id: 'value-problem' });
   // Opens beside the app, so what's typed here stays.
   const discogs = h('a', { class: 'outline pill', target: '_blank', rel: 'noopener noreferrer' }, 'Look it up on Discogs');
+  const images = h('a', { class: 'outline pill', target: '_blank', rel: 'noopener noreferrer' }, 'Search images of it');
   const saveButton = h('button', { class: 'text-button', type: 'submit', form: 'record-form' }, 'Save');
   const cover = pictureField('sleeve', original.coverID, () => refresh());
   const vinyl = pictureField('disc', original.vinylID, () => refresh());
@@ -67,6 +79,8 @@ export function openEditor(existing, save, { details = {}, getCover, note, showV
     valueProblem.textContent = Number.isNaN(parseAmount(inputs.value.value)) ? 'Enter the value as a number, such as 25 or 12.50.' : '';
     discogs.href = discogsSearch(draft());
     discogs.hidden = !['artist', 'title', 'barcode'].some((name) => inputs[name].value.trim());
+    images.href = pictureSearch(draft());
+    images.hidden = !['artist', 'title'].some((name) => inputs[name].value.trim());
   }
 
   async function submit(event) {
@@ -101,7 +115,11 @@ export function openEditor(existing, save, { details = {}, getCover, note, showV
       h('h2', {}, existing ? 'Edit record' : 'Add record'), saveButton),
     h('form', { id: 'record-form', class: 'scroller', novalidate: true, onsubmit: submit, oninput: refresh },
       note && h('p', { class: 'status' }, note), problem, cover.element,
-      FIELDS.map(field), vinylHeading, vinyl.element, field(VINYL),
+      FIELDS.flatMap((each) => [field(each), each.name === 'format' && field({ name: 'discs', label: 'Number of discs' })]),
+      vinylHeading, vinyl.element, h('div', { class: 'row' }, images), field(VINYL),
+      h('h3', {}, 'Tracks'),
+      h('div', { class: 'field' }, h('label', { for: 'field-tracks' }, 'Songs, one to a line'), inputs.tracks,
+        h('p', { class: 'note', id: 'tracks-note' }, 'Such as A1. Dreams, where the letter is the side.')),
       h('h3', {}, 'Condition and value'),
       field({ name: 'vinylCondition', label: 'Vinyl condition' }), field({ name: 'sleeveCondition', label: 'Sleeve condition' }),
       h('div', { class: 'field' }, h('label', { for: 'field-value' }, 'Median value'),
@@ -111,6 +129,10 @@ export function openEditor(existing, save, { details = {}, getCover, note, showV
       field(NOTES),
       h('p', {}, 'Only the artist and title are needed. You can add the rest later.')),
   ], { canClose: canLeave, onClose: () => pictures.forEach((p) => p.stop()) });
+  swipeBack(dialog, () => {
+    if (!canLeave()) return false;
+    dialog.close();
+  });
   refresh();
   if (getCover) cover.download(getCover);
   if (showVinyl) vinylHeading.scrollIntoView();

@@ -31,3 +31,11 @@ export function discBackground(description) {
     'repeating-radial-gradient(circle, #0000 0 1.1%, #0003 1.3% 1.5%)', ...spots, `linear-gradient(${base}, ${base})`,
   ].join(', ');
 }
+
+/** A web search for pictures of this record, to see what its vinyl should look like. */
+export function pictureSearch({ artist = '', title = '', vinyl = '' }) {
+  const words = [artist, title, vinyl].map((word) => word.trim()).filter(Boolean).join(' ');
+  // "Red vinyl" already says so.
+  const query = /\bvinyl\b/i.test(words) ? words : `${words} vinyl`;
+  return `https://www.google.com/search?${new URLSearchParams({ tbm: 'isch', q: query })}`;
+}

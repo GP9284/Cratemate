@@ -2,13 +2,18 @@
 import { BackupError, makeBackup, readBackup } from './backup.js';
 import { coverFlowView } from './cover-flow.js';
 import { crateView } from './crate.js';
+import { importState, watchImport } from './discogs-import.js';
+import { openDiscogs } from './discogs-screen.js';
+import { discogsAccount } from './discogs.js';
 import { openEditor } from './editor.js';
 import { openFinder } from './finder.js';
 import { detailsFrom, downloadCover } from './lookup.js';
+import { openHistory } from './play-log.js';
+import { playTotals } from './plays.js';
 import { openRecord } from './record-view.js';
-import { RATINGS, SORTS, minimumName, ratedAtLeast, searchRecords, sortRecords } from './records.js';
+import { RATINGS, SORTS, minimumName, onlyShown, searchRecords, shownName, sortRecords } from './records.js';
 import { addSamples } from './samples.js';
-import { allRecords, deleteRecords, loadPhoto, loadThumb, saveRecord } from './store.js';
+import { allPlays, allRecords, deletePlay, deleteRecords, loadPhoto, loadRecord, loadThumb, savePlay, saveRecord } from './store.js';
 import { count, h, icon, openDialog } from './ui.js';
 import { CURRENCIES, chooseCurrency, chosenCurrency, currencyName, totalText } from './value.js';
 import { openVersions } from './versions.js';
@@ -25,13 +30,13 @@ const remembered = (key, choices, usual) => {
   const value = localStorage.getItem(key);
   return Object.hasOwn(choices, value) ? value : usual;
 };
-let records = [], view = null, frontID = null;
+let records = [], plays = [], view = null, frontID = null;
 let sort = remembered('sort', SORTS, 'color'), mode = remembered('mode', MODES, 'crate');
 let columns = Number(remembered('wallColumns', { 2: 1, 3: 1, 4: 1 }, '3'));
 /** What's being searched for, or null when the search field is closed. */
 let search = null;
-/** Only records rated this well show, or all of them at 0. Never remembered, so none seem to be lost. */
-let minimum = 0;
+/** Which records show, as `onlyShown` takes it. Never remembered, so none seem to be lost. */
+let shown = 0;
 
 const isOnHomeScreen = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const isApple = /iPhone|iPad/.test(navigator.userAgent) || (navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1);
@@ -43,7 +48,7 @@ function show() {
   document.documentElement.dataset.mode = mode;
   document.querySelectorAll('meta[name=theme-color]').forEach((meta, i) => { meta.content = MODES[mode].colors[i]; });
   if (!records.length) search = null;
-  if (!records.some((record) => record.rating)) minimum = 0;
+  if (shown === 'never' ? !plays.length : !records.some((record) => record.rating)) shown = 0;
   // Safari and the Home Screen don't share what they've saved.
   const hint = isApple && !isOnHomeScreen && search === null && h('p', { class: 'hint' },
     'Tap Share, then Add to Home Screen, before adding records. Ones you add here in Safari won’t appear in the Home Screen app.');
@@ -52,6 +57,7 @@ function show() {
   main.replaceChildren(...[
     search === null ? titleBar() : searchBar(),
     total && h('p', { class: 'total worth' }, total),
+    search === null && importLine(),
     records.length > 0 && h('div', { class: 'modes', role: 'group', 'aria-label': 'Library view' },
       Object.entries(MODES).map(([value, { name }]) => pill(name, value === mode, () => {
         mode = value;
@@ -65,6 +71,43 @@ function show() {
   main.querySelector('.sorts [aria-pressed=true]')?.scrollIntoView({ inline: 'center', block: 'nearest' });
   showRecords();
 }
+
+/** How the import is getting on, which also leads back to it. */
+function importLine() {
+  const { isRunning, message } = importState();
+  return h('button', { class: 'total importing', hidden: !isRunning, onclick: showDiscogs }, message);
+}
+
+watchImport(({ isRunning, message }) => {
+  const line = main.querySelector('.importing');
+  if (line) Object.assign(line, { hidden: !isRunning, textContent: message });
+});
+
+/** Set when the library has changed behind a screen that's still open. */
+let isStale = false;
+
+/** For changes made in the background. Redrawing under an open record would lose its place. */
+async function refresh() {
+  if (document.querySelector('dialog.screen')) isStale = true;
+  else await reload().catch(() => {});
+}
+
+const discogsLibrary = {
+  records: () => records,
+  all: allRecords,
+  load: loadRecord,
+  save: (record, pictures) => saveRecord(record, pictures),
+  async remove(gone) {
+    await deleteRecords(gone);
+    await reload();
+  },
+  async changed() {
+    navigator.storage?.persist?.().catch(() => {});
+    await refresh();
+  },
+};
+
+const showDiscogs = () => openDiscogs({ library: discogsLibrary });
 
 const titleBar = () => h('header', { class: 'top' },
   h('div', {}, h('h1', {}, 'Library'), records.length > 0 && h('p', {}, count(records.length, 'record'))),
@@ -114,15 +157,17 @@ function showRecords() {
     place.replaceChildren(h('div', { class: 'empty' },
       h('h2', {}, 'No records yet'), h('p', {}, 'Add the first one from your collection.'),
       h('button', { class: 'wide chosen-button', onclick: add }, 'Add a record'),
+      h('button', { class: 'wide outline', onclick: showDiscogs }, 'Import from Discogs'),
       h('button', { class: 'plain-button', onclick: (event) => tryOut(event.currentTarget) }, 'Try it with well-known albums')));
     return;
   }
-  const found = sortRecords(searchRecords(ratedAtLeast(records, minimum), search ?? ''), sort);
+  const totals = playTotals(plays);
+  const found = sortRecords(searchRecords(onlyShown(records, shown, totals), search ?? ''), sort, totals);
   // Says when records are being left out, with the way to get them back.
-  const total = minimum
+  const total = shown
     ? h('div', { class: 'total filtered' },
-      h('p', { role: 'status' }, `${count(found.length, 'record')} rated ${minimumName(minimum)}`),
-      h('button', { class: 'text-button', onclick: () => { minimum = 0; show(); } }, 'Show all'))
+      h('p', { role: 'status' }, `${count(found.length, 'record')} ${shownName(shown)}`),
+      h('button', { class: 'text-button', onclick: () => { shown = 0; show(); } }, 'Show all'))
     : search?.trim() && h('p', { class: 'total', role: 'status' }, count(found.length, 'record'));
   if (found.length) {
     view = MODES[mode].view({
@@ -132,7 +177,7 @@ function showRecords() {
     view.start?.();
   } else if (!search?.trim()) {
     place.replaceChildren(total, h('div', { class: 'empty no-matches' },
-      h('h2', {}, 'No records match'), h('p', {}, 'Rate a record from its screen, or show them all.')));
+      h('h2', {}, 'No records match'), h('p', {}, shown === 'never' ? 'You’ve played every one.' : 'Rate a record from its screen, or show them all.')));
   } else {
     place.replaceChildren(total, h('div', { class: 'empty no-matches' },
       h('h2', {}, 'No records match'), h('p', {}, 'Try an artist or a shorter word.'),
@@ -145,9 +190,24 @@ function showRecords() {
 }
 
 async function reload() {
-  records = await allRecords();
+  [records, plays] = await Promise.all([allRecords(), allPlays()]);
   show();
 }
+
+/** The list is made anew at each change, so a screen can tell that there's been one. */
+const history = {
+  all: () => plays,
+  of: (record) => plays.filter((play) => play.recordID === record.id),
+  record: (id) => records.find((record) => record.id === id),
+  async save(play) {
+    await savePlay(play);
+    plays = [...plays.filter((other) => other.id !== play.id), play];
+  },
+  async remove(play) {
+    await deletePlay(play.id);
+    plays = plays.filter((other) => other.id !== play.id);
+  },
+};
 
 async function save(record, pictures) {
   await saveRecord(record, pictures);
@@ -157,7 +217,7 @@ async function save(record, pictures) {
   // A new record may not match the search or have the rating, and would seem to be missing.
   if (!records.some((r) => r.id === record.id)) {
     search = null;
-    minimum = 0;
+    shown = 0;
   }
   await reload();
 }
@@ -169,13 +229,27 @@ async function pullOut(record, source) {
   // A second tap while it's still on its way out.
   if (isPulling) return;
   isPulling = true;
-  const rating = record.rating ?? null;
+  const rating = record.rating ?? null, before = plays;
   try {
     await openRecord(record, source, {
-      edit: (chosen, options) => openEditor(chosen, save, options), chooseVersion, remove,
-      rate: (chosen) => saveRecord(chosen),
-      // The library only needs drawing again if the rating decides what's where.
-      closed: () => { if ((record.rating ?? null) !== rating && (minimum || sort === 'rating')) show(); },
+      edit: (chosen, options) => openEditor(chosen, save, options), chooseVersion, remove, history,
+      // Songs can arrive after the record has been changed or deleted, which this mustn't undo.
+      async keep(chosen) {
+        if (!records.includes(chosen)) return;
+        // A cover may have arrived from Discogs since this screen opened.
+        const saved = await loadRecord(chosen.id);
+        if (!chosen.coverID && saved?.coverID) Object.assign(chosen, { coverID: saved.coverID, coverColor: saved.coverColor });
+        await saveRecord(chosen);
+      },
+      // The library only needs drawing again if what's changed decides what's where.
+      closed() {
+        const isRatingUsed = sort === 'rating' || typeof shown === 'number' && shown > 0;
+        const arePlaysUsed = sort === 'mostPlayed' || sort === 'recent' || shown === 'never';
+        if (isStale) {
+          isStale = false;
+          reload().catch(() => {});
+        } else if ((record.rating ?? null) !== rating && isRatingUsed || plays !== before && arePlaysUsed) show();
+      },
     });
   } finally {
     isPulling = false;
@@ -187,7 +261,8 @@ function chooseVersion(record, closeRecord) {
   const versions = openVersions(album, {
     note: (version) => (version.id === record.musicBrainzID ? 'The one you have now' : ''),
     choose(version) {
-      const details = version ? detailsFrom(version) : { musicBrainzID: null };
+      // Another pressing isn't the one Discogs listed.
+      const details = version ? { ...detailsFrom(version), discogsID: null, country: version.place } : { musicBrainzID: null };
       // What's already there is kept when the new version has nothing to say about it.
       for (const [name, value] of Object.entries(details)) if (value === '' && record[name]) delete details[name];
       openEditor(record, async (changed, pictures) => {
@@ -243,13 +318,15 @@ function openMenu() {
   let file = null;
   const backup = h('button', { class: 'wide chosen-button', disabled: true, onclick: saveFile }, 'Save a backup');
   async function prepare() {
-    if (!own.length) return;
+    if (!own.length && !plays.length) return;
     status.textContent = 'Getting the backup ready…';
     try {
+      // Plays of the albums added to try it out are left out with them.
+      const tried = new Set(samples.map((record) => record.id));
       const blob = await makeBackup(own, async (id) => {
         const [photo, thumb] = await Promise.all([loadPhoto(id), loadThumb(id)]);
         return photo && thumb ? { photo, thumb } : null;
-      });
+      }, plays.filter((play) => !tried.has(play.recordID)));
       const day = new Date().toLocaleDateString('sv');
       file = new File([blob], `CrateMate backup ${day}.json`, { type: 'application/json' });
       backup.disabled = false;
@@ -277,7 +354,7 @@ function openMenu() {
     if (!chosen || !confirm('Restore this backup? Records in it replace the same ones here. Your other records stay.')) return;
     status.textContent = 'Restoring…';
     try {
-      const { restored, missing } = await readBackup(chosen, saveRecord);
+      const { restored, missing } = await readBackup(chosen, saveRecord, savePlay);
       status.textContent = `${count(restored, 'record')} restored.`
         + (missing ? ` ${count(missing, 'record')} couldn’t be read from the file.` : '');
     } catch (error) {
@@ -286,19 +363,33 @@ function openMenu() {
     await reload();
   }
 
-  const rated = h('select', { id: 'rated', onchange: () => {
-    minimum = Number(rated.value);
+  const isRated = records.some((record) => record.rating);
+  const choices = [
+    [0, 'All records'], ...(isRated ? [...RATINGS].reverse().map((value) => [value, minimumName(value)]) : []),
+    ...(plays.length ? [['never', 'Never played']] : []),
+  ];
+  const showing = h('select', { id: 'showing', onchange: () => {
+    shown = showing.value === 'never' ? 'never' : Number(showing.value);
     frontID = null;
     show();
-  } }, [0, ...[...RATINGS].reverse()].map((value) => h('option', { value, selected: value === minimum }, value ? minimumName(value) : 'All records')));
+  } }, choices.map(([value, name]) => h('option', { value, selected: value === shown }, name)));
 
   const dialog = openDialog('sheet', 'Settings', [
     // At the top, so closing it never needs a scroll.
     h('div', { class: 'sheet-head' }, h('h2', {}, 'Settings'), h('button', { class: 'text-button', onclick: () => dialog.close() }, 'Done')),
+    // Settings closes, as the backup it has ready wouldn't have any changes made to the plays.
+    records.length + plays.length > 0 && h('button', { class: 'wide outline', onclick: () => {
+      dialog.close();
+      openHistory({ history, changed: show });
+    } }, 'Play history'),
+    h('button', { class: 'wide outline', onclick: () => {
+      dialog.close();
+      showDiscogs();
+    } }, discogsAccount() ? `Discogs: ${discogsAccount().username}` : 'Connect Discogs'),
     h('div', { class: 'field' }, h('label', { for: 'currency' }, 'Currency'), currency,
       h('p', { class: 'note', id: 'currency-note' }, 'Used for values you add from now on. Ones already saved keep their own currency.')),
     records.length > 0 && h('div', { class: 'field' }, h('label', { for: 'sort' }, 'Sort by'), sorting),
-    records.some((record) => record.rating) && h('div', { class: 'field' }, h('label', { for: 'rated' }, 'Show'), rated),
+    choices.length > 1 && h('div', { class: 'field' }, h('label', { for: 'showing' }, 'Show'), showing),
     h('p', {}, 'Your records are only kept on this device. Save a backup now and then, somewhere like iCloud Drive.'),
     backup,
     h('label', { class: 'wide outline file-button' }, 'Restore a backup',
@@ -310,7 +401,7 @@ function openMenu() {
     samples.length > 0 && h('button', { class: 'quiet danger', onclick: async (event) => {
       event.currentTarget.disabled = true;
       try {
-        await deleteRecords(samples);
+        await deleteRecords(samples, { withPlays: true });
         await reload();
         dialog.close();
       } catch {
