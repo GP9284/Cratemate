@@ -1,8 +1,9 @@
 // Draws a card of the year in review as a picture, so what's on screen is exactly what gets shared.
 import { cssColor, inkOn } from './records.js';
 
-export const CARD = { width: 390, height: 693 };
-const MARGIN = 28, GAP = 18, INSIDE = CARD.width - 2 * MARGIN;
+export const WIDTH = 390, MARGIN = 28;
+export const CARD = { width: WIDTH, height: 693 };
+const GAP = 18, INSIDE = WIDTH - 2 * MARGIN;
 const PLAIN = 0x8a8f94;
 const COLORS = {
   totals: 0x1f2a44, topArtist: 0x5a2a6b, topGenre: 0x1d5c4d, oneSided: 0xd8432f, busiestMonth: 0xf2b632,
@@ -12,8 +13,8 @@ const COLORS = {
 /** Behind the card, matching the cover where there's one record on it. */
 export const cardColor = (card) => COLORS[card.type] ?? card.played?.record?.coverColor ?? PLAIN;
 
-const title = (size) => `800 ${size}px "Sofia Sans Condensed", sans-serif`;
-const text = (size, weight = 700) => `${weight} ${size}px "Sofia Sans", sans-serif`;
+export const title = (size) => `800 ${size}px "Sofia Sans Condensed", sans-serif`;
+export const text = (size, weight = 700) => `${weight} ${size}px "Sofia Sans", sans-serif`;
 
 export const loadFonts = () => Promise.all([title(40), text(20), text(20, 500)].map((font) => document.fonts.load(font))).catch(() => {});
 
@@ -37,7 +38,7 @@ function wrap(context, words, width, most) {
 }
 
 /** Lines of one size. Returns its height, and draws it when given somewhere to start. */
-function paragraph(context, words, { font, height, most = 3, x = MARGIN, width = INSIDE }) {
+export function paragraph(context, words, { font, height, most = 3, x = MARGIN, width = INSIDE }) {
   context.font = font;
   const lines = wrap(context, words, width, most);
   return {

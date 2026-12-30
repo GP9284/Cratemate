@@ -2,7 +2,7 @@
 import { cssColor, inkOn } from './records.js';
 import { loadThumb } from './store.js';
 import { isSwipeBack } from './swipe.js';
-import { h, icon, openDialog } from './ui.js';
+import { h, icon, openDialog, sendPicture } from './ui.js';
 import { CARD, cardColor, drawCard, loadFonts } from './year-card.js';
 import { cardBlocks, cardText, yearOf, yearReview, yearsOf } from './year.js';
 
@@ -37,7 +37,7 @@ export function openYearReview({ plays, records }) {
   const where = h('span', { class: 'where', role: 'status' });
   const step = (by, label, name) => h('button', { class: 'step', 'aria-label': label, onclick: () => turn(page + by) }, icon(name));
   const previous = step(-1, 'Previous card', 'back'), next = step(1, 'Next card', 'forward');
-  const share = h('button', { class: 'outline pill', onclick: send }, 'Share');
+  const share = h('button', { class: 'outline pill', onclick: () => made[page] && sendPicture(made[page]) }, 'Share');
   const choice = years.length > 1 && h('select', { class: 'outline pill', 'aria-label': 'Year', onchange: () => {
     year = Number(choice.value);
     show();
@@ -121,22 +121,6 @@ export function openYearReview({ plays, records }) {
       slides[i].append(h('img', { src: address, alt: cardText(blocks), width: CARD.width, height: CARD.height }));
       tell();
     }
-  }
-
-  async function send() {
-    const file = made[page];
-    if (!file) return;
-    if (navigator.canShare?.({ files: [file] })) {
-      try {
-        await navigator.share({ files: [file] });
-      } catch (error) {
-        if (error.name !== 'AbortError') alert('The card couldn’t be shared. Try again.');
-      }
-      return;
-    }
-    const address = URL.createObjectURL(file);
-    h('a', { href: address, download: file.name }).click();
-    setTimeout(() => URL.revokeObjectURL(address), 60_000);
   }
 
   show();

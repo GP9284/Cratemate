@@ -36,6 +36,10 @@ A record's screen lists its songs under the side each is on. They come from Musi
 
 **Search images**, on a record's screen and by the vinyl in the edit form, opens a web search for pictures of it. A picture saved to Photos can then be added with **Choose photo**.
 
+## Sharing a record
+
+**Share**, on a record's screen, makes a card with the cover, title, artist and year, and opens the share sheet. The vinyl's picture can go on it instead. Your rating, the value, your notes and the Discogs link are only added if you switch them on, and are switched off again next time. The card is drawn from scratch, so location and other details hidden in a photo aren't sent.
+
 ## Discogs
 
 **Connect Discogs**, under the **⋯** button or on an empty library, takes a personal access token from [your Discogs developer settings](https://www.discogs.com/settings/developers). CrateMate only reads, and the token stays on the device: it isn't in backups.
@@ -74,6 +78,7 @@ There's nothing to install or build. In this folder, `npm start` serves the app 
 - `app/js/plays.js` and `app/js/play-log.js`: the rules for plays, and the screens for noting them
 - `app/js/tracks.js` and `app/js/track-list.js`: the songs on each side, and showing them
 - `app/js/swipe.js`: swiping right to go back
+- `app/js/share-card.js` and `share-screen.js`: drawing a record's card, and choosing what goes on it
 - `app/js/year.js`, `year-card.js` and `year-screen.js`: what's in the year in review, drawing its cards, and showing them
 - `app/js/discogs.js`, `discogs-map.js` and `discogs-import.js`: asking Discogs, reading what it says, and importing
 - `app/js/discogs-screen.js` and `discogs-panel.js`: connecting an account, and a record's price
