@@ -1,6 +1,8 @@
 // The library screen, and what ties the others together.
 import { BackupError, makeBackup, readBackup } from './backup.js';
 import { coverFlowView } from './cover-flow.js';
+import { crateIDsWith, inOrder, isIn, movedUp, newCrate } from './crate-list.js';
+import { openCrateRecords, openCrates, openShow } from './crate-screens.js';
 import { crateView } from './crate.js';
 import { importState, watchImport } from './discogs-import.js';
 import { openDiscogs } from './discogs-screen.js';
@@ -11,9 +13,11 @@ import { detailsFrom, downloadCover } from './lookup.js';
 import { openHistory } from './play-log.js';
 import { playTotals } from './plays.js';
 import { openRecord } from './record-view.js';
-import { RATINGS, SORTS, minimumName, onlyShown, searchRecords, shownName, sortRecords } from './records.js';
+import { NO_FILTER, SORTS, filterChoices, filterRecords, filterWords, searchRecords, sortRecords } from './records.js';
 import { addSamples } from './samples.js';
-import { allPlays, allRecords, deletePlay, deleteRecords, loadPhoto, loadRecord, loadThumb, savePlay, saveRecord } from './store.js';
+import {
+  allCrates, allPlays, allRecords, deleteCrate, deletePlay, deleteRecords, loadPhoto, loadRecord, loadThumb, saveCrates, savePlay, saveRecord, setInCrate,
+} from './store.js';
 import { count, h, icon, openDialog } from './ui.js';
 import { CURRENCIES, chooseCurrency, chosenCurrency, currencyName, totalText } from './value.js';
 import { openVersions } from './versions.js';
@@ -22,23 +26,26 @@ import { openYearReview } from './year-screen.js';
 import { offeredYear, yearsOf } from './year.js';
 
 const main = document.querySelector('main');
-// The colours are for the bar at the top of the phone, in light and dark.
 const MODES = {
-  crate: { name: 'Crate', view: crateView, colors: ['#d3e6e6', '#10363e'] },
-  coverFlow: { name: 'Cover flow', view: coverFlowView, colors: ['#fbeaf1', '#1f1024'] },
-  wall: { name: 'Wall', view: wallView, colors: ['#ffffff', '#17151b'] },
+  crate: { name: 'Crate', view: crateView },
+  coverFlow: { name: 'Cover flow', view: coverFlowView },
+  wall: { name: 'Wall', view: wallView },
 };
 const remembered = (key, choices, usual) => {
   const value = localStorage.getItem(key);
   return Object.hasOwn(choices, value) ? value : usual;
 };
-let records = [], plays = [], view = null, frontID = null;
+let records = [], plays = [], crates = [], view = null, frontID = null;
 let sort = remembered('sort', SORTS, 'color'), mode = remembered('mode', MODES, 'crate');
 let columns = Number(remembered('wallColumns', { 2: 1, 3: 1, 4: 1 }, '3'));
 /** What's being searched for, or null when the search field is closed. */
 let search = null;
-/** Which records show, as `onlyShown` takes it. Never remembered, so none seem to be lost. */
-let shown = 0;
+/** Which records show, as `filterRecords` takes it. Never remembered, so none seem to be lost. */
+let filter = NO_FILTER;
+/** How many records that and the search leave. */
+let found = 0;
+/** Goes up whenever a record is put in or taken out of a crate. */
+let crateChanges = 0;
 
 const isOnHomeScreen = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const isApple = /iPhone|iPad/.test(navigator.userAgent) || (navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1);
@@ -48,31 +55,43 @@ const pill = (name, isChosen, onclick) => h('button', { class: 'choice', 'aria-p
 
 function show() {
   document.documentElement.dataset.mode = mode;
-  document.querySelectorAll('meta[name=theme-color]').forEach((meta, i) => { meta.content = MODES[mode].colors[i]; });
   if (!records.length) search = null;
-  if (shown === 'never' ? !plays.length : !records.some((record) => record.rating)) shown = 0;
+  filter = stillThere(filter);
+  const crate = crates.find((each) => each.id === filter.crate);
+  const here = crate ? records.filter((record) => isIn(record, crate.id)) : records;
   // Safari and the Home Screen don't share what they've saved.
   const hint = isApple && !isOnHomeScreen && search === null && h('p', { class: 'hint' },
     'Tap Share, then Add to Home Screen, before adding records. Ones you add here in Safari won’t appear in the Home Screen app.');
   // Under the title, where it has the whole width.
-  const total = search === null && totalText(records, chosenCurrency());
+  const total = search === null && totalText(here, chosenCurrency());
+  const tabs = records.length > 0 && h('div', { class: 'modes', role: 'group', 'aria-label': 'Library view' },
+    Object.entries(MODES).map(([value, { name }]) => pill(name, value === mode, () => {
+      mode = value;
+      localStorage.setItem('mode', mode);
+      show();
+    })));
   main.replaceChildren(...[
-    search === null ? titleBar() : searchBar(),
-    total && h('p', { class: 'total worth' }, total),
+    h('div', { class: 'masthead' }, search === null ? titleBar(crate, here) : searchBar(), total && h('p', { class: 'total worth' }, total), tabs),
     search === null && yearOffer(),
     search === null && importLine(),
-    records.length > 0 && h('div', { class: 'modes', role: 'group', 'aria-label': 'Library view' },
-      Object.entries(MODES).map(([value, { name }]) => pill(name, value === mode, () => {
-        mode = value;
-        localStorage.setItem('mode', mode);
-        show();
-      }))),
     records.length > 0 && mode === 'wall' && wallControls(),
     hint,
     h('div', { class: 'results' }),
   ].filter(Boolean));
   main.querySelector('.sorts [aria-pressed=true]')?.scrollIntoView({ inline: 'center', block: 'nearest' });
   showRecords();
+}
+
+/** Lets go of any choice that no record or crate answers to any more. */
+function stillThere(chosen) {
+  const offered = filterChoices(records), next = { ...chosen };
+  if (!crates.some((crate) => crate.id === next.crate)) next.crate = null;
+  if (!offered.genres.includes(next.genre)) next.genre = null;
+  if (!offered.decades.includes(next.decade)) next.decade = null;
+  if (!offered.formats.includes(next.format)) next.format = null;
+  if (!offered.isRated) next.rating = 0;
+  if (!plays.length) next.isNeverPlayed = false;
+  return next;
 }
 
 /** A December reminder that the year in review is there. Dismissing it lasts until next year. */
@@ -125,8 +144,15 @@ const discogsLibrary = {
 
 const showDiscogs = () => openDiscogs({ library: discogsLibrary });
 
-const titleBar = () => h('header', { class: 'top' },
-  h('div', {}, h('h1', {}, 'Library'), records.length > 0 && h('p', {}, count(records.length, 'record'))),
+/** The title chooses what to look at: a crate, or records of one kind. */
+const titleBar = (crate, here) => h('header', { class: 'top' },
+  h('div', { class: 'heading' },
+    h('h1', {}, records.length
+      // A long name gets smaller, and a second line.
+      ? h('button', { class: crate?.name.length > 10 ? 'shelf long' : 'shelf', 'aria-haspopup': 'dialog', onclick: showChoices },
+        h('span', {}, crate?.name ?? 'Library'), icon('down'))
+      : 'Library'),
+    records.length > 0 && h('p', {}, count(here.length, 'record'))),
   records.length > 0 && roundButton('Search', 'search', () => {
     search = '';
     show();
@@ -171,6 +197,7 @@ function showRecords() {
   const place = main.querySelector('.results');
   if (!records.length) {
     place.replaceChildren(h('div', { class: 'empty' },
+      h('img', { class: 'badge', src: 'icons/icon-512.png', alt: '' }),
       h('h2', {}, 'No records yet'), h('p', {}, 'Add the first one from your collection.'),
       h('button', { class: 'wide chosen-button', onclick: add }, 'Add a record'),
       h('button', { class: 'wide outline', onclick: showDiscogs }, 'Import from Discogs'),
@@ -178,35 +205,90 @@ function showRecords() {
     return;
   }
   const totals = playTotals(plays);
-  const found = sortRecords(searchRecords(onlyShown(records, shown, totals), search ?? ''), sort, totals);
+  const shown = sortRecords(searchRecords(filterRecords(records, filter, totals), search ?? ''), sort, totals);
+  found = shown.length;
+  const words = filterWords(filter);
+  const showAll = () => choose({ ...NO_FILTER, crate: filter.crate });
   // Says when records are being left out, with the way to get them back.
-  const total = shown
+  const total = words
     ? h('div', { class: 'total filtered' },
-      h('p', { role: 'status' }, `${count(found.length, 'record')} ${shownName(shown)}`),
-      h('button', { class: 'text-button', onclick: () => { shown = 0; show(); } }, 'Show all'))
-    : search?.trim() && h('p', { class: 'total', role: 'status' }, count(found.length, 'record'));
-  if (found.length) {
+      h('p', { role: 'status' }, `${count(found, 'record')}: ${words}`),
+      // With nothing to show, the button is in the middle of the screen instead.
+      found > 0 && h('button', { class: 'text-button', onclick: showAll }, 'Show all'))
+    : search?.trim() && h('p', { class: 'total', role: 'status' }, count(found, 'record'));
+  const nothing = (...parts) => place.replaceChildren(...[total, h('div', { class: 'empty no-matches' }, parts)].filter(Boolean));
+  if (found) {
     view = MODES[mode].view({
-      records: found, startID: frontID, sort, columns, open: pullOut, moved: (record) => { frontID = record.id; },
+      records: shown, startID: frontID, sort, columns, open: pullOut, moved: (record) => { frontID = record.id; },
     });
     place.replaceChildren(...[total, view.element].filter(Boolean));
     view.start?.();
-  } else if (!search?.trim()) {
-    place.replaceChildren(total, h('div', { class: 'empty no-matches' },
-      h('h2', {}, 'No records match'), h('p', {}, shown === 'never' ? 'You’ve played every one.' : 'Rate a record from its screen, or show them all.')));
-  } else {
-    place.replaceChildren(total, h('div', { class: 'empty no-matches' },
-      h('h2', {}, 'No records match'), h('p', {}, 'Try an artist or a shorter word.'),
+  } else if (search?.trim()) {
+    nothing(h('h2', {}, 'No records match'), h('p', {}, 'Try an artist or a shorter word.'),
       h('button', { class: 'wide chosen-button', onclick: () => {
         search = '';
         show();
         main.querySelector('.search').focus();
-      } }, 'Clear search')));
+      } }, 'Clear search'));
+  } else if (filter.crate && !words) {
+    const crate = crates.find((each) => each.id === filter.crate);
+    nothing(h('h2', {}, 'This crate is empty'), h('p', {}, 'Tick the records that belong in it, or add them from their own screens.'),
+      h('button', { class: 'wide chosen-button', onclick: () => chooseRecords(crate) }, 'Choose records'));
+  } else {
+    nothing(h('h2', {}, 'No records match'), h('p', {}, 'Choose fewer things to narrow them by.'),
+      h('button', { class: 'wide chosen-button', onclick: showAll }, 'Show all'));
   }
 }
 
+/** Shows what's been chosen, from the start. Returns how many records that is. */
+function choose(next) {
+  if (JSON.stringify(next) !== JSON.stringify(filter)) frontID = null;
+  filter = next;
+  show();
+  return found;
+}
+
+const showChoices = () => openShow({
+  shelves, filter, hasPlays: plays.length > 0, apply: choose, manage: () => openCrates({ shelves, changed: show }), choose: chooseRecords,
+});
+const chooseRecords = (crate) => openCrateRecords({ crate, shelves, changed: show });
+
+/** The user's crates, and what can be done with them. */
+const shelves = {
+  all: () => crates,
+  records: () => records,
+  async add(name) {
+    const crate = newCrate(name, crates);
+    await saveCrates([crate]);
+    crates = inOrder([...crates, crate]);
+    return crate;
+  },
+  async rename(crate, name) {
+    const renamed = { ...crate, name };
+    await saveCrates([renamed]);
+    crates = crates.map((each) => (each.id === crate.id ? renamed : each));
+  },
+  async moveUp(crate) {
+    const moved = movedUp(crates, crate.id);
+    await saveCrates(moved);
+    crates = moved;
+  },
+  async remove(crate) {
+    await deleteCrate(crate.id);
+    crates = crates.filter((each) => each.id !== crate.id);
+    for (const record of records) if (isIn(record, crate.id)) record.crateIDs = record.crateIDs.filter((id) => id !== crate.id);
+  },
+  async put(record, crate, wanted) {
+    await setInCrate(record.id, crate.id, wanted);
+    // The same record is changed here, so that saving it later doesn't undo this.
+    record.crateIDs = crateIDsWith(record, crate.id, wanted);
+    crateChanges += 1;
+  },
+};
+
 async function reload() {
-  [records, plays] = await Promise.all([allRecords(), allPlays()]);
+  [records, plays, crates] = await Promise.all([allRecords(), allPlays(), allCrates()]);
+  crates = inOrder(crates);
   show();
 }
 
@@ -230,10 +312,10 @@ async function save(record, pictures) {
   // Asks the browser not to clear the library when the device runs low on space.
   navigator.storage?.persist?.().catch(() => {});
   frontID = record.id;
-  // A new record may not match the search or have the rating, and would seem to be missing.
+  // A new record may not match the search or what's chosen, and would seem to be missing.
   if (!records.some((r) => r.id === record.id)) {
     search = null;
-    shown = 0;
+    filter = NO_FILTER;
   }
   await reload();
 }
@@ -245,10 +327,10 @@ async function pullOut(record, source) {
   // A second tap while it's still on its way out.
   if (isPulling) return;
   isPulling = true;
-  const rating = record.rating ?? null, before = plays;
+  const rating = record.rating ?? null, before = plays, cratesBefore = crateChanges;
   try {
     await openRecord(record, source, {
-      edit: (chosen, options) => openEditor(chosen, save, options), chooseVersion, remove, history,
+      edit: (chosen, options) => openEditor(chosen, save, options), chooseVersion, remove, history, shelves,
       // Songs can arrive after the record has been changed or deleted, which this mustn't undo.
       async keep(chosen) {
         if (!records.includes(chosen)) return;
@@ -259,12 +341,13 @@ async function pullOut(record, source) {
       },
       // The library only needs drawing again if what's changed decides what's where.
       closed() {
-        const isRatingUsed = sort === 'rating' || typeof shown === 'number' && shown > 0;
-        const arePlaysUsed = sort === 'mostPlayed' || sort === 'recent' || shown === 'never';
+        const isRatingUsed = sort === 'rating' || filter.rating > 0;
+        const arePlaysUsed = sort === 'mostPlayed' || sort === 'recent' || filter.isNeverPlayed;
         if (isStale) {
           isStale = false;
           reload().catch(() => {});
-        } else if ((record.rating ?? null) !== rating && isRatingUsed || plays !== before && arePlaysUsed) show();
+        } else if ((record.rating ?? null) !== rating && isRatingUsed || plays !== before && arePlaysUsed
+          || crateChanges !== cratesBefore && filter.crate) show();
       },
     });
   } finally {
@@ -336,7 +419,7 @@ function openMenu() {
   let file = null;
   const backup = h('button', { class: 'wide chosen-button', disabled: true, onclick: saveFile }, 'Save a backup');
   async function prepare() {
-    if (!own.length && !plays.length) return;
+    if (!own.length && !plays.length && !crates.length) return;
     status.textContent = 'Getting the backup ready…';
     try {
       // Plays of the albums added to try it out are left out with them.
@@ -344,7 +427,7 @@ function openMenu() {
       const blob = await makeBackup(own, async (id) => {
         const [photo, thumb] = await Promise.all([loadPhoto(id), loadThumb(id)]);
         return photo && thumb ? { photo, thumb } : null;
-      }, plays.filter((play) => !tried.has(play.recordID)));
+      }, plays.filter((play) => !tried.has(play.recordID)), crates);
       const day = new Date().toLocaleDateString('sv');
       file = new File([blob], `CrateMate backup ${day}.json`, { type: 'application/json' });
       backup.disabled = false;
@@ -372,7 +455,7 @@ function openMenu() {
     if (!chosen || !confirm('Restore this backup? Records in it replace the same ones here. Your other records stay.')) return;
     status.textContent = 'Restoring…';
     try {
-      const { restored, missing } = await readBackup(chosen, saveRecord, savePlay);
+      const { restored, missing } = await readBackup(chosen, saveRecord, savePlay, (crate) => saveCrates([crate]));
       status.textContent = `${count(restored, 'record')} restored.`
         + (missing ? ` ${count(missing, 'record')} couldn’t be read from the file.` : '');
     } catch (error) {
@@ -380,17 +463,6 @@ function openMenu() {
     }
     await reload();
   }
-
-  const isRated = records.some((record) => record.rating);
-  const choices = [
-    [0, 'All records'], ...(isRated ? [...RATINGS].reverse().map((value) => [value, minimumName(value)]) : []),
-    ...(plays.length ? [['never', 'Never played']] : []),
-  ];
-  const showing = h('select', { id: 'showing', onchange: () => {
-    shown = showing.value === 'never' ? 'never' : Number(showing.value);
-    frontID = null;
-    show();
-  } }, choices.map(([value, name]) => h('option', { value, selected: value === shown }, name)));
 
   const dialog = openDialog('sheet', 'Settings', [
     // At the top, so closing it never needs a scroll.
@@ -411,7 +483,6 @@ function openMenu() {
     h('div', { class: 'field' }, h('label', { for: 'currency' }, 'Currency'), currency,
       h('p', { class: 'note', id: 'currency-note' }, 'Used for values you add from now on. Ones already saved keep their own currency.')),
     records.length > 0 && h('div', { class: 'field' }, h('label', { for: 'sort' }, 'Sort by'), sorting),
-    choices.length > 1 && h('div', { class: 'field' }, h('label', { for: 'showing' }, 'Show'), showing),
     h('p', {}, 'Your records are only kept on this device. Save a backup now and then, somewhere like iCloud Drive.'),
     backup,
     h('label', { class: 'wide outline file-button' }, 'Restore a backup',

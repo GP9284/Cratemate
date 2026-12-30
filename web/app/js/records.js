@@ -36,6 +36,8 @@ export function applyDraft(record, draft) {
     result.discs = cleanDiscs(Math.max(result.discs, discsFor(result.tracks)));
   }
   for (const field of CONDITIONS) result[field] = draft[field] ?? '';
+  // Only when typed over, so a genre is never split up just by saving.
+  if (draft.genres !== undefined && draft.genres.trim() !== genresText(record.genres).trim()) result.genres = parseGenres(draft.genres);
 
   const value = parseAmount(draft.value ?? '');
   const currency = value === null ? null : draft.valueCurrency;
@@ -50,16 +52,63 @@ export const RATINGS = [1, 2, 3, 4, 5];
 export const ratingName = (rating) => (rating ? `${rating} star${rating === 1 ? '' : 's'}` : 'Not rated');
 export const minimumName = (rating) => (rating === 5 ? ratingName(5) : `${ratingName(rating)} and up`);
 
-/**
- * `shown` is 0 for them all, a number of stars for those rated that well, or "never" for those never played.
- * Records with no rating are never as good as one star.
- */
-export function onlyShown(records, shown, totals = new Map()) {
-  if (shown === 'never') return records.filter((r) => !totals.has(r.id));
-  return shown ? records.filter((r) => r.rating >= shown) : records;
+/** What narrows the library, apart from searching. Records with no rating are never as good as one star. */
+export const NO_FILTER = Object.freeze({ crate: null, genre: null, decade: null, format: null, rating: 0, isNeverPlayed: false });
+
+export const decadeOf = (year) => year - year % 10;
+export const decadeName = (decade) => `${decade}s`;
+/** A double album on "2 × LP" is still on LP. */
+export const formatKind = (format = '') => format.replace(/^\d+\s*[x×]\s*/i, '').trim();
+const isSameWord = (a, b) => a.toLowerCase() === b.toLowerCase();
+
+/** A record has to match every choice made. */
+export function filterRecords(records, filter, totals = new Map()) {
+  const { crate, genre, decade, format, rating, isNeverPlayed } = { ...NO_FILTER, ...filter };
+  if (!crate && !genre && decade === null && !format && !rating && !isNeverPlayed) return records;
+  return records.filter((record) => (!crate || Boolean(record.crateIDs?.includes(crate)))
+    && (!genre || Boolean(record.genres?.some((each) => isSameWord(each, genre))))
+    && (decade === null || record.year !== null && decadeOf(record.year) === decade)
+    && (!format || isSameWord(formatKind(record.format), format))
+    && (!rating || record.rating >= rating)
+    && (!isNeverPlayed || !totals.has(record.id)));
 }
 
-export const shownName = (shown) => (shown === 'never' ? 'never played' : `rated ${minimumName(shown)}`);
+/** What there is to choose from. */
+export function filterChoices(records) {
+  return {
+    genres: onceEach(records.flatMap((record) => record.genres ?? [])),
+    decades: [...new Set(records.filter((record) => record.year).map((record) => decadeOf(record.year)))].sort((a, b) => a - b),
+    formats: onceEach(records.map((record) => formatKind(record.format))),
+    isRated: records.some((record) => record.rating),
+  };
+}
+
+/** Leaves out blanks, and words that only differ by capitals. */
+function onceEach(all) {
+  const found = new Map();
+  for (const word of all.map((each) => each.trim()).filter(Boolean)) {
+    if (!found.has(word.toLowerCase())) found.set(word.toLowerCase(), word);
+  }
+  return [...found.values()].sort((a, b) => a.localeCompare(b));
+}
+
+/** The choices as words, such as "Jazz, 1970s". The crate is left out, as it's the screen's title. */
+export function filterWords(filter) {
+  const { genre, decade, format, rating, isNeverPlayed } = { ...NO_FILTER, ...filter };
+  return [genre, decade !== null && decadeName(decade), format, rating && `rated ${minimumName(rating)}`, isNeverPlayed && 'never played']
+    .filter(Boolean).join(', ');
+}
+
+export const genresText = (genres) => (genres ?? []).join(', ');
+
+/** Typed genres, split at commas, apart from the one Discogs genre that has them. */
+export function parseGenres(text) {
+  const whole = 'Folk, World, & Country';
+  const parts = text.replace(/folk,\s*world,?\s*(&|and)\s*country/gi, '\0').split(/[,\n]/);
+  return onceEachInOrder(parts.map((part) => part.trim().replace('\0', whole)).filter(Boolean));
+}
+
+const onceEachInOrder = (words) => words.filter((word, i) => words.findIndex((other) => isSameWord(other, word)) === i);
 
 export function newRecord() {
   return {
@@ -67,7 +116,7 @@ export function newRecord() {
     format: '', discs: 1, tracks: null, tracksGuessed: false, barcode: '', vinyl: '', notes: '', dateAdded: Date.now(),
     vinylCondition: '', sleeveCondition: '', value: null, valueCurrency: null, valueDate: null, rating: null,
     musicBrainzID: null, albumID: null, coverID: null, coverColor: null, backID: null, insideIDs: [], vinylID: null, isSample: false,
-    genres: [], styles: [], country: '', discogsID: null, discogsInstanceID: null, fromDiscogs: false,
+    genres: [], styles: [], crateIDs: [], country: '', discogsID: null, discogsInstanceID: null, fromDiscogs: false,
   };
 }
 
@@ -100,7 +149,7 @@ export function cleanRecord(raw) {
   record.tracksGuessed = raw.tracksGuessed === true;
   for (const id of ['musicBrainzID', 'albumID', 'coverID', 'backID', 'vinylID']) if (typeof raw[id] === 'string') record[id] = raw[id];
   if (Array.isArray(raw.insideIDs)) record.insideIDs = raw.insideIDs.filter((id) => typeof id === 'string' && id);
-  for (const list of ['genres', 'styles']) if (Array.isArray(raw[list])) record[list] = raw[list].filter((each) => typeof each === 'string');
+  for (const list of ['genres', 'styles', 'crateIDs']) if (Array.isArray(raw[list])) record[list] = raw[list].filter((each) => typeof each === 'string');
   if (typeof raw.country === 'string') record.country = raw.country;
   for (const id of ['discogsID', 'discogsInstanceID']) if (Number.isInteger(raw[id])) record[id] = raw[id];
   record.fromDiscogs = raw.fromDiscogs === true;
@@ -142,6 +191,10 @@ export function sortRecords(records, sort, totals = new Map()) {
 }
 
 const channels = (color) => [color >> 16 & 255, color >> 8 & 255, color & 255];
+/** The sleeves in the icon, for records with no picture. The same record always gets the same one. */
+const SLEEVES = [0xeb6d50, 0xf4b242, 0x469b96, 0xf7ecd3, 0x29445d];
+export const plainColor = (record) => SLEEVES[[...record?.id ?? ''].reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % SLEEVES.length];
+
 export const cssColor = (color) => `rgb(${channels(color).join(' ')})`;
 
 /** The most common colour in an image, for sorting and tinting. `data` is RGBA. */

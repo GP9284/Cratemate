@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  applyDraft, canSave, cleanRecord, inkOn, isYearValid, mainColor, minimumName, newRecord, onlyShown, photoPages, ratingName, searchRecords, sortRecords,
+  NO_FILTER, applyDraft, canSave, cleanRecord, filterChoices, filterRecords, filterWords, formatKind, inkOn, isYearValid, mainColor, minimumName, newRecord,
+  parseGenres, photoPages, ratingName, searchRecords, sortRecords,
 } from '../app/js/records.js';
 
 const draft = (changes) => ({
@@ -98,9 +99,53 @@ test('sorting by rating puts the best first and unrated ones last', () => {
 
 test('a minimum rating leaves out lower and unrated records', () => {
   const records = [1, 3, 4, 5, null, undefined].map((rating) => record({ title: String(rating), rating }));
-  assert.deepEqual(titles(onlyShown(records, 4)), ['4', '5']);
-  assert.deepEqual(titles(onlyShown(records, 1)), ['1', '3', '4', '5']);
-  assert.equal(onlyShown(records, 0), records);
+  assert.deepEqual(titles(filterRecords(records, { rating: 4 })), ['4', '5']);
+  assert.deepEqual(titles(filterRecords(records, { rating: 1 })), ['1', '3', '4', '5']);
+  assert.equal(filterRecords(records, NO_FILTER), records);
+});
+
+const shelf = [
+  record({ title: 'Blue', year: 1959, format: 'LP', genres: ['Jazz'], crateIDs: ['fav'] }),
+  record({ title: 'Kind', year: 1970, format: '2 × LP', genres: ['jazz', 'Funk / Soul'] }),
+  record({ title: 'Single', year: null, format: '7-inch', genres: ['Rock'], crateIDs: ['party', 'fav'] }),
+  { ...record({ title: 'Old', year: 1979 }), crateIDs: undefined, genres: undefined },
+];
+
+test('records can be narrowed by crate, genre, decade and format, together', () => {
+  const found = (filter) => titles(filterRecords(shelf, filter));
+  assert.deepEqual(found({ crate: 'fav' }), ['Blue', 'Single']);
+  assert.deepEqual(found({ genre: 'Jazz' }), ['Blue', 'Kind']);
+  assert.deepEqual(found({ decade: 1970 }), ['Kind', 'Old']);
+  assert.deepEqual(found({ format: 'LP' }), ['Blue', 'Kind']);
+  assert.deepEqual(found({ crate: 'fav', genre: 'Jazz', decade: 1950 }), ['Blue']);
+  assert.deepEqual(found({ crate: 'fav', decade: 1970 }), []);
+});
+
+test('only what the records have is offered to choose from', () => {
+  assert.deepEqual(filterChoices(shelf), { genres: ['Funk / Soul', 'Jazz', 'Rock'], decades: [1950, 1970], formats: ['7-inch', 'LP'], isRated: false });
+  assert.deepEqual(filterChoices([]), { genres: [], decades: [], formats: [], isRated: false });
+  assert.equal(formatKind('3 x 12-inch'), '12-inch');
+  assert.equal(formatKind('12-inch'), '12-inch');
+});
+
+test('the choices are put into words, without the crate', () => {
+  assert.equal(filterWords({ crate: 'fav' }), '');
+  assert.equal(filterWords({ genre: 'Jazz', decade: 1970, format: 'LP', rating: 4, isNeverPlayed: true }),
+    'Jazz, 1970s, LP, rated 4 stars and up, never played');
+});
+
+test('genres are only split up when they are typed over', () => {
+  const folk = record({ genres: ['Folk, World, & Country', 'Rock'] });
+  assert.deepEqual(applyDraft(folk, draft({ genres: 'Folk, World, & Country, Rock' })).genres, folk.genres);
+  assert.deepEqual(applyDraft(folk, draft({ genres: 'folk, world and country, Pop, pop ' })).genres, ['Folk, World, & Country', 'Pop']);
+  assert.deepEqual(applyDraft(folk, draft({ genres: '' })).genres, []);
+  assert.deepEqual(applyDraft(folk, draft()).genres, folk.genres);
+  assert.deepEqual(parseGenres('Jazz,\nBlues'), ['Jazz', 'Blues']);
+});
+
+test('a record from a file keeps the crates it is in', () => {
+  assert.deepEqual(cleanRecord(record({ crateIDs: ['a', 4, 'b'] })).crateIDs, ['a', 'b']);
+  assert.deepEqual(cleanRecord(record({ crateIDs: 'a' })).crateIDs, []);
 });
 
 test('a rating survives editing and backups, and nonsense is dropped', () => {

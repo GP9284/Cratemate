@@ -1,4 +1,5 @@
 // The library, kept in this browser's own database on this device.
+import { crateIDsWith } from './crate-list.js';
 import { photoPages } from './records.js';
 
 const NAME = 'cratemate';
@@ -6,7 +7,7 @@ let opening;
 
 function open() {
   opening ??= new Promise((resolve, reject) => {
-    const request = indexedDB.open(NAME, 2);
+    const request = indexedDB.open(NAME, 3);
     // Only what's new is made, so a library saved by an older version is left as it was.
     request.onupgradeneeded = ({ oldVersion }) => {
       if (oldVersion < 1) {
@@ -15,7 +16,8 @@ function open() {
         request.result.createObjectStore('photos');
         request.result.createObjectStore('thumbs');
       }
-      request.result.createObjectStore('plays', { keyPath: 'id' });
+      if (oldVersion < 2) request.result.createObjectStore('plays', { keyPath: 'id' });
+      request.result.createObjectStore('crates', { keyPath: 'id' });
     };
     request.onsuccess = () => {
       const db = request.result;
@@ -33,7 +35,7 @@ function open() {
 async function change(work) {
   const db = await open();
   return new Promise((resolve, reject) => {
-    const transaction = db.transaction(['records', 'photos', 'thumbs', 'plays'], 'readwrite');
+    const transaction = db.transaction(['records', 'photos', 'thumbs', 'plays', 'crates'], 'readwrite');
     transaction.oncomplete = () => resolve();
     transaction.onerror = () => reject(transaction.error);
     transaction.onabort = () => reject(transaction.error ?? new Error('The change was stopped.'));
@@ -57,6 +59,31 @@ export const loadThumb = (id) => get('thumbs', 'get', id);
 export const allPlays = () => get('plays', 'getAll');
 export const savePlay = (play) => change((store) => { store('plays').put(play); });
 export const deletePlay = (id) => change((store) => { store('plays').delete(id); });
+export const allCrates = () => get('crates', 'getAll');
+export const saveCrates = (crates) => change((store) => { for (const crate of crates) store('crates').put(crate); });
+
+/** Its records stay. */
+export function deleteCrate(id) {
+  return change((store) => {
+    store('crates').delete(id);
+    const all = store('records').getAll();
+    all.onsuccess = () => {
+      for (const record of all.result) {
+        if (record.crateIDs?.includes(id)) store('records').put({ ...record, crateIDs: crateIDsWith(record, id, false) });
+      }
+    };
+  });
+}
+
+/** Changes nothing else about the record, whatever else has happened to it since it was read. */
+export function setInCrate(recordID, crateID, wanted) {
+  return change((store) => {
+    const old = store('records').get(recordID);
+    old.onsuccess = () => {
+      if (old.result) store('records').put({ ...old.result, crateIDs: crateIDsWith(old.result, crateID, wanted) });
+    };
+  });
+}
 
 /** `pictures` are new ones, as { id, photo, thumb }. Any the record no longer uses are deleted. */
 export function saveRecord(record, pictures = []) {

@@ -1,6 +1,6 @@
 # CrateMate web app
 
-CrateMate as a web app. You can look through your records as a crate, a cover flow or a wall, search them, add records by barcode, photo or search, choose which version you have, and photograph the sleeve, inside and out, and the vinyl. Each record can have a star rating, its condition and its median value, and you can note each time you play it. Pulling a record out lets you slide the vinyl out of its sleeve. Swiping right goes back.
+CrateMate as a web app. You can look through your records as a crate, a cover flow or a wall, group them into your own crates, search and filter them, add records by barcode, photo or search, choose which version you have, and photograph the sleeve, inside and out, and the vinyl. Each record can have a star rating, its condition and its median value, and you can note each time you play it. Pulling a record out lets you slide the vinyl out of its sleeve. Swiping right goes back.
 
 ## Put it on your iPhone or iPad
 
@@ -20,13 +20,25 @@ Barcodes, searches and the words read from a photo are sent to [MusicBrainz](htt
 
 Searching by photo reads the words on the sleeve or label. It doesn't recognise artwork, so a cover with no words on it won't be found.
 
+## The look
+
+The colours, the wooden crate, the lettered titles and the divider tabs that switch views all come from the app's icon. The tokens are at the top of `app/style.css`. Records with no picture get one of the icon's sleeve colours, and the header and crate stay the same in light and dark.
+
+## Crates and filters
+
+Tap the **Library** title to choose what's shown: all your records or one of your crates, narrowed by genre, decade, format, rating or never played. These combine, work in all three views and with search, and are forgotten when the app closes.
+
+A crate is a group you name, such as favourites or a set for a party, and a record can be in several. Make one there, then tick records into it with **Choose records**, or from the **Crates** buttons on a record's screen. **Edit crates** renames, reorders and deletes them; deleting a crate keeps its records. Backups include crates.
+
+Genres come with records imported from Discogs, and can be typed in **Edit** for the others.
+
 ## Ratings
 
-Tap a star on a record's screen to rate it, and tap the same star again to take the rating away. The library can be sorted by rating, and **Show** in Settings leaves out records rated lower than you choose. That choice is forgotten when the app closes.
+Tap a star on a record's screen to rate it, and tap the same star again to take the rating away. The library can be sorted by rating, and filtered to leave out records rated lower than you choose.
 
 ## Plays
 
-**Played it** on a record's screen notes a play of every side, for today. **Choose sides** picks which sides and the day, and a double album has sides A to D once **Number of discs** is set. The library can be sorted by most or recently played, and **Show** in Settings can list the ones never played.
+**Played it** on a record's screen notes a play of every side, for today. **Choose sides** picks which sides and the day, and a double album has sides A to D once **Number of discs** is set. The library can be sorted by most or recently played, and filtered to the ones never played.
 
 **Play history**, on a record or in Settings, is where plays are changed or deleted. Deleting a record keeps its plays. Backups include them.
 
@@ -77,11 +89,13 @@ There's nothing to install or build. In this folder, `npm start` serves the app 
 ## Layout
 
 - `app/`: everything that's published
+- `artwork/app-icon.jpg`: the picture the icons in `app/icons/` were cut from, with its corners filled in
 - `app/js/find-sleeve.js` and `app/js/corners.js`: finding and flattening a sleeve
 - `app/js/scanner.js`, `app/js/lookup.js` and `app/js/finder.js`: reading a barcode, looking it up and choosing a match
 - `app/js/read-words.js` and `app/js/choose-words.js`: reading a photo and picking what to search for
 - `app/js/pull-out.js` and `app/js/record-view.js`: pulling a record out and sliding out its vinyl
 - `app/js/sleeve.js` and `app/js/photo-viewer.js`: turning the sleeve over, and its photos full screen
+- `app/js/crate-list.js` and `crate-screens.js`: the rules for your crates, and choosing what the library shows
 - `app/vendor/`: copied from npm. [zxing-wasm](https://github.com/Sec-ant/zxing-wasm) reads barcodes (MIT). [Tesseract.js](https://github.com/naptha/tesseract.js) reads words (Apache 2.0), with its English data. Only the source map links were removed
 - `app/js/value.js`: condition grades, currencies and the Discogs search
 - `app/js/plays.js` and `app/js/play-log.js`: the rules for plays, and the screens for noting them

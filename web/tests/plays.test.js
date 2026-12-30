@@ -4,7 +4,7 @@ import { makeBackup, readBackup } from '../app/js/backup.js';
 import {
   cleanPlay, dayName, dayOf, newPlay, onDay, playSummary, playTotals, sideCounts, sidesName, sidesOf,
 } from '../app/js/plays.js';
-import { applyDraft, newRecord, onlyShown, sortRecords } from '../app/js/records.js';
+import { NO_FILTER, applyDraft, filterRecords, newRecord, sortRecords } from '../app/js/records.js';
 
 const record = (changes) => ({ ...newRecord(), artist: 'A', title: 'T', ...changes });
 const titles = (records) => records.map((r) => r.title);
@@ -36,7 +36,7 @@ test('records sort by how often and how lately they were played, and the unplaye
   const totals = playTotals([['Often', 1], ['Often', 2], ['Lately', 9]].map(([id, date]) => newPlay(record({ id }), ['A'], date)));
   assert.deepEqual(titles(sortRecords(records, 'mostPlayed', totals)), ['Often', 'Lately', 'Never']);
   assert.deepEqual(titles(sortRecords(records, 'recent', totals)), ['Lately', 'Often', 'Never']);
-  assert.deepEqual(titles(onlyShown(records, 'never', totals)), ['Never']);
+  assert.deepEqual(titles(filterRecords(records, { ...NO_FILTER, isNeverPlayed: true }, totals)), ['Never']);
 });
 
 test('days follow the clock where the user is', () => {

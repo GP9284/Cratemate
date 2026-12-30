@@ -1,4 +1,5 @@
-// A backup is a text file: a heading, then a line for each record with its photo inside, and one for each play.
+// A backup is a text file: a heading, then a line for each record with its photos inside, and one for each play and crate.
+import { cleanCrate } from './crate-list.js';
 import { cleanPlay } from './plays.js';
 import { cleanRecord } from './records.js';
 
@@ -20,7 +21,7 @@ const PICTURES = [
 ];
 
 /** `loadPicture(id)` gives { photo, thumb }, or null. */
-export async function makeBackup(records, loadPicture, plays = []) {
+export async function makeBackup(records, loadPicture, plays = [], crates = []) {
   const parts = [`${JSON.stringify({ app: 'CrateMate', version: 1, records: records.length })}\n`];
   for (const record of records) {
     const line = { record };
@@ -41,14 +42,15 @@ export async function makeBackup(records, loadPicture, plays = []) {
   }
   // Older versions of the app pass over these lines.
   for (const play of plays) parts.push(`${JSON.stringify({ play })}\n`);
+  for (const crate of crates) parts.push(`${JSON.stringify({ crate })}\n`);
   return new Blob(parts, { type: 'application/json' });
 }
 
 /**
- * Calls `save(record, pictures)` for each record and `savePlay(play)` for each play.
+ * Calls `save(record, pictures)` for each record, `savePlay(play)` for each play and `saveCrate(crate)` for each crate.
  * Returns how many records there were, and how many were missing or damaged.
  */
-export async function readBackup(file, save, savePlay) {
+export async function readBackup(file, save, savePlay, saveCrate) {
   let heading = null, restored = 0;
   for await (const line of lines(file)) {
     if (!heading) {
@@ -60,6 +62,11 @@ export async function readBackup(file, save, savePlay) {
     const raw = parse(line), play = cleanPlay(raw?.play);
     if (play) {
       await savePlay?.(play);
+      continue;
+    }
+    const crate = cleanCrate(raw?.crate);
+    if (crate) {
+      await saveCrate?.(crate);
       continue;
     }
     const record = cleanRecord(raw?.record);

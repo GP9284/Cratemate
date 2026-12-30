@@ -1,11 +1,9 @@
 // A record's cover, as shown in the library.
 import { thumbURL } from './images.js';
-import { cssColor } from './records.js';
+import { cssColor, plainColor } from './records.js';
 import { h } from './ui.js';
 
-const PLAIN = 0x8a8f94;
-
-export const colorOf = (record) => record.coverColor ?? PLAIN;
+export const colorOf = (record) => record.coverColor ?? plainColor(record);
 export const byline = (record) => (record.year ? `${record.artist}, ${record.year}` : record.artist);
 
 /** The cover's colour shows until `loadCover` fills in the picture. */
