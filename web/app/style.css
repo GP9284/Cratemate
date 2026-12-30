@@ -80,6 +80,7 @@ main { height: 100dvh; display: flex; flex-direction: column; padding-top: env(s
 .total { padding: 0 20px 6px; font-weight: 700; font-size: 16px; }
 .worth { margin-top: -6px; padding-bottom: 10px; }
 .no-matches { justify-content: flex-start; }
+.filtered { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 0; }
 
 /* Crate */
 /* A cover, or a record on a plain sleeve when there isn't one. */
@@ -150,6 +151,12 @@ dialog::backdrop { background: rgb(0 0 0 / 45%); }
 .record .scroller { overflow-x: hidden; }
 .record h2 { font-size: 44px; }
 .record .byline { font-weight: 700; font-size: 19px; margin-top: -10px; }
+.stars { display: flex; flex-wrap: wrap; align-items: center; }
+.star { width: 44px; height: 44px; display: grid; place-items: center; }
+.star:first-child { margin-left: -7px; }
+.star svg { width: 30px; height: 30px; stroke-width: 2; }
+.star.filled svg { fill: currentColor; }
+.stars span { margin-left: 8px; font-weight: 700; }
 .album { position: relative; z-index: 1; aspect-ratio: 1; cursor: pointer; }
 .big-cover { position: absolute; inset: 0; z-index: 2; box-shadow: 0 8px 26px rgb(0 0 0 / 35%); }
 .big-cover img { width: 100%; height: 100%; display: block; object-fit: cover; }

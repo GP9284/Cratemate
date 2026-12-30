@@ -1,6 +1,6 @@
 # CrateMate web app
 
-CrateMate as a web app. You can look through your records as a crate, a cover flow or a wall, search them, add records by barcode, photo or search, choose which version you have, and photograph the sleeve and the vinyl. Each record can have its condition and median value. Pulling a record out lets you slide the vinyl out of its sleeve.
+CrateMate as a web app. You can look through your records as a crate, a cover flow or a wall, search them, add records by barcode, photo or search, choose which version you have, and photograph the sleeve and the vinyl. Each record can have a star rating, its condition and its median value. Pulling a record out lets you slide the vinyl out of its sleeve.
 
 ## Put it on your iPhone or iPad
 
@@ -19,6 +19,10 @@ Only on the device, in the browser's own database. Your library is never uploade
 Barcodes, searches and the words read from a photo are sent to [MusicBrainz](https://musicbrainz.org), and covers come from the [Cover Art Archive](https://coverartarchive.org). Both are free and need no account. Pictures stay on the device.
 
 Searching by photo reads the words on the sleeve or label. It doesn't recognise artwork, so a cover with no words on it won't be found.
+
+## Ratings
+
+Tap a star on a record's screen to rate it, and tap the same star again to take the rating away. The library can be sorted by rating, and **Show** in Settings leaves out records rated lower than you choose. That choice is forgotten when the app closes.
 
 ## Condition and value
 

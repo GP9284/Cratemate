@@ -6,7 +6,7 @@ import { openEditor } from './editor.js';
 import { openFinder } from './finder.js';
 import { detailsFrom, downloadCover } from './lookup.js';
 import { openRecord } from './record-view.js';
-import { SORTS, searchRecords, sortRecords } from './records.js';
+import { RATINGS, SORTS, minimumName, ratedAtLeast, searchRecords, sortRecords } from './records.js';
 import { addSamples } from './samples.js';
 import { allRecords, deleteRecords, loadPhoto, loadThumb, saveRecord } from './store.js';
 import { count, h, icon, openDialog } from './ui.js';
@@ -30,6 +30,8 @@ let sort = remembered('sort', SORTS, 'color'), mode = remembered('mode', MODES, 
 let columns = Number(remembered('wallColumns', { 2: 1, 3: 1, 4: 1 }, '3'));
 /** What's being searched for, or null when the search field is closed. */
 let search = null;
+/** Only records rated this well show, or all of them at 0. Never remembered, so none seem to be lost. */
+let minimum = 0;
 
 const isOnHomeScreen = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const isApple = /iPhone|iPad/.test(navigator.userAgent) || (navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1);
@@ -41,6 +43,7 @@ function show() {
   document.documentElement.dataset.mode = mode;
   document.querySelectorAll('meta[name=theme-color]').forEach((meta, i) => { meta.content = MODES[mode].colors[i]; });
   if (!records.length) search = null;
+  if (!records.some((record) => record.rating)) minimum = 0;
   // Safari and the Home Screen don't share what they've saved.
   const hint = isApple && !isOnHomeScreen && search === null && h('p', { class: 'hint' },
     'Tap Share, then Add to Home Screen, before adding records. Ones you add here in Safari won’t appear in the Home Screen app.');
@@ -114,14 +117,22 @@ function showRecords() {
       h('button', { class: 'plain-button', onclick: (event) => tryOut(event.currentTarget) }, 'Try it with well-known albums')));
     return;
   }
-  const found = sortRecords(searchRecords(records, search ?? ''), sort);
-  const total = search?.trim() && h('p', { class: 'total', role: 'status' }, count(found.length, 'record'));
+  const found = sortRecords(searchRecords(ratedAtLeast(records, minimum), search ?? ''), sort);
+  // Says when records are being left out, with the way to get them back.
+  const total = minimum
+    ? h('div', { class: 'total filtered' },
+      h('p', { role: 'status' }, `${count(found.length, 'record')} rated ${minimumName(minimum)}`),
+      h('button', { class: 'text-button', onclick: () => { minimum = 0; show(); } }, 'Show all'))
+    : search?.trim() && h('p', { class: 'total', role: 'status' }, count(found.length, 'record'));
   if (found.length) {
     view = MODES[mode].view({
       records: found, startID: frontID, sort, columns, open: pullOut, moved: (record) => { frontID = record.id; },
     });
     place.replaceChildren(...[total, view.element].filter(Boolean));
     view.start?.();
+  } else if (!search?.trim()) {
+    place.replaceChildren(total, h('div', { class: 'empty no-matches' },
+      h('h2', {}, 'No records match'), h('p', {}, 'Rate a record from its screen, or show them all.')));
   } else {
     place.replaceChildren(total, h('div', { class: 'empty no-matches' },
       h('h2', {}, 'No records match'), h('p', {}, 'Try an artist or a shorter word.'),
@@ -143,8 +154,11 @@ async function save(record, pictures) {
   // Asks the browser not to clear the library when the device runs low on space.
   navigator.storage?.persist?.().catch(() => {});
   frontID = record.id;
-  // A new record may not match the search, and would seem to be missing.
-  if (!records.some((r) => r.id === record.id)) search = null;
+  // A new record may not match the search or have the rating, and would seem to be missing.
+  if (!records.some((r) => r.id === record.id)) {
+    search = null;
+    minimum = 0;
+  }
   await reload();
 }
 
@@ -155,8 +169,14 @@ async function pullOut(record, source) {
   // A second tap while it's still on its way out.
   if (isPulling) return;
   isPulling = true;
+  const rating = record.rating ?? null;
   try {
-    await openRecord(record, source, { edit: (chosen, options) => openEditor(chosen, save, options), chooseVersion, remove });
+    await openRecord(record, source, {
+      edit: (chosen, options) => openEditor(chosen, save, options), chooseVersion, remove,
+      rate: (chosen) => saveRecord(chosen),
+      // The library only needs drawing again if the rating decides what's where.
+      closed: () => { if ((record.rating ?? null) !== rating && (minimum || sort === 'rating')) show(); },
+    });
   } finally {
     isPulling = false;
   }
@@ -266,12 +286,19 @@ function openMenu() {
     await reload();
   }
 
+  const rated = h('select', { id: 'rated', onchange: () => {
+    minimum = Number(rated.value);
+    frontID = null;
+    show();
+  } }, [0, ...[...RATINGS].reverse()].map((value) => h('option', { value, selected: value === minimum }, value ? minimumName(value) : 'All records')));
+
   const dialog = openDialog('sheet', 'Settings', [
     // At the top, so closing it never needs a scroll.
     h('div', { class: 'sheet-head' }, h('h2', {}, 'Settings'), h('button', { class: 'text-button', onclick: () => dialog.close() }, 'Done')),
     h('div', { class: 'field' }, h('label', { for: 'currency' }, 'Currency'), currency,
       h('p', { class: 'note', id: 'currency-note' }, 'Used for values you add from now on. Ones already saved keep their own currency.')),
     records.length > 0 && h('div', { class: 'field' }, h('label', { for: 'sort' }, 'Sort by'), sorting),
+    records.some((record) => record.rating) && h('div', { class: 'field' }, h('label', { for: 'rated' }, 'Show'), rated),
     h('p', {}, 'Your records are only kept on this device. Save a backup now and then, somewhere like iCloud Drive.'),
     backup,
     h('label', { class: 'wide outline file-button' }, 'Restore a backup',

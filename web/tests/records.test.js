@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyDraft, canSave, cleanRecord, inkOn, isYearValid, mainColor, newRecord, searchRecords, sortRecords } from '../app/js/records.js';
+import {
+  applyDraft, canSave, cleanRecord, inkOn, isYearValid, mainColor, minimumName, newRecord, ratedAtLeast, ratingName, searchRecords, sortRecords,
+} from '../app/js/records.js';
 
 const draft = (changes) => ({
   artist: 'Artist', title: 'Title', year: '', label: '', catalogueNumber: '', format: '', barcode: '', vinyl: '', notes: '', ...changes,
@@ -83,4 +85,32 @@ test('search looks everywhere, and ignores accents, capitals and punctuation', (
     'don’t': ['Don\'t Stop'], '!!!': ['Myth Takes'], '  ': titles(records), 'debut powerage': [],
   };
   for (const [search, expected] of Object.entries(cases)) assert.deepEqual(titles(searchRecords(records, search)), expected, search);
+});
+
+test('sorting by rating puts the best first and unrated ones last', () => {
+  const records = [
+    record({ title: 'Unrated' }), record({ title: 'One', rating: 1 }),
+    record({ title: 'Five', rating: 5 }), { ...record({ title: 'Old' }), rating: undefined },
+    record({ title: 'Also five', rating: 5 }),
+  ];
+  assert.deepEqual(titles(sortRecords(records, 'rating')), ['Also five', 'Five', 'One', 'Old', 'Unrated']);
+});
+
+test('a minimum rating leaves out lower and unrated records', () => {
+  const records = [1, 3, 4, 5, null, undefined].map((rating) => record({ title: String(rating), rating }));
+  assert.deepEqual(titles(ratedAtLeast(records, 4)), ['4', '5']);
+  assert.deepEqual(titles(ratedAtLeast(records, 1)), ['1', '3', '4', '5']);
+  assert.equal(ratedAtLeast(records, 0), records);
+});
+
+test('a rating survives editing and backups, and nonsense is dropped', () => {
+  assert.equal(newRecord().rating, null);
+  assert.equal(applyDraft(record({ rating: 4 }), draft()).rating, 4);
+  assert.equal(cleanRecord(record({ rating: 4 })).rating, 4);
+  for (const rating of [0, 6, 2.5, '3', null]) assert.equal(cleanRecord(record({ rating })).rating, null);
+});
+
+test('ratings are named', () => {
+  assert.deepEqual([null, 1, 3].map(ratingName), ['Not rated', '1 star', '3 stars']);
+  assert.deepEqual([5, 4, 1].map(minimumName), ['5 stars', '4 stars and up', '1 star and up']);
 });

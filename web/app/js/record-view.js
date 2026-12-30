@@ -1,14 +1,43 @@
 // A record pulled out of the library, on a background taken from its cover. Its vinyl slides out of the sleeve.
 import { byline, colorOf } from './cover.js';
 import { imageURL, thumbURL } from './images.js';
-import { cssColor, inkOn } from './records.js';
+import { RATINGS, cssColor, inkOn, ratingName } from './records.js';
 import { loadPhoto } from './store.js';
 import { h, icon, openDialog } from './ui.js';
 import { conditionText, formatAmount } from './value.js';
 import { discBackground } from './vinyl.js';
 
-/** `source` is from `pullFrom`. `edit(record, options)`, `chooseVersion(record)` and `remove(record)` are the library's. */
-export async function openRecord(record, source, { edit, chooseVersion, remove }) {
+/** The user's own rating. Tapping a star rates the record, and tapping it again takes the rating away. */
+function ratingStars(record, rate) {
+  const words = h('span', { role: 'status' });
+  const stars = RATINGS.map((star) => h('button', { class: 'star', 'aria-label': ratingName(star), onclick: async () => {
+    const before = record.rating ?? null;
+    record.rating = before === star ? null : star;
+    draw();
+    try {
+      await rate(record);
+    } catch {
+      record.rating = before;
+      draw();
+      alert('The rating couldn’t be saved. Try again.');
+    }
+  } }, icon('star')));
+  function draw() {
+    stars.forEach((button, i) => {
+      button.classList.toggle('filled', i < record.rating);
+      button.setAttribute('aria-pressed', String(RATINGS[i] === record.rating));
+    });
+    words.textContent = ratingName(record.rating);
+  }
+  draw();
+  return h('div', { class: 'stars', role: 'group', 'aria-label': 'My rating' }, stars, words);
+}
+
+/**
+ * `source` is from `pullFrom`. `edit(record, options)`, `chooseVersion(record)`, `remove(record)` and `rate(record)`
+ * are the library's, and `closed` tells it the screen has gone.
+ */
+export async function openRecord(record, source, { edit, chooseVersion, remove, rate, closed }) {
   await source?.lift();
   const color = colorOf(record), urls = [];
   let isClosed = false, isLeaving = false, isMoving = false;
@@ -80,6 +109,7 @@ export async function openRecord(record, source, { edit, chooseVersion, remove }
   const scroller = h('div', { class: 'scroller' }, album,
     h('div', { class: 'row vinyl-buttons' }, vinylButton, addPicture),
     h('h2', {}, record.title), h('p', { class: 'byline' }, byline(record)),
+    ratingStars(record, rate),
     details.length > 0 && h('dl', {}, details.map(([name, value]) => h('div', { class: ['Median value', 'Notes', 'Vinyl'].includes(name) && 'across' }, h('dt', {}, name), h('dd', {}, value)))),
     h('div', { class: 'row' },
       record.albumID && h('button', { class: 'outline pill', onclick: () => chooseVersion(record, () => dialog.close()) }, 'Change version'),
@@ -99,6 +129,7 @@ export async function openRecord(record, source, { edit, chooseVersion, remove }
     onClose: () => {
       isClosed = true;
       urls.forEach((url) => URL.revokeObjectURL(url));
+      closed?.();
     },
   });
   // Straight away, rather than when the close is announced, so the cover isn't missing for a moment.
