@@ -42,9 +42,15 @@ A record's screen lists its songs under the side each is on. They come from Musi
 
 **Import my collection** brings in the vinyl, with its grades, notes, rating, genres, the date it was added and its cover. A record already added by hand is matched rather than added twice, and keeps what was typed. Importing again only adds what's new. A record's screen then shows what Discogs suggests or what copies are for sale at, and takes its songs from the same pressing. Prices aren't saved, as Discogs doesn't allow old ones to be shown.
 
+A record added by hand shows the same price and **View on Discogs**. It's matched by barcode, then catalogue number, then artist and title, and says which pressing it was matched to, as that may not be the one on the shelf. Without a connection to Discogs, **View on Discogs** searches the website instead.
+
 **Disconnect** keeps the imported records or removes them. Records added by hand, and the play history, always stay.
 
 A sign-in button that sends you to Discogs and back would need a secret key kept on a server, which this app doesn't have.
+
+## Year in review
+
+**Year in review**, under the **⋯** button once a play has been noted, shows a year as cards to swipe through: totals, favourites, the longest run of days, what's new and what's waiting to be played. Any year with plays can be chosen, and a card can be shared as a picture. What anything is worth is never on one. In December the library offers it at the top.
 
 ## Condition and value
 
@@ -68,6 +74,7 @@ There's nothing to install or build. In this folder, `npm start` serves the app 
 - `app/js/plays.js` and `app/js/play-log.js`: the rules for plays, and the screens for noting them
 - `app/js/tracks.js` and `app/js/track-list.js`: the songs on each side, and showing them
 - `app/js/swipe.js`: swiping right to go back
+- `app/js/year.js`, `year-card.js` and `year-screen.js`: what's in the year in review, drawing its cards, and showing them
 - `app/js/discogs.js`, `discogs-map.js` and `discogs-import.js`: asking Discogs, reading what it says, and importing
 - `app/js/discogs-screen.js` and `discogs-panel.js`: connecting an account, and a record's price
 - `app/sw.js`: lets the app open offline. New files need adding to its list

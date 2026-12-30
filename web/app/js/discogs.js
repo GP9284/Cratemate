@@ -1,5 +1,5 @@
 // Talks to Discogs with the user's own access token. It only ever reads.
-import { detailsFromRelease, gradeFrom } from './discogs-map.js';
+import { bestRelease, detailsFromRelease, gradeFrom } from './discogs-map.js';
 
 const API = 'https://api.discogs.com';
 const KEY = 'discogs';
@@ -38,11 +38,14 @@ export async function connect(typed, options) {
     throw new DiscogsError('Discogs didn’t accept that token, or couldn’t be reached. Check it was copied in full.');
   }
   localStorage.setItem(KEY, JSON.stringify({ token, username: identity.username }));
+  hasNoSuggestions = false;
   return identity.username;
 }
 
 const pause = (time) => new Promise((done) => { setTimeout(done, time); });
 const recent = [];
+/** Set once it's clear this account isn't given suggested prices, so they aren't asked for again. */
+let hasNoSuggestions = false;
 
 /** Discogs allows 60 requests a minute, and the browser's own check before each one counts too. */
 async function turn(wait) {
@@ -90,18 +93,34 @@ export const collectionValue = (username, options) => get(`${userPath(username)}
 
 export const releaseDetails = async (id, options) => detailsFromRelease(await get(`/releases/${id}`, { tries: 1, ...options }));
 
+/** The release on Discogs that's most likely this record, for one that didn't come from there. Null if none is found. */
+export async function findRelease(record, options) {
+  const { barcode, catalogueNumber, artist, title } = record;
+  const names = { artist, release_title: title };
+  // The surest first.
+  const searches = [barcode && { barcode }, catalogueNumber && { ...names, catno: catalogueNumber }, names].filter(Boolean);
+  for (const search of searches) {
+    const query = new URLSearchParams({ type: 'release', format: 'Vinyl', per_page: 25, ...search });
+    const { results } = await get(`/database/search?${query}`, { tries: 1, ...options });
+    const found = bestRelease(results, record, { isByBarcode: Boolean(search.barcode) });
+    if (found) return found;
+  }
+  return null;
+}
+
 /**
  * What a pressing goes for. A suggested price for its condition where Discogs will give one,
  * which it only does to people set up to sell, and otherwise the cheapest one for sale.
  */
 export async function marketPrice({ discogsID, vinylCondition }, currency, options) {
-  if (vinylCondition) {
+  if (vinylCondition && !hasNoSuggestions) {
     try {
       const prices = await get(`/marketplace/price_suggestions/${discogsID}`, { tries: 1, ...options });
       const found = Object.entries(prices).find(([name]) => gradeFrom(name) === vinylCondition)?.[1];
       if (found) return { isSuggested: true, value: found.value, currency: found.currency };
     } catch (error) {
       if (!(error instanceof DiscogsError)) throw error;
+      hasNoSuggestions = error.status === 404;
     }
   }
   const asked = MARKET_CURRENCIES.includes(currency) ? `?curr_abbr=${currency}` : '';
