@@ -44,7 +44,9 @@ A record's screen lists its songs under the side each is on. They come from Musi
 
 **Connect Discogs**, under the **⋯** button or on an empty library, takes a personal access token from [your Discogs developer settings](https://www.discogs.com/settings/developers). CrateMate only reads, and the token stays on the device: it isn't in backups.
 
-**Import my collection** brings in the vinyl, with its grades, notes, rating, genres, the date it was added and its cover. A record already added by hand is matched rather than added twice, and keeps what was typed. Importing again only adds what's new. A record's screen then shows what Discogs suggests or what copies are for sale at, and takes its songs from the same pressing. Prices aren't saved, as Discogs doesn't allow old ones to be shown.
+**Import my collection** brings in the vinyl, with its grades, notes, rating, genres, the date it was added and its cover. A record already added by hand is matched rather than added twice, and keeps what was typed. A record's screen then shows what Discogs suggests or what copies are for sale at, and takes its songs from the same pressing. Prices aren't saved, as Discogs doesn't allow old ones to be shown.
+
+**Sync now** brings the library up to date afterwards: new records are added and changes made on Discogs are copied over. Anything typed or put right in CrateMate is left as it is, as are your pictures. Records that have left your collection are listed for you to keep or delete, and only when all of the collection arrived. A record deleted in CrateMate isn't brought back unless you ask. For records imported before syncing was added, the first sync only fills gaps.
 
 A record added by hand shows the same price and **View on Discogs**. It's matched by barcode, then catalogue number, then artist and title, and says which pressing it was matched to, as that may not be the one on the shelf. Without a connection to Discogs, **View on Discogs** searches the website instead.
 
@@ -80,7 +82,7 @@ There's nothing to install or build. In this folder, `npm start` serves the app 
 - `app/js/swipe.js`: swiping right to go back
 - `app/js/share-card.js` and `share-screen.js`: drawing a record's card, and choosing what goes on it
 - `app/js/year.js`, `year-card.js` and `year-screen.js`: what's in the year in review, drawing its cards, and showing them
-- `app/js/discogs.js`, `discogs-map.js` and `discogs-import.js`: asking Discogs, reading what it says, and importing
+- `app/js/discogs.js`, `discogs-map.js` and `discogs-import.js`: asking Discogs, reading what it says, and importing and syncing
 - `app/js/discogs-screen.js` and `discogs-panel.js`: connecting an account, and a record's price
 - `app/sw.js`: lets the app open offline. New files need adding to its list
 - `tests/`: tests for the parts that don't need a browser

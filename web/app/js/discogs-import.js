@@ -1,12 +1,14 @@
-// Brings a Discogs collection into the library, then fetches the covers. It carries on while the library is used.
-import { collectionPage } from './discogs.js';
-import { coverAddress, planImport } from './discogs-map.js';
+// Brings the library up to date with a Discogs collection, then fetches the covers. It carries on while the library is used.
+import { collectionPage, leftOut, rememberSync } from './discogs.js';
+import { coverAddress, isChanged, planImport, syncRecord } from './discogs-map.js';
 import { coverFrom, readPhoto } from './images.js';
 import { downloadCover, lookUp } from './lookup.js';
 import { count } from './ui.js';
 
 const watchers = new Set();
-let state = { isRunning: false, message: '' }, stopper = null;
+/** `gone` lists records no longer in the collection, and `leftOut` counts those deleted here. */
+const IDLE = { isRunning: false, message: '', gone: [], leftOut: 0 };
+let state = IDLE, stopper = null;
 
 export const importState = () => state;
 
@@ -16,33 +18,43 @@ export function watchImport(watcher) {
   return () => watchers.delete(watcher);
 }
 
-function say(message, isRunning = true) {
-  state = { isRunning, message };
+function tell(changes) {
+  state = { ...state, ...changes };
   watchers.forEach((watcher) => watcher(state));
 }
+const say = (message, isRunning = true) => tell({ message, isRunning });
+
+/** Once it's been decided what to do with them. */
+export const settleGone = (ids) => tell({ gone: state.gone.filter((record) => !ids.includes(record.id)) });
+export const resetImport = () => tell(IDLE);
 
 export const stopImport = () => stopper?.abort();
 
 /**
  * `library` has `all()`, `load(id)` and `save(record, pictures)`, and `changed()` shows it again.
- * Running it again only adds what's new, and finishes anything that was cut short.
+ * Running it again brings in what's new or changed, and finishes anything that was cut short.
  */
 export async function startImport({ username, library, changed, options, getCover = coverFinder() }) {
   if (state.isRunning) return;
   stopper = new AbortController();
   const { signal } = stopper;
-  let added = 0;
+  let added = 0, updated = 0;
   try {
+    tell(IDLE);
     say('Reading your collection…');
-    const items = [];
+    const items = [], totals = new Set();
     for (let page = 1, pages = 1; page <= pages; page++) {
       const found = await collectionPage(username, page, { ...options, signal });
       pages = found.pagination.pages;
       items.push(...found.releases);
+      totals.add(found.pagination.items);
       say(`Reading your collection… ${items.length} of ${found.pagination.items}`);
     }
 
-    const plan = planImport(items, await library.all());
+    // Anything missed, as happens if the collection changes part way, would look as though it had been removed.
+    const isAll = totals.size === 1 && totals.has(new Set(items.map((item) => item.instance_id)).size);
+
+    const plan = planImport(items, await library.all(), leftOut());
     const incoming = [...plan.added, ...plan.linked];
     for (const [i, record] of incoming.entries()) {
       signal.throwIfAborted();
@@ -50,7 +62,19 @@ export async function startImport({ username, library, changed, options, getCove
       if (i < plan.added.length) added += 1;
       say(`Adding records… ${i + 1} of ${incoming.length}`);
     }
+    for (const { record, details } of plan.changed) {
+      signal.throwIfAborted();
+      // As it is now, in case it's been edited since.
+      const now = await library.load(record.id);
+      signal.throwIfAborted();
+      if (!now) continue;
+      const next = syncRecord(now, details);
+      if (JSON.stringify(next) !== JSON.stringify(now)) await library.save(next, []);
+      if (isChanged(now, next)) updated += 1;
+    }
     await changed();
+    rememberSync(username);
+    const gone = isAll ? plan.gone.map(({ id, title, artist }) => ({ id, title, artist })) : [];
 
     const addresses = new Map(items.map((item) => [item.instance_id, coverAddress(item)]));
     const bare = (await library.all()).filter((record) => addresses.has(record.discogsInstanceID) && !record.coverID);
@@ -68,22 +92,26 @@ export async function startImport({ username, library, changed, options, getCove
       if (i % 12 === 11) await changed();
     }
     await changed();
-    say(summary(plan, added, missing), false);
+    tell({ isRunning: false, message: summary(plan, { added, updated, missing, gone: gone.length, isAll }), gone, leftOut: plan.leftOut });
   } catch (error) {
     await changed();
     const reason = signal.aborted ? 'Stopped.'
       : error?.name === 'QuotaExceededError' ? 'There isn’t enough space on this device.' : error.message;
-    say(`${reason} ${added ? `${count(added, 'record')} added so far. ` : ''}Import again to carry on.`, false);
+    say(`${reason} ${added ? `${count(added, 'record')} added so far. ` : ''}Sync again to carry on.`, false);
   }
 }
 
-function summary({ linked, already, notVinyl }, added, missing) {
+function summary({ linked, notVinyl, leftOut: skipped }, { added, updated, missing, gone, isAll }) {
   return [
-    `${count(added, 'record')} added.`,
+    !(added || updated || linked.length || gone) && 'Nothing new on Discogs.',
+    added && `${count(added, 'record')} added.`,
+    updated && `${count(updated, 'record')} updated.`,
     linked.length && `${linked.length} matched what you already had.`,
-    already && `${already} had been imported before.`,
+    gone && `${gone} no longer in your collection there.`,
+    skipped && `${count(skipped, 'record')} you deleted here left out.`,
     notVinyl && `${notVinyl} left out, not being vinyl.`,
     missing && `${count(missing, 'cover')} couldn’t be found.`,
+    !isAll && 'Discogs didn’t send all of your collection, so removals weren’t checked. Sync again.',
   ].filter(Boolean).join(' ');
 }
 

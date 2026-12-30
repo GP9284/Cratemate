@@ -4,7 +4,7 @@ import { coverFlowView } from './cover-flow.js';
 import { crateView } from './crate.js';
 import { importState, watchImport } from './discogs-import.js';
 import { openDiscogs } from './discogs-screen.js';
-import { discogsAccount } from './discogs.js';
+import { discogsAccount, leaveOut } from './discogs.js';
 import { openEditor } from './editor.js';
 import { openFinder } from './finder.js';
 import { detailsFrom, downloadCover } from './lookup.js';
@@ -297,6 +297,8 @@ function chooseVersion(record, closeRecord) {
 async function remove(record) {
   try {
     await deleteRecords([record]);
+    // So that the next sync doesn't bring it straight back.
+    if (record.discogsInstanceID) leaveOut(record.discogsInstanceID);
     await reload();
     return true;
   } catch {

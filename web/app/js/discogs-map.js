@@ -1,6 +1,6 @@
 // Turns what Discogs says about a record into CrateMate's own words.
 import { cleanDiscs } from './plays.js';
-import { RATINGS, newRecord } from './records.js';
+import { RATINGS, SYNCED, newRecord } from './records.js';
 import { discsFor } from './tracks.js';
 import { GRADES } from './value.js';
 
@@ -58,7 +58,8 @@ export function recordFrom(item) {
     rating: RATINGS.includes(item.rating) ? item.rating : null,
     vinylCondition: gradeFrom(field(FIELDS.vinylCondition)),
     sleeveCondition: gradeFrom(field(FIELDS.sleeveCondition)),
-    notes: field(FIELDS.notes),
+    // As the editor would leave them, so that saving a record doesn't look like changing its notes.
+    notes: field(FIELDS.notes).replace(/\r\n?/g, '\n'),
     dateAdded: Number.isNaN(added) ? Date.now() : added,
     discogsID: about.id ?? item.id,
     discogsInstanceID: item.instance_id,
@@ -94,15 +95,41 @@ const plain = (text) => text.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCas
 const isSameRecord = (a, b) => plain(a.title) === plain(b.title) && plain(a.artist) === plain(b.artist)
   && (!a.catalogueNumber || !b.catalogueNumber || plain(a.catalogueNumber) === plain(b.catalogueNumber));
 
-/** What Discogs can fill in on a record that's already here, without changing what's been typed. */
-const FILLED = ['year', 'label', 'catalogueNumber', 'format', 'vinyl', 'notes', 'vinylCondition', 'sleeveCondition', 'rating', 'genres', 'styles'];
 const isEmpty = (value) => value === null || value === undefined || value === '' || value.length === 0;
+const isSame = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+/** What Discogs says now, kept so that a later sync can tell what's been changed here. */
+const seen = (details, fields) => Object.fromEntries(fields.map((field) => [field, details[field]]));
 
+/** A record already here, joined to its Discogs entry. Only its gaps are filled, and only those follow Discogs. */
 function linked(record, details) {
   const result = { ...record, discogsID: details.discogsID, discogsInstanceID: details.discogsInstanceID };
-  for (const field of FILLED) if (isEmpty(result[field])) result[field] = details[field];
+  const gaps = SYNCED.filter((field) => isEmpty(record[field]));
+  for (const field of gaps) result[field] = details[field];
+  result.discogsSaw = seen(details, gaps);
   return result;
 }
+
+/**
+ * The record with what's changed on Discogs. A field only changes if it still says what Discogs last said,
+ * so nothing typed here is lost.
+ */
+export function syncRecord(record, details) {
+  const result = { ...record, discogsID: details.discogsID, discogsInstanceID: details.discogsInstanceID };
+  const before = record.discogsSaw;
+  // For one imported before this was kept track of, only gaps are filled.
+  const fields = before ? SYNCED.filter((field) => Object.hasOwn(before, field))
+    : SYNCED.filter((field) => record.fromDiscogs || isEmpty(record[field]));
+  for (const field of fields) {
+    if (before ? isSame(record[field], before[field]) : isEmpty(record[field])) result[field] = details[field];
+  }
+  // A record never loses its name.
+  for (const field of ['title', 'artist']) result[field] ||= record[field];
+  result.discogsSaw = seen(details, fields);
+  return result;
+}
+
+/** Whether there's anything different to see. */
+export const isChanged = (before, after) => SYNCED.some((field) => !isSame(before[field], after[field]));
 
 /** Where a collection entry's picture is. Discogs sends a blank one when it has none. */
 export function coverAddress(item) {
@@ -111,27 +138,45 @@ export function coverAddress(item) {
 }
 
 /**
- * What importing a collection would do to the library: which records are new, which are ones already here,
- * and how many are left alone. Each copy owned is its own record, and nothing comes in twice.
+ * What bringing in a collection would do to the library. Each copy owned is its own record, and nothing comes
+ * in twice. `leftOut` holds the copies deleted here, which aren't brought back. `gone` are the records whose
+ * copy is no longer in the collection, which is only true if `items` is all of it.
  */
-export function planImport(items, records) {
-  const have = new Set(records.map((record) => record.discogsInstanceID).filter(Boolean));
+export function planImport(items, records, leftOut = new Set()) {
+  const present = new Set(items.map((item) => item.instance_id));
+  const have = new Map(records.filter((record) => record.discogsInstanceID).map((record) => [record.discogsInstanceID, record]));
+  const gone = records.filter((record) => record.discogsInstanceID && !present.has(record.discogsInstanceID));
   const unclaimed = records.filter((record) => !record.discogsInstanceID && !record.isSample);
-  const plan = { added: [], linked: [], already: 0, notVinyl: 0 };
+  const plan = { added: [], linked: [], changed: [], already: 0, notVinyl: 0, leftOut: 0, gone };
+  const done = new Set();
   for (const item of items) {
+    if (done.has(item.instance_id)) continue;
+    done.add(item.instance_id);
     if (!isVinyl(item)) {
       plan.notVinyl += 1;
-    } else if (have.has(item.instance_id)) {
+      continue;
+    }
+    const details = recordFrom(item);
+    if (have.has(item.instance_id)) {
       plan.already += 1;
+      plan.changed.push({ record: have.get(item.instance_id), details });
+      continue;
+    }
+    // Taken out of the collection and put back, a copy gets a new number.
+    const returned = gone.findIndex((record) => record.discogsID === details.discogsID);
+    if (returned >= 0) {
+      plan.changed.push({ record: gone.splice(returned, 1)[0], details });
+    } else if (leftOut.has(item.instance_id)) {
+      plan.leftOut += 1;
     } else {
-      have.add(item.instance_id);
-      const details = recordFrom(item);
       const match = unclaimed.findIndex((record) => isSameRecord(record, details));
       if (match >= 0) {
         plan.linked.push(linked(unclaimed.splice(match, 1)[0], details));
       } else if (details.title && details.artist) {
         // The same name each time, so a record brought back again finds its plays.
-        plan.added.push({ ...newRecord(), ...details, id: `discogs-${item.instance_id}`, fromDiscogs: true });
+        plan.added.push({
+          ...newRecord(), ...details, id: `discogs-${item.instance_id}`, fromDiscogs: true, discogsSaw: seen(details, SYNCED),
+        });
       }
     }
   }

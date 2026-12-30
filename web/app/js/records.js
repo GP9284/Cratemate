@@ -5,6 +5,13 @@ import { GRADES, parseAmount } from './value.js';
 
 const TEXT_FIELDS = ['artist', 'title', 'label', 'catalogueNumber', 'format', 'barcode', 'vinyl', 'notes'];
 const CONDITIONS = ['vinylCondition', 'sleeveCondition'];
+/** What a Discogs collection says about a record, and so what a sync can bring up to date. */
+export const SYNCED = [
+  'title', 'artist', 'year', 'label', 'catalogueNumber', 'format', 'discs', 'vinyl', 'genres', 'styles', 'rating',
+  'vinylCondition', 'sleeveCondition', 'notes',
+];
+const isPlain = (value) => value === null || ['string', 'number'].includes(typeof value)
+  || Array.isArray(value) && value.every((each) => typeof each === 'string');
 
 /** An empty year is fine. Anything else must be a four-digit year. */
 export function isYearValid(year) {
@@ -86,6 +93,10 @@ export function cleanRecord(raw) {
   if (typeof raw.country === 'string') record.country = raw.country;
   for (const id of ['discogsID', 'discogsInstanceID']) if (Number.isInteger(raw[id])) record[id] = raw[id];
   record.fromDiscogs = raw.fromDiscogs === true;
+  const saw = raw.discogsSaw;
+  if (typeof saw === 'object' && saw !== null) {
+    record.discogsSaw = Object.fromEntries(SYNCED.filter((field) => Object.hasOwn(saw, field) && isPlain(saw[field])).map((field) => [field, saw[field]]));
+  }
   if (Number.isInteger(raw.coverColor)) record.coverColor = raw.coverColor & 0xffffff;
   return record;
 }

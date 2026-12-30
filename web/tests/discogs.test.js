@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { artistName, bestRelease, coverAddress, detailsFromRelease, gradeFrom, isVinyl, planImport, recordFrom } from '../app/js/discogs-map.js';
+import { artistName, bestRelease, coverAddress, detailsFromRelease, gradeFrom, isChanged, isVinyl, planImport, recordFrom, syncRecord } from '../app/js/discogs-map.js';
 import { cleanRecord, newRecord } from '../app/js/records.js';
 
 const item = {
@@ -100,4 +100,42 @@ test('a record not from Discogs is matched by name, then catalogue number and ye
   assert.deepEqual(bestRelease(results, record), { id: 4, about: 'Warner Bros. Records, K 56344, 1977, UK' });
   assert.equal(bestRelease(results.slice(0, 2), record), null);
   assert.equal(bestRelease(results.slice(0, 2), record, { isByBarcode: true }).id, 1);
+});
+
+test('a sync only changes what still says what Discogs last said', () => {
+  const [record] = planImport([item], []).added;
+  const changed = { ...recordFrom(item), year: 1985, rating: 5, notes: 'Signed', label: 'Paisley Park' };
+  const next = syncRecord({ ...record, rating: 2, notes: '' }, changed);
+  assert.deepEqual([next.year, next.label, next.rating, next.notes], [1985, 'Paisley Park', 2, '']);
+  assert.ok(isChanged(record, next));
+  assert.ok(!isChanged(next, syncRecord(next, changed)));
+});
+
+test('what was typed by hand never follows Discogs', () => {
+  const typed = { ...newRecord(), id: 'mine', artist: 'Prince And The Revolution', title: 'Purple Rain', year: 1984 };
+  const [linked] = planImport([item], [typed]).linked;
+  const next = syncRecord(linked, { ...recordFrom(item), title: 'Purple Rain (Deluxe)', year: 2017, label: 'Paisley Park' });
+  assert.deepEqual([next.title, next.year, next.label], ['Purple Rain', 1984, 'Paisley Park']);
+});
+
+test('one imported before syncing only has its gaps filled', () => {
+  const [added] = planImport([item], []).added;
+  const old = { ...added, discogsSaw: undefined, notes: 'Changed here', label: '' };
+  const next = syncRecord(old, recordFrom(item));
+  assert.deepEqual([next.notes, next.label], ['Changed here', 'Warner Bros. Records']);
+});
+
+test('a copy taken out and put back is the same record, and other new numbers are not', () => {
+  const [added] = planImport([item], []).added;
+  const back = planImport([{ ...item, instance_id: 500 }], [added]);
+  assert.deepEqual([back.added.length, back.gone.length, back.changed[0].record.id], [0, 0, added.id]);
+  assert.equal(syncRecord(added, back.changed[0].details).discogsInstanceID, 500);
+  const other = planImport([{ ...item, instance_id: 501, basic_information: { ...item.basic_information, id: 10 } }], [added]);
+  assert.deepEqual([other.added.length, other.gone.length], [1, 1]);
+});
+
+test('a copy that is no longer listed as vinyl has not been removed', () => {
+  const [added] = planImport([item], []).added;
+  const plan = planImport([{ ...item, basic_information: { ...item.basic_information, formats: [{ name: 'CD' }] } }], [added]);
+  assert.deepEqual([plan.gone.length, plan.changed.length, plan.notVinyl], [0, 0, 1]);
 });

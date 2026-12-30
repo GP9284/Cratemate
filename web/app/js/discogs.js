@@ -2,7 +2,7 @@
 import { bestRelease, detailsFromRelease, gradeFrom } from './discogs-map.js';
 
 const API = 'https://api.discogs.com';
-const KEY = 'discogs';
+const KEY = 'discogs', LEFT_OUT = 'discogsLeftOut', SYNCED_AT = 'discogsSynced';
 /** The currencies its marketplace can quote in. */
 const MARKET_CURRENCIES = ['USD', 'GBP', 'EUR', 'CAD', 'AUD', 'JPY', 'CHF', 'MXN', 'BRL', 'NZD', 'SEK', 'ZAR'];
 const UNREACHABLE = 'Discogs didn’t answer. Check your connection. If you’ve revoked the token, disconnect and connect again.';
@@ -25,6 +25,26 @@ export function discogsAccount() {
 }
 
 export const forgetDiscogs = () => localStorage.removeItem(KEY);
+
+function saved(key) {
+  try {
+    return JSON.parse(localStorage.getItem(key));
+  } catch {
+    return null;
+  }
+}
+
+/** The collection entries deleted in CrateMate, which a sync leaves out. */
+export const leftOut = () => new Set(saved(LEFT_OUT) ?? []);
+export const leaveOut = (instanceID) => localStorage.setItem(LEFT_OUT, JSON.stringify([...leftOut().add(instanceID)]));
+export const bringBack = () => localStorage.removeItem(LEFT_OUT);
+
+/** When this account's collection was last brought up to date, or null. */
+export function lastSync(username) {
+  const found = saved(SYNCED_AT);
+  return found?.username === username ? found.at : null;
+}
+export const rememberSync = (username) => localStorage.setItem(SYNCED_AT, JSON.stringify({ username, at: Date.now() }));
 
 /** Checks the token, and keeps it on this device. */
 export async function connect(typed, options) {
