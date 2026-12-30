@@ -1,5 +1,6 @@
 // A record pulled out of the library, on a background taken from its cover. Its vinyl slides out of the sleeve.
 import { byline, colorOf } from './cover.js';
+import { cratePanel } from './crate-screens.js';
 import { discogsPanel } from './discogs-panel.js';
 import { imageURL, thumbURL } from './images.js';
 import { playPanel } from './play-log.js';
@@ -41,10 +42,10 @@ function ratingStars(record, keep) {
 }
 
 /**
- * `source` is from `pullFrom`. `edit(record, options)`, `chooseVersion(record)`, `remove(record)`, `keep(record)`
- * and `history` are the library's, and `closed` tells it the screen has gone.
+ * `source` is from `pullFrom`. `edit(record, options)`, `chooseVersion(record)`, `remove(record)`, `keep(record)`,
+ * `history` and `shelves` are the library's, and `closed` tells it the screen has gone.
  */
-export async function openRecord(record, source, { edit, chooseVersion, remove, keep, history, closed }) {
+export async function openRecord(record, source, { edit, chooseVersion, remove, keep, history, shelves, closed }) {
   await source?.lift();
   const color = colorOf(record), urls = [];
   let isClosed = false, isLeaving = false, isMoving = false;
@@ -146,6 +147,7 @@ export async function openRecord(record, source, { edit, chooseVersion, remove, 
     h('h2', {}, record.title), h('p', { class: 'byline' }, byline(record)),
     ratingStars(record, keep),
     playPanel(record, history),
+    cratePanel(record, shelves),
     trackList(record, keep),
     details.length > 0 && h('dl', {}, details.map(([name, value]) => h('div', { class: ['Median value', 'Genre', 'Notes', 'Vinyl'].includes(name) && 'across' }, h('dt', {}, name), h('dd', {}, value)))),
     discogsPanel(record),

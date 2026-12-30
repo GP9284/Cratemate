@@ -366,3 +366,38 @@ a.pill { color: inherit; text-decoration: none; }
 .picture-item { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .picture-item > .picture-field { width: 100%; }
 .cover-preview.for-inside img { object-fit: contain; }
+
+/* The title, which chooses what the library shows */
+.top div.heading { min-width: 0; }
+.shelf { display: flex; align-items: center; gap: 4px; max-width: 100%; min-height: 44px; font: inherit; text-align: left; }
+.shelf span { min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.shelf.long { font-size: 28px; }
+.shelf svg { width: 20px; }
+.filters { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.filters .field { min-width: 0; }
+.show .row { justify-content: flex-start; }
+.show .pill[aria-pressed=true] { background: var(--chosen); color: var(--chosen-ink); border-color: var(--chosen); }
+.never[aria-pressed=false] svg, .crates-panel [aria-pressed=false] svg { display: none; }
+/* At the top of the screen, clear of the keyboard. */
+.sheet.naming { margin: 0 auto auto; border-radius: 0 0 24px 24px; padding-top: calc(env(safe-area-inset-top) + 22px); }
+.sheet.naming[open] { animation: none; }
+.naming form { display: flex; flex-direction: column; gap: 14px; }
+
+/* Crates */
+.crate-list, .ticks { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.crate-list li { display: flex; align-items: center; gap: 6px; }
+.crate-list li span { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.crate-list strong { font: 800 24px/1.15 var(--title); }
+.crates footer, .choosing footer { padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+.choosing .search { flex: none; }
+.tick { width: 100%; display: flex; align-items: center; gap: 12px; text-align: left; min-height: 56px; }
+.tick .cover { width: 48px; height: 48px; flex: none; }
+.tick span { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.tick > svg { width: 30px; height: 30px; padding: 5px; border-radius: 50%; border: 2px solid; }
+.tick[aria-pressed=false] > svg { stroke: transparent; }
+.tick[aria-pressed=true] > svg { background: var(--chosen); stroke: var(--chosen-ink); border-color: var(--chosen); }
+
+/* Crates on a record */
+.crates-panel { display: flex; flex-direction: column; gap: 8px; }
+.crates-panel h3 { font: 800 26px/1.1 var(--title); }
+.crates-panel [aria-pressed=true] { background: var(--on-record); color: var(--record); border-color: var(--on-record); }

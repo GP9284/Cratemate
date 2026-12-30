@@ -1,7 +1,7 @@
 // Adds a record, or edits one that's already in the library.
 import { pictureField, pictureList } from './picture-field.js';
 import { MOST_DISCS, cleanDiscs } from './plays.js';
-import { applyDraft, canSave, isYearValid, newRecord } from './records.js';
+import { applyDraft, canSave, genresText, isYearValid, newRecord } from './records.js';
 import { swipeBack } from './swipe.js';
 import { tracksText } from './tracks.js';
 import { h, openDialog } from './ui.js';
@@ -15,6 +15,7 @@ const FIELDS = [
   { name: 'label', label: 'Label', autocapitalize: 'words' },
   { name: 'catalogueNumber', label: 'Catalogue number', autocapitalize: 'characters', autocorrect: 'off', spellcheck: 'false' },
   { name: 'format', label: 'Format, such as LP or 7-inch' },
+  { name: 'genres', label: 'Genres, such as Rock, Jazz', autocapitalize: 'words' },
   { name: 'barcode', label: 'Barcode', inputmode: 'numeric' },
 ];
 const VINYL = { name: 'vinyl', label: 'What the vinyl looks like, such as red with black splatter' };
@@ -33,7 +34,7 @@ export function openEditor(existing, save, { details = {}, getCover, note, at } 
 
   const inputs = Object.fromEntries([...FIELDS, VINYL, NOTES].map(({ name, label, ...rest }) => {
     const input = h(name === 'notes' ? 'textarea' : 'input', { id: `field-${name}`, name, autocomplete: 'off', ...rest });
-    input.value = original[name] ?? '';
+    input.value = name === 'genres' ? genresText(original.genres) : original[name] ?? '';
     return [name, input];
   }));
   const grade = (name) => {
