@@ -37,6 +37,11 @@ export async function makeBackup(records, loadPicture, plays = [], crates = []) 
         line.inside.push(picture ? { photo: toBase64(picture.photo), thumb: toBase64(picture.thumb) } : null);
       }
     }
+    // The vinyl's other sides, by their letters.
+    for (const [side, id] of Object.entries(record.sideIDs ?? {})) {
+      const picture = await loadPicture(id);
+      if (picture) (line.sides ??= {})[side] = { photo: toBase64(picture.photo), thumb: toBase64(picture.thumb) };
+    }
     // Turned into a file piece by piece, so a big library isn't held as one long text.
     parts.push(new Blob([JSON.stringify(line), '\n']));
   }
@@ -91,6 +96,15 @@ export async function readBackup(file, save, savePlay, saveCrate) {
         return false;
       }
     });
+    record.sideIDs = Object.fromEntries(Object.entries(record.sideIDs).filter(([side, id]) => {
+      try {
+        const { photo, thumb } = raw.sides[side];
+        pictures.push({ id, photo: fromBase64(photo), thumb: fromBase64(thumb) });
+        return true;
+      } catch {
+        return false;
+      }
+    }));
     await save(record, pictures);
     restored += 1;
   }

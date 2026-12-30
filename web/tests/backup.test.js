@@ -64,3 +64,15 @@ test('other files are turned away', async () => {
     await assert.rejects(read(new Blob([text])), BackupError);
   }
 });
+
+test('photos of each side of the vinyl come back, and a damaged one is left out', async () => {
+  const record = { ...newRecord(), id: 'r', artist: 'A', title: 'T', vinylID: 'a', sideIDs: { B: 'b', C: 'gone' } };
+  const pictures = { a: [1], b: [2] };
+  const load = async (id) => pictures[id] && { photo: new Uint8Array(pictures[id]).buffer, thumb: new Uint8Array([9]).buffer };
+  const file = await makeBackup([record], load);
+  const saved = [];
+  await readBackup(file, async (restored, photos) => saved.push({ restored, photos }));
+  assert.deepEqual(saved[0].restored.sideIDs, { B: 'b' });
+  assert.equal(saved[0].restored.vinylID, 'a');
+  assert.deepEqual(saved[0].photos.map((photo) => [photo.id, [...new Uint8Array(photo.photo)]]), [['a', [1]], ['b', [2]]]);
+});

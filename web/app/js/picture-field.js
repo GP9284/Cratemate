@@ -3,7 +3,7 @@ import { editCircle } from './circle-editor.js';
 import { editCorners } from './corner-editor.js';
 import { WHOLE } from './corners.js';
 import { coverFrom, guessCorners, guessDisc, imageURL, makeCover, makeDisc, makeWhole, readPhoto, thumbURL } from './images.js';
-import { h } from './ui.js';
+import { h, icon } from './ui.js';
 
 const sleeve = {
   name: 'cover', take: 'Photograph sleeve', guess: (photo) => { const { corners, isGuess } = guessCorners(photo); return { shape: corners, isGuess }; },
@@ -28,9 +28,9 @@ const KINDS = {
 };
 const UNUSABLE = 'That photo couldn’t be used. Try another one.';
 
-/** `changed` hears when something here changes. */
-export function pictureField(kind, currentID, changed) {
-  const { name, take, guess, cut, edit, ...text } = KINDS[kind];
+/** `changed` hears when something here changes. `words` can name it more closely than its kind does. */
+export function pictureField(kind, currentID, changed, words = {}) {
+  const { name, take, guess, cut, edit, ...text } = { ...KINDS[kind], ...words };
   /** undefined is unchanged, null is removed. */
   let picture, photo = null, shape = null, isBusy = false, preview = null;
   /** One that was downloaded. Losing it isn't losing the user's work. */
@@ -221,5 +221,74 @@ export function pictureList(kind, currentIDs, changed) {
     get isBusy() { return items.some((item) => item.field.isBusy); },
     get hasChanges() { return this.isBusy || JSON.stringify(ids()) !== JSON.stringify(currentIDs); },
     stop() { items.forEach((item) => item.field.stop()); },
+  };
+}
+
+/**
+ * A picture for each side of the vinyl, one showing at a time, chosen with the buttons above it.
+ * `current` holds the ID of each side that has one, such as { A: 'x', B: 'y' }.
+ */
+export function vinylFields(current, changed) {
+  const buttons = h('div', { class: 'row side-buttons', role: 'group', 'aria-label': 'Side of the vinyl' });
+  const element = h('div', { class: 'vinyl-fields' }, buttons);
+  const items = new Map();
+  let offered = [], chosen = 'A';
+  const idOf = (side) => {
+    const picture = items.get(side)?.field.picture;
+    return picture === undefined ? current[side] ?? null : picture?.id ?? null;
+  };
+  const ids = () => Object.fromEntries([...items.keys()].sort().map((side) => [side, idOf(side)]).filter(([, id]) => id));
+
+  function mark() {
+    for (const [side, item] of items) {
+      item.box.hidden = side !== chosen;
+      item.button.setAttribute('aria-pressed', String(side === chosen));
+      item.button.dataset.has = String(Boolean(idOf(side)));
+    }
+  }
+
+  function add(side) {
+    const item = {
+      button: h('button', { class: 'outline pill', type: 'button', onclick: () => {
+        chosen = side;
+        mark();
+      } }, icon('check'), `Side ${side}`),
+    };
+    item.field = pictureField('disc', current[side] ?? null, () => {
+      // It reports in while it's still being made.
+      if (!item.box) return;
+      mark();
+      changed();
+    }, { take: `Photograph side\u00a0${side}`, name: `picture of side ${side}` });
+    item.box = h('div', {}, item.field.element);
+    items.set(side, item);
+    element.append(item.box);
+  }
+
+  return {
+    element,
+    /** Offers these sides, and any others that have a picture. */
+    show(sides) {
+      const wanted = [...new Set([...sides, ...Object.keys(ids()), ...Object.keys(current)])].sort();
+      if (wanted.join() === offered.join()) return;
+      offered = wanted;
+      for (const side of offered) if (!items.has(side)) add(side);
+      if (!offered.includes(chosen)) [chosen] = offered;
+      buttons.replaceChildren(...offered.map((side) => items.get(side).button));
+      mark();
+    },
+    choose(side) {
+      if (!offered.includes(side)) return;
+      chosen = side;
+      mark();
+    },
+    get ids() { return ids(); },
+    get pictures() { return [...items.values()].map((item) => item.field.picture).filter(Boolean); },
+    get isBusy() { return [...items.values()].some((item) => item.field.isBusy); },
+    get hasChanges() {
+      const sorted = Object.fromEntries(Object.keys(current).sort().map((side) => [side, current[side]]));
+      return this.isBusy || JSON.stringify(ids()) !== JSON.stringify(sorted);
+    },
+    stop() { for (const item of items.values()) item.field.stop(); },
   };
 }

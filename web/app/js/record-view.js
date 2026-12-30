@@ -4,7 +4,8 @@ import { cratePanel } from './crate-screens.js';
 import { discogsPanel } from './discogs-panel.js';
 import { imageURL, thumbURL } from './images.js';
 import { playPanel } from './play-log.js';
-import { RATINGS, cssColor, inkOn, ratingName } from './records.js';
+import { sidesOf } from './plays.js';
+import { RATINGS, cssColor, inkOn, ratingName, vinylPhotos } from './records.js';
 import { openViewer } from './photo-viewer.js';
 import { openShare } from './share-screen.js';
 import { sleeveSides } from './sleeve.js';
@@ -68,10 +69,24 @@ export async function openRecord(record, source, { edit, chooseVersion, remove, 
   }
 
   const looks = record.vinyl || 'Black vinyl';
-  const disc = h('div', { class: 'disc' }, record.vinylID
-    ? picture(record.vinylID, `The vinyl of ${record.title}`)
-    : h('div', { class: 'drawn-disc', role: 'img', 'aria-label': looks, style: { 'background-image': discBackground(record.vinyl) } },
-      h('div', { class: 'disc-label', style: { background: cssColor(color), color: inkOn(color) } }, h('span', {}, record.title))));
+  const photos = new Map(vinylPhotos(record).map((photo) => [photo.side, photo.id]));
+  const discSides = [...new Set([...sidesOf(record), ...photos.keys()])].sort();
+  const faces = new Map();
+  let discSide = 'A';
+
+  /** The photo of a side, or a drawing of it. Made once, then kept. */
+  function discFace(side) {
+    if (!faces.has(side)) {
+      faces.set(side, h('div', { class: 'disc-face' }, photos.has(side)
+        ? picture(photos.get(side), `Side ${side} of the vinyl of ${record.title}`)
+        : h('div', { class: 'drawn-disc', role: 'img', 'aria-label': `${looks}, side ${side}`, style: { 'background-image': discBackground(record.vinyl) } },
+          h('div', { class: 'disc-label', style: { background: cssColor(color), color: inkOn(color) } },
+            h('span', {}, record.title), h('small', {}, `Side ${side}`)))));
+    }
+    return faces.get(side);
+  }
+
+  const disc = h('div', { class: 'disc' }, discFace(discSide));
   const sides = sleeveSides(record, {
     picture,
     open: (id) => openViewer(record, id),
@@ -92,14 +107,45 @@ export async function openRecord(record, source, { edit, chooseVersion, remove, 
     else if (sides.photo) openViewer(record, sides.photo);
   } }, disc, sleeve);
   const vinylButton = h('button', { class: 'outline pill', 'aria-pressed': 'false', onclick: () => slide() }, 'Take out the vinyl');
-  const addPicture = h('button', { class: 'outline pill', hidden: true, onclick: () => { dialog.close(); edit(record, { at: 'vinyl' }); } }, 'Add a picture of it');
+  const addPicture = h('button', { class: 'outline pill', hidden: true, onclick: () => { dialog.close(); edit(record, { at: 'vinyl', side: discSide }); } });
+  // Which side of the vinyl is up, to choose once it's out.
+  const turnButtons = discSides.map((side) => h('button', { class: 'outline pill', onclick: () => turnDisc(side) }, `Side ${side}`));
+  const turner = h('div', { class: 'row sleeve-sides', role: 'group', 'aria-label': 'Side of the vinyl', hidden: true }, turnButtons);
+
+  function markDisc() {
+    turnButtons.forEach((button, i) => button.setAttribute('aria-pressed', String(discSides[i] === discSide)));
+    addPicture.textContent = `Add a picture of side ${discSide}`;
+    addPicture.hidden = !album.classList.contains('out') || photos.has(discSide);
+  }
+
+  async function turnDisc(next) {
+    if (next === discSide || isLeaving) return;
+    discSide = next;
+    markDisc();
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    disc.firstChild.getAnimations().forEach((animation) => animation.cancel());
+    if (!calm) {
+      try {
+        // Edge on, then the other side.
+        await disc.firstChild.animate([{ transform: 'none' }, { transform: 'rotateY(90deg)' }], { duration: 160, easing: 'ease-in' }).finished;
+      } catch {
+        return;
+      }
+    }
+    // Another side may have been asked for meanwhile.
+    if (next !== discSide) return;
+    disc.replaceChildren(discFace(next));
+    disc.firstChild.animate(calm ? [{ opacity: 0 }, { opacity: 1 }] : [{ transform: 'rotateY(-90deg)' }, { transform: 'none' }],
+      { duration: calm ? 250 : 160, easing: 'ease-out' });
+  }
 
   function setOut(isOut) {
     album.classList.toggle('out', isOut);
     album.classList.toggle('in', !isOut);
     vinylButton.textContent = isOut ? 'Put the vinyl back' : 'Take out the vinyl';
     vinylButton.setAttribute('aria-pressed', String(isOut));
-    addPicture.hidden = !isOut || Boolean(record.vinylID);
+    turner.hidden = !isOut;
+    markDisc();
   }
 
   async function slide() {
@@ -140,7 +186,7 @@ export async function openRecord(record, source, { edit, chooseVersion, remove, 
     ['Barcode', record.barcode], ['Pressed in', record.country],
     ['Genre', [...(record.genres ?? []), ...(record.styles ?? [])].join(', ')], ['Notes', record.notes],
   ].filter(([, value]) => value);
-  const scroller = h('div', { class: 'scroller' }, album, sides.buttons,
+  const scroller = h('div', { class: 'scroller' }, album, sides.buttons, turner,
     h('div', { class: 'row vinyl-buttons' }, vinylButton, addPicture,
       h('a', { class: 'outline pill', href: pictureSearch(record), target: '_blank', rel: 'noopener noreferrer' }, 'Search images'),
       h('button', { class: 'outline pill', onclick: () => openShare(record) }, 'Share')),

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   NO_FILTER, applyDraft, canSave, cleanRecord, filterChoices, filterRecords, filterWords, formatKind, inkOn, isYearValid, mainColor, minimumName, newRecord,
-  parseGenres, photoPages, ratingName, searchRecords, sortRecords,
+  parseGenres, photoPages, ratingName, searchRecords, sortRecords, vinylPhotos,
 } from '../app/js/records.js';
 
 const draft = (changes) => ({
@@ -176,4 +176,23 @@ test('a record from a file keeps its back and inside photos', () => {
   assert.deepEqual(kept.insideIDs, ['i1', 'i2']);
   assert.deepEqual(cleanRecord(record({ insideIDs: 'i1' })).insideIDs, []);
   assert.notEqual(newRecord().insideIDs, newRecord().insideIDs);
+});
+
+test('each side of the vinyl can have its own photo', () => {
+  const both = record({ coverID: 'c', vinylID: 'a', sideIDs: { C: 'c3', B: 'b2' } });
+  assert.deepEqual(vinylPhotos(both), [{ side: 'A', id: 'a' }, { side: 'B', id: 'b2' }, { side: 'C', id: 'c3' }]);
+  assert.deepEqual(photoPages(both).map((page) => page.title), ['Front', 'Side A', 'Side B', 'Side C']);
+  assert.ok(photoPages(both).slice(1).every((page) => page.side === 'vinyl'));
+  // One side's photo on its own is only called by its letter when it isn't side A.
+  assert.deepEqual(photoPages(record({ vinylID: 'a' })).map((page) => page.title), ['Vinyl']);
+  assert.deepEqual(photoPages(record({ sideIDs: { B: 'b2' } })).map((page) => page.title), ['Side B']);
+  // Records saved before there were sides.
+  assert.deepEqual(vinylPhotos({ vinylID: 'a' }), [{ side: 'A', id: 'a' }]);
+  assert.deepEqual(vinylPhotos({}), []);
+});
+
+test('a record from a file only keeps sides a record can have', () => {
+  const sideIDs = { A: 'x', B: 'b', T: 't', U: 'u', bb: 'no', C: 4, D: '' };
+  assert.deepEqual(cleanRecord(record({ sideIDs })).sideIDs, { B: 'b', T: 't' });
+  assert.deepEqual(cleanRecord(record({ sideIDs: null })).sideIDs, {});
 });
