@@ -78,7 +78,7 @@ main { height: 100dvh; display: flex; flex-direction: column; }
 .masthead :focus-visible { outline-color: var(--navy); }
 .masthead .round { background: var(--cream); color: var(--navy); border: 2px solid var(--navy); box-shadow: 0 3px 0 rgb(31 49 67 / 30%); }
 .masthead .search { background: var(--cream); border: 2px solid var(--navy); color: var(--navy); }
-.masthead h1 { color: var(--cream); text-shadow: var(--sticker); }
+.masthead h1 { color: var(--cream); text-shadow: var(--sticker); word-spacing: 4px; }
 .masthead .top p { margin-top: 2px; line-height: 1.25; }
 .masthead .shelf { text-shadow: inherit; }
 /* No padding below, or the top of a cut-off third line would show in it. */
@@ -188,7 +188,7 @@ dialog::backdrop { background: rgb(0 0 0 / 45%); }
 .sheet > h2:first-child, .sheet > .sheet-head:first-child {
   margin: -22px -20px 0; padding: 18px 20px 14px; background: var(--sun); border-bottom: 5px solid var(--navy); color: var(--navy);
 }
-.sheet > h2:first-child, .sheet-head:first-child h2, .editor .bar h2, .finder .bar h2 { color: var(--cream); text-shadow: var(--sticker); }
+.sheet > h2:first-child, .sheet-head:first-child h2, .editor .bar h2, .finder .bar h2 { color: var(--cream); text-shadow: var(--sticker); word-spacing: 4px; }
 .sheet > .sheet-head:first-child .text-button { color: var(--navy); }
 .sheet > :first-child :focus-visible { outline-color: var(--navy); }
 .screen:is(.editor, .finder, .crates, .choosing, .share) { padding-top: 0; }
@@ -237,9 +237,12 @@ dialog::backdrop { background: rgb(0 0 0 / 45%); }
 .big-cover { position: absolute; inset: 0; z-index: 2; }
 .disc { position: absolute; inset: 3%; z-index: 1; border-radius: 50%; overflow: hidden; box-shadow: 0 5px 18px rgb(0 0 0 / 45%); transition: transform 0.4s ease-out; }
 .disc img { width: 100%; height: 100%; display: block; object-fit: cover; }
-.drawn-disc { width: 100%; height: 100%; display: grid; place-items: center; }
+.disc-face, .drawn-disc { width: 100%; height: 100%; }
+.drawn-disc { display: grid; place-items: center; }
 .disc-label { position: relative; width: 34%; aspect-ratio: 1; border-radius: 50%; padding: 5%; text-align: center; box-shadow: 0 0 0 2px rgb(0 0 0 / 25%); }
 .disc-label span { font: 800 13px/1 var(--title); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+/* Below the hole. */
+.disc-label small { position: absolute; left: 0; right: 0; bottom: 18%; font-size: 10px; font-weight: 700; line-height: 1; }
 .disc-label::after { content: ''; position: absolute; inset: calc(50% - 4px); border-radius: 50%; background: var(--record); box-shadow: 0 0 0 1px rgb(0 0 0 / 40%); }
 .album.peeking .disc { transform: translateX(6%); }
 /* Out to the side of the sleeve, then round in front of it. */
@@ -417,6 +420,12 @@ a.pill { color: inherit; text-decoration: none; }
 .zoom.vinyl img { border-radius: 50%; }
 
 /* The editor's extra pictures */
+.vinyl-fields { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.vinyl-fields > div { width: 100%; }
+.vinyl-fields > .side-buttons { justify-content: center; }
+.side-buttons [aria-pressed=true] { background: var(--chosen); color: var(--chosen-ink); border-color: var(--chosen); }
+/* A tick marks the sides that have a picture. */
+.side-buttons [data-has=false] svg { display: none; }
 .picture-list { display: flex; flex-direction: column; gap: 22px; }
 .picture-item { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .picture-item > .picture-field { width: 100%; }

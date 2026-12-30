@@ -1,7 +1,7 @@
 // Adds a record, or edits one that's already in the library.
-import { pictureField, pictureList } from './picture-field.js';
-import { MOST_DISCS, cleanDiscs } from './plays.js';
-import { applyDraft, canSave, genresText, isYearValid, newRecord } from './records.js';
+import { pictureField, pictureList, vinylFields } from './picture-field.js';
+import { MOST_DISCS, cleanDiscs, sidesOf } from './plays.js';
+import { applyDraft, canSave, genresText, isYearValid, newRecord, vinylPhotos } from './records.js';
 import { swipeBack } from './swipe.js';
 import { tracksText } from './tracks.js';
 import { h, openDialog } from './ui.js';
@@ -26,7 +26,7 @@ const NOTES = { name: 'notes', label: 'Notes' };
  * It can start with `details` that were looked up, a `getCover` that downloads its picture, and a `note`.
  * `at` starts further down, at 'sleeve' for its back and inside, or at 'vinyl'.
  */
-export function openEditor(existing, save, { details = {}, getCover, note, at } = {}) {
+export function openEditor(existing, save, { details = {}, getCover, note, at, side } = {}) {
   const original = { ...newRecord(), ...existing, ...details };
   // The songs belonged to the other pressing.
   if (existing && original.musicBrainzID !== existing.musicBrainzID) Object.assign(original, { tracks: null, tracksGuessed: false });
@@ -69,7 +69,9 @@ export function openEditor(existing, save, { details = {}, getCover, note, at } 
   const images = h('a', { class: 'outline pill', target: '_blank', rel: 'noopener noreferrer' }, 'Search images of it');
   const saveButton = h('button', { class: 'text-button', type: 'submit', form: 'record-form' }, 'Save');
   const cover = pictureField('sleeve', original.coverID, () => refresh());
-  const vinyl = pictureField('disc', original.vinylID, () => refresh());
+  const vinyl = vinylFields(Object.fromEntries(vinylPhotos(original).map((photo) => [photo.side, photo.id])), () => refresh());
+  vinyl.show(sidesOf(original));
+  if (side) vinyl.choose(side);
   const back = pictureField('back', original.backID, () => refresh());
   const inside = pictureList('inside', original.insideIDs ?? [], () => refresh());
   const pictures = [cover, back, inside, vinyl];
@@ -77,6 +79,8 @@ export function openEditor(existing, save, { details = {}, getCover, note, at } 
 
   function refresh() {
     if (!dialog) return;
+    // As many sides as there are discs for.
+    vinyl.show(sidesOf({ discs: inputs.discs.value }));
     saveButton.disabled = isSaving || pictures.some((p) => p.isBusy) || !canSave(draft());
     yearProblem.textContent = isYearValid(inputs.year.value) ? '' : 'Enter the year as four digits, such as 1979.';
     valueProblem.textContent = Number.isNaN(parseAmount(inputs.value.value)) ? 'Enter the value as a number, such as 25 or 12.50.' : '';
@@ -94,12 +98,13 @@ export function openEditor(existing, save, { details = {}, getCover, note, at } 
     if (cover.picture !== undefined) Object.assign(record, { coverID: cover.picture?.id ?? null, coverColor: cover.picture?.color ?? null });
     if (back.picture !== undefined) record.backID = back.picture?.id ?? null;
     record.insideIDs = inside.ids;
-    if (vinyl.picture !== undefined) record.vinylID = vinyl.picture?.id ?? null;
+    const { A: sideA = null, ...laterSides } = vinyl.ids;
+    Object.assign(record, { vinylID: sideA, sideIDs: laterSides });
     isSaving = true;
     problem.textContent = '';
     refresh();
     try {
-      await save(record, [cover.picture, back.picture, ...inside.pictures, vinyl.picture].filter(Boolean));
+      await save(record, [cover.picture, back.picture, ...inside.pictures, ...vinyl.pictures].filter(Boolean));
       dialog.close();
     } catch (error) {
       isSaving = false;

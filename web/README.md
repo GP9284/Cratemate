@@ -48,6 +48,10 @@ A record's screen lists its songs under the side each is on. They come from Musi
 
 **Search images**, on a record's screen and by the vinyl in the edit form, opens a web search for pictures of it. A picture saved to Photos can then be added with **Choose photo**.
 
+## The vinyl
+
+Each side can have its own photo, cut to the circle of the disc: A and B, and more for records with more discs. Choose the side under **The vinyl** in **Edit**. On a record's screen, take the vinyl out and tap **Side A**, **Side B** and so on to turn it over. A side with no photo is drawn from the description of the vinyl.
+
 ## Back and inside
 
 **Front**, **Back** and **Inside**, under the sleeve on a record's screen, turn it over. A side with no photo offers to add one, which can also be done under **Back and inside** in **Edit**. The front and back are cropped square. Inside can be a gatefold, inner sleeves, inserts or the labels, so it takes as many photos as you like, in your order, and each keeps its shape until you crop it.

@@ -115,18 +115,30 @@ export function newRecord() {
     id: crypto.randomUUID(), artist: '', title: '', year: null, label: '', catalogueNumber: '',
     format: '', discs: 1, tracks: null, tracksGuessed: false, barcode: '', vinyl: '', notes: '', dateAdded: Date.now(),
     vinylCondition: '', sleeveCondition: '', value: null, valueCurrency: null, valueDate: null, rating: null,
-    musicBrainzID: null, albumID: null, coverID: null, coverColor: null, backID: null, insideIDs: [], vinylID: null, isSample: false,
+    musicBrainzID: null, albumID: null, coverID: null, coverColor: null, backID: null, insideIDs: [], vinylID: null, sideIDs: {}, isSample: false,
     genres: [], styles: [], crateIDs: [], country: '', discogsID: null, discogsInstanceID: null, fromDiscogs: false,
   };
 }
 
+/** The sides of the vinyl that can have a photo besides side A, which is `vinylID`. */
+const LATER_SIDE = /^[B-T]$/;
+
+/** The photos of the vinyl, in the order of its sides. */
+export function vinylPhotos({ vinylID, sideIDs = {} }) {
+  return [['A', vinylID], ...Object.entries(sideIDs).sort(([a], [b]) => a.localeCompare(b))]
+    .filter(([, id]) => id).map(([side, id]) => ({ side, id }));
+}
+
 /** The photos of a record in the order they're looked through, each with its side and name. */
-export function photoPages({ coverID, backID, insideIDs = [], vinylID }) {
+export function photoPages(record) {
+  const { coverID, backID, insideIDs = [] } = record, vinyl = vinylPhotos(record);
+  // One photo of one side is just the vinyl.
+  const isOnlyOne = vinyl.length === 1 && vinyl[0].side === 'A';
   return [
     coverID && { id: coverID, side: 'front', title: 'Front' },
     backID && { id: backID, side: 'back', title: 'Back' },
     ...insideIDs.map((id, i) => ({ id, side: 'inside', title: insideIDs.length > 1 ? `Inside, ${i + 1} of ${insideIDs.length}` : 'Inside' })),
-    vinylID && { id: vinylID, side: 'vinyl', title: 'Vinyl' },
+    ...vinyl.map(({ side, id }) => ({ id, side: 'vinyl', title: isOnlyOne ? 'Vinyl' : `Side ${side}` })),
   ].filter(Boolean);
 }
 
@@ -149,6 +161,7 @@ export function cleanRecord(raw) {
   record.tracksGuessed = raw.tracksGuessed === true;
   for (const id of ['musicBrainzID', 'albumID', 'coverID', 'backID', 'vinylID']) if (typeof raw[id] === 'string') record[id] = raw[id];
   if (Array.isArray(raw.insideIDs)) record.insideIDs = raw.insideIDs.filter((id) => typeof id === 'string' && id);
+  record.sideIDs = Object.fromEntries(Object.entries(raw.sideIDs ?? {}).filter(([side, id]) => LATER_SIDE.test(side) && typeof id === 'string' && id));
   for (const list of ['genres', 'styles', 'crateIDs']) if (Array.isArray(raw[list])) record[list] = raw[list].filter((each) => typeof each === 'string');
   if (typeof raw.country === 'string') record.country = raw.country;
   for (const id of ['discogsID', 'discogsInstanceID']) if (Number.isInteger(raw[id])) record[id] = raw[id];
