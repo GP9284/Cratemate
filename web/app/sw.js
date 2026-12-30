@@ -5,7 +5,7 @@ const FILES = [
   './', 'style.css', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
   'fonts/SofiaSans-Medium.woff2', 'fonts/SofiaSans-Bold.woff2', 'fonts/SofiaSansCondensed-ExtraBold.woff2',
   'vendor/zxing-wasm-3.1.9/share.js', 'vendor/zxing-wasm-3.1.9/reader/index.js', 'vendor/zxing-wasm-3.1.9/reader/zxing_reader.wasm',
-  ...['app', 'backup', 'barcode', 'choose-words', 'circle-editor', 'corner-editor', 'corners', 'cover', 'cover-flow', 'crate', 'editor', 'find-disc', 'find-sleeve', 'finder',
+  ...['app', 'backup', 'barcode', 'choose-words', 'circle-editor', 'corner-editor', 'corners', 'cover', 'cover-flow', 'crate', 'discogs', 'discogs-import', 'discogs-map', 'discogs-panel', 'discogs-screen', 'editor', 'find-disc', 'find-sleeve', 'finder',
     'flick', 'flick-browser', 'images', 'lookup', 'picture-field', 'play-log', 'plays', 'pull-out', 'read-words',
     'record-view', 'records', 'samples', 'scanner', 'store', 'swipe', 'track-list', 'tracks', 'ui',
     'value', 'versions', 'vinyl', 'wall', 'wall-layout'].map((name) => `js/${name}.js`),

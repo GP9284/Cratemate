@@ -60,6 +60,7 @@ export function newRecord() {
     format: '', discs: 1, tracks: null, tracksGuessed: false, barcode: '', vinyl: '', notes: '', dateAdded: Date.now(),
     vinylCondition: '', sleeveCondition: '', value: null, valueCurrency: null, valueDate: null, rating: null,
     musicBrainzID: null, albumID: null, coverID: null, coverColor: null, vinylID: null, isSample: false,
+    genres: [], styles: [], country: '', discogsID: null, discogsInstanceID: null, fromDiscogs: false,
   };
 }
 
@@ -81,6 +82,10 @@ export function cleanRecord(raw) {
   record.tracks = cleanTracks(raw.tracks);
   record.tracksGuessed = raw.tracksGuessed === true;
   for (const id of ['musicBrainzID', 'albumID', 'coverID', 'vinylID']) if (typeof raw[id] === 'string') record[id] = raw[id];
+  for (const list of ['genres', 'styles']) if (Array.isArray(raw[list])) record[list] = raw[list].filter((each) => typeof each === 'string');
+  if (typeof raw.country === 'string') record.country = raw.country;
+  for (const id of ['discogsID', 'discogsInstanceID']) if (Number.isInteger(raw[id])) record[id] = raw[id];
+  record.fromDiscogs = raw.fromDiscogs === true;
   if (Number.isInteger(raw.coverColor)) record.coverColor = raw.coverColor & 0xffffff;
   return record;
 }
@@ -160,14 +165,15 @@ const plainText = (text) => text.normalize('NFKD').replace(/\p{M}/gu, '').toLowe
 const withoutPunctuation = (text) => text.replace(/[^\p{L}\p{N}\s]/gu, '');
 
 /**
- * Finds records by artist, title, label, catalogue number and what the vinyl looks like.
+ * Finds records by artist, title, label, catalogue number, genre and what the vinyl looks like.
  * Each word can be anywhere, in any order, so "acdc" finds AC/DC and "debut bjork" finds Björk's Debut.
  */
 export function searchRecords(records, search) {
   const wanted = plainText(search).split(/\s+/).filter(Boolean);
   if (!wanted.length) return records;
   return records.filter((record) => {
-    const text = plainText([record.artist, record.title, record.label, record.catalogueNumber, record.vinyl ?? ''].join('\n'));
+    const text = plainText([record.artist, record.title, record.label, record.catalogueNumber, record.vinyl ?? '',
+      ...(record.genres ?? []), ...(record.styles ?? [])].join('\n'));
     const letters = withoutPunctuation(text);
     // Catalogue numbers are written with and without spaces.
     const number = withoutPunctuation(plainText(record.catalogueNumber)).replace(/\s/g, '');

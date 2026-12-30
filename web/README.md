@@ -36,6 +36,16 @@ A record's screen lists its songs under the side each is on. They come from Musi
 
 **Search images**, on a record's screen and by the vinyl in the edit form, opens a web search for pictures of it. A picture saved to Photos can then be added with **Choose photo**.
 
+## Discogs
+
+**Connect Discogs**, under the **⋯** button or on an empty library, takes a personal access token from [your Discogs developer settings](https://www.discogs.com/settings/developers). CrateMate only reads, and the token stays on the device: it isn't in backups.
+
+**Import my collection** brings in the vinyl, with its grades, notes, rating, genres, the date it was added and its cover. A record already added by hand is matched rather than added twice, and keeps what was typed. Importing again only adds what's new. A record's screen then shows what Discogs suggests or what copies are for sale at, and takes its songs from the same pressing. Prices aren't saved, as Discogs doesn't allow old ones to be shown.
+
+**Disconnect** keeps the imported records or removes them. Records added by hand, and the play history, always stay.
+
+A sign-in button that sends you to Discogs and back would need a secret key kept on a server, which this app doesn't have.
+
 ## Condition and value
 
 Each record can have a grade for its vinyl and sleeve, and a median value. The value is typed in: Discogs lists the median under Statistics on a record's page, but doesn't give it out to apps, so the editor has a button that searches Discogs for the record. The currency is chosen in Settings, under the **⋯** button. Each value keeps the currency it was entered in, and nothing is converted.
@@ -58,6 +68,8 @@ There's nothing to install or build. In this folder, `npm start` serves the app 
 - `app/js/plays.js` and `app/js/play-log.js`: the rules for plays, and the screens for noting them
 - `app/js/tracks.js` and `app/js/track-list.js`: the songs on each side, and showing them
 - `app/js/swipe.js`: swiping right to go back
+- `app/js/discogs.js`, `discogs-map.js` and `discogs-import.js`: asking Discogs, reading what it says, and importing
+- `app/js/discogs-screen.js` and `discogs-panel.js`: connecting an account, and a record's price
 - `app/sw.js`: lets the app open offline. New files need adding to its list
 - `tests/`: tests for the parts that don't need a browser
 

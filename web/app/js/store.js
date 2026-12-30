@@ -50,6 +50,7 @@ async function get(store, method, ...values) {
 }
 
 export const allRecords = () => get('records', 'getAll');
+export const loadRecord = (id) => get('records', 'get', id);
 export const loadPhoto = (id) => get('photos', 'get', id);
 export const loadThumb = (id) => get('thumbs', 'get', id);
 export const allPlays = () => get('plays', 'getAll');

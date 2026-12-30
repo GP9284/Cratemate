@@ -1,5 +1,6 @@
 // A record pulled out of the library, on a background taken from its cover. Its vinyl slides out of the sleeve.
 import { byline, colorOf } from './cover.js';
+import { discogsPanel } from './discogs-panel.js';
 import { imageURL, thumbURL } from './images.js';
 import { playPanel } from './play-log.js';
 import { RATINGS, cssColor, inkOn, ratingName } from './records.js';
@@ -107,7 +108,8 @@ export async function openRecord(record, source, { edit, chooseVersion, remove, 
   const details = [
     ['Median value', worth], ['Condition', conditionText(record)],
     ['Vinyl', record.vinyl], ['Format', record.format], ['Label', record.label], ['Catalogue number', record.catalogueNumber],
-    ['Barcode', record.barcode], ['Notes', record.notes],
+    ['Barcode', record.barcode], ['Pressed in', record.country],
+    ['Genre', [...(record.genres ?? []), ...(record.styles ?? [])].join(', ')], ['Notes', record.notes],
   ].filter(([, value]) => value);
   const scroller = h('div', { class: 'scroller' }, album,
     h('div', { class: 'row vinyl-buttons' }, vinylButton, addPicture,
@@ -116,7 +118,8 @@ export async function openRecord(record, source, { edit, chooseVersion, remove, 
     ratingStars(record, keep),
     playPanel(record, history),
     trackList(record, keep),
-    details.length > 0 && h('dl', {}, details.map(([name, value]) => h('div', { class: ['Median value', 'Notes', 'Vinyl'].includes(name) && 'across' }, h('dt', {}, name), h('dd', {}, value)))),
+    details.length > 0 && h('dl', {}, details.map(([name, value]) => h('div', { class: ['Median value', 'Genre', 'Notes', 'Vinyl'].includes(name) && 'across' }, h('dt', {}, name), h('dd', {}, value)))),
+    discogsPanel(record),
     h('div', { class: 'row' },
       record.albumID && h('button', { class: 'outline pill', onclick: () => chooseVersion(record, () => dialog.close()) }, 'Change version'),
       h('button', { class: 'outline pill', onclick: async () => {

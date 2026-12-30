@@ -2,6 +2,9 @@
 import { BackupError, makeBackup, readBackup } from './backup.js';
 import { coverFlowView } from './cover-flow.js';
 import { crateView } from './crate.js';
+import { importState, watchImport } from './discogs-import.js';
+import { openDiscogs } from './discogs-screen.js';
+import { discogsAccount } from './discogs.js';
 import { openEditor } from './editor.js';
 import { openFinder } from './finder.js';
 import { detailsFrom, downloadCover } from './lookup.js';
@@ -10,7 +13,7 @@ import { playTotals } from './plays.js';
 import { openRecord } from './record-view.js';
 import { RATINGS, SORTS, minimumName, onlyShown, searchRecords, shownName, sortRecords } from './records.js';
 import { addSamples } from './samples.js';
-import { allPlays, allRecords, deletePlay, deleteRecords, loadPhoto, loadThumb, savePlay, saveRecord } from './store.js';
+import { allPlays, allRecords, deletePlay, deleteRecords, loadPhoto, loadRecord, loadThumb, savePlay, saveRecord } from './store.js';
 import { count, h, icon, openDialog } from './ui.js';
 import { CURRENCIES, chooseCurrency, chosenCurrency, currencyName, totalText } from './value.js';
 import { openVersions } from './versions.js';
@@ -54,6 +57,7 @@ function show() {
   main.replaceChildren(...[
     search === null ? titleBar() : searchBar(),
     total && h('p', { class: 'total worth' }, total),
+    search === null && importLine(),
     records.length > 0 && h('div', { class: 'modes', role: 'group', 'aria-label': 'Library view' },
       Object.entries(MODES).map(([value, { name }]) => pill(name, value === mode, () => {
         mode = value;
@@ -67,6 +71,43 @@ function show() {
   main.querySelector('.sorts [aria-pressed=true]')?.scrollIntoView({ inline: 'center', block: 'nearest' });
   showRecords();
 }
+
+/** How the import is getting on, which also leads back to it. */
+function importLine() {
+  const { isRunning, message } = importState();
+  return h('button', { class: 'total importing', hidden: !isRunning, onclick: showDiscogs }, message);
+}
+
+watchImport(({ isRunning, message }) => {
+  const line = main.querySelector('.importing');
+  if (line) Object.assign(line, { hidden: !isRunning, textContent: message });
+});
+
+/** Set when the library has changed behind a screen that's still open. */
+let isStale = false;
+
+/** For changes made in the background. Redrawing under an open record would lose its place. */
+async function refresh() {
+  if (document.querySelector('dialog.screen')) isStale = true;
+  else await reload().catch(() => {});
+}
+
+const discogsLibrary = {
+  records: () => records,
+  all: allRecords,
+  load: loadRecord,
+  save: (record, pictures) => saveRecord(record, pictures),
+  async remove(gone) {
+    await deleteRecords(gone);
+    await reload();
+  },
+  async changed() {
+    navigator.storage?.persist?.().catch(() => {});
+    await refresh();
+  },
+};
+
+const showDiscogs = () => openDiscogs({ library: discogsLibrary });
 
 const titleBar = () => h('header', { class: 'top' },
   h('div', {}, h('h1', {}, 'Library'), records.length > 0 && h('p', {}, count(records.length, 'record'))),
@@ -116,6 +157,7 @@ function showRecords() {
     place.replaceChildren(h('div', { class: 'empty' },
       h('h2', {}, 'No records yet'), h('p', {}, 'Add the first one from your collection.'),
       h('button', { class: 'wide chosen-button', onclick: add }, 'Add a record'),
+      h('button', { class: 'wide outline', onclick: showDiscogs }, 'Import from Discogs'),
       h('button', { class: 'plain-button', onclick: (event) => tryOut(event.currentTarget) }, 'Try it with well-known albums')));
     return;
   }
@@ -192,12 +234,21 @@ async function pullOut(record, source) {
     await openRecord(record, source, {
       edit: (chosen, options) => openEditor(chosen, save, options), chooseVersion, remove, history,
       // Songs can arrive after the record has been changed or deleted, which this mustn't undo.
-      keep: (chosen) => (records.includes(chosen) ? saveRecord(chosen) : undefined),
+      async keep(chosen) {
+        if (!records.includes(chosen)) return;
+        // A cover may have arrived from Discogs since this screen opened.
+        const saved = await loadRecord(chosen.id);
+        if (!chosen.coverID && saved?.coverID) Object.assign(chosen, { coverID: saved.coverID, coverColor: saved.coverColor });
+        await saveRecord(chosen);
+      },
       // The library only needs drawing again if what's changed decides what's where.
       closed() {
         const isRatingUsed = sort === 'rating' || typeof shown === 'number' && shown > 0;
         const arePlaysUsed = sort === 'mostPlayed' || sort === 'recent' || shown === 'never';
-        if ((record.rating ?? null) !== rating && isRatingUsed || plays !== before && arePlaysUsed) show();
+        if (isStale) {
+          isStale = false;
+          reload().catch(() => {});
+        } else if ((record.rating ?? null) !== rating && isRatingUsed || plays !== before && arePlaysUsed) show();
       },
     });
   } finally {
@@ -210,7 +261,8 @@ function chooseVersion(record, closeRecord) {
   const versions = openVersions(album, {
     note: (version) => (version.id === record.musicBrainzID ? 'The one you have now' : ''),
     choose(version) {
-      const details = version ? detailsFrom(version) : { musicBrainzID: null };
+      // Another pressing isn't the one Discogs listed.
+      const details = version ? { ...detailsFrom(version), discogsID: null, country: version.place } : { musicBrainzID: null };
       // What's already there is kept when the new version has nothing to say about it.
       for (const [name, value] of Object.entries(details)) if (value === '' && record[name]) delete details[name];
       openEditor(record, async (changed, pictures) => {
@@ -330,6 +382,10 @@ function openMenu() {
       dialog.close();
       openHistory({ history, changed: show });
     } }, 'Play history'),
+    h('button', { class: 'wide outline', onclick: () => {
+      dialog.close();
+      showDiscogs();
+    } }, discogsAccount() ? `Discogs: ${discogsAccount().username}` : 'Connect Discogs'),
     h('div', { class: 'field' }, h('label', { for: 'currency' }, 'Currency'), currency,
       h('p', { class: 'note', id: 'currency-note' }, 'Used for values you add from now on. Ones already saved keep their own currency.')),
     records.length > 0 && h('div', { class: 'field' }, h('label', { for: 'sort' }, 'Sort by'), sorting),
