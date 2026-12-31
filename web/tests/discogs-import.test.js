@@ -12,6 +12,7 @@ import { cleanRecord, newRecord, photoPages, shownDiscogsCover } from '../app/js
 
 const saved = new Map();
 globalThis.localStorage = { getItem: (k) => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, v), removeItem: (k) => saved.delete(k) };
+const { priceText } = await import('../app/js/discogs-panel.js');
 const TOKEN = 'abcdefghijabcdefghij';
 const answer = (body, status = 200) => ({ ok: status < 300, status, json: async () => body });
 const wait = async () => {};
@@ -331,5 +332,11 @@ test('a release fills in a new record, with its songs and picture', async () => 
     ['Band', 'Album', 'LP', ['Rock'], 7, picture(2), '042282238126', 'UK']);
   assert.equal(details.tracks[0].title, 'Song');
   assert.equal(details.discogsInstanceID, undefined);
+});
+
+test('a price says it is an estimate or an asking price, and when it was checked', () => {
+  assert.match(priceText({ isSuggested: true, value: 12, currency: 'GBP' }, 'NM'), /about .*12.*Near Mint copy\. An estimate, checked just now\.$/);
+  assert.match(priceText({ isSuggested: false, count: 3, value: 9, currency: 'GBP' }), /^3 for sale, from .*9.*Asking prices, checked just now\.$/);
+  assert.equal(priceText({ isSuggested: false, count: 0 }), 'None for sale when checked just now.');
 });
 

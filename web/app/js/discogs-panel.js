@@ -3,11 +3,11 @@ import { discogsAccount, findRelease, marketPrice } from './discogs.js';
 import { h } from './ui.js';
 import { GRADES, areValuesHidden, chosenCurrency, discogsSearch, formatAmount } from './value.js';
 
-/** Such as "3 for sale, from £18.00." */
+/** Says what kind of figure it is. Prices are fetched as the record is opened, so each was checked just now. */
 export function priceText({ isSuggested, count: forSale, value, currency }, condition) {
-  if (isSuggested) return `Suggested price for a ${GRADES[condition]} copy: ${formatAmount(value, currency)}.`;
-  if (!forSale || !Number.isFinite(value)) return 'None for sale at the moment.';
-  return `${forSale} for sale, from ${formatAmount(value, currency)}.`;
+  if (isSuggested) return `Discogs suggests about ${formatAmount(value, currency)} for a ${GRADES[condition]} copy. An estimate, checked just now.`;
+  if (!forSale || !Number.isFinite(value)) return 'None for sale when checked just now.';
+  return `${forSale} for sale, from ${formatAmount(value, currency)}. Asking prices, checked just now.`;
 }
 
 /** What's been matched while the app is open, so each record is only searched for once. */

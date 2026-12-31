@@ -183,7 +183,7 @@ export async function openRecord(record, source, { edit, chooseVersion, remove, 
   const checked = record.valueDate
     && new Date(record.valueDate).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
   const worth = !areValuesHidden() && Number.isFinite(record.value)
-    && [formatAmount(record.value, record.valueCurrency), checked && `as of ${checked}`].filter(Boolean).join(', ');
+    && [`About ${formatAmount(record.value, record.valueCurrency)}`, checked && `as of ${checked}`].filter(Boolean).join(', ');
 
   const details = [
     ['Median value', worth], ['Condition', conditionText(record)],
