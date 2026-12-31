@@ -489,6 +489,8 @@ a.pill { color: inherit; text-decoration: none; }
 .shelf svg { width: 20px; }
 .filters { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .filters .field { min-width: 0; }
+/* Names are long, so the artist has a row to itself. */
+.filters .field:has([id$='-artist']) { grid-column: 1 / -1; }
 .show .row { justify-content: flex-start; }
 .show .pill[aria-pressed=true] { background: var(--chosen); color: var(--chosen-ink); border-color: var(--chosen); }
 /* A crate is a divider, so its button is a tab in one of the icon's colours. */

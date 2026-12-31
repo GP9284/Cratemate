@@ -53,11 +53,12 @@ export const ratingName = (rating) => (rating ? `${rating} star${rating === 1 ? 
 export const minimumName = (rating) => (rating === 5 ? ratingName(5) : `${ratingName(rating)} and up`);
 
 /** What narrows the library, apart from searching. Records with no rating are never as good as one star. */
-export const NO_FILTER = Object.freeze({ crate: null, genre: null, decade: null, format: null, rating: 0, isNeverPlayed: false });
+export const NO_FILTER = Object.freeze({ crate: null, artist: null, genre: null, decade: null, format: null, rating: 0, isNeverPlayed: false });
 
 /** The choices a crate can fill itself by, which are the filter's apart from the crate. Null if none is made. */
 export function cleanRule(raw) {
   const rule = {
+    artist: typeof raw?.artist === 'string' && raw.artist.trim() ? raw.artist.trim() : null,
     genre: typeof raw?.genre === 'string' && raw.genre ? raw.genre : null,
     decade: Number.isInteger(raw?.decade) ? raw.decade : null,
     format: typeof raw?.format === 'string' && raw.format ? raw.format : null,
@@ -73,11 +74,32 @@ export const decadeName = (decade) => `${decade}s`;
 export const formatKind = (format = '') => format.replace(/^\d+\s*[x×]\s*/i, '').trim();
 const isSameWord = (a, b) => a.toLowerCase() === b.toLowerCase();
 
+/** A name compared as people write it: capitals, accents, punctuation and a leading "The" aside. */
+const actKey = (name) => {
+  const text = plainText(name).replace(/^the /, '');
+  return withoutPunctuation(text).replace(/\s+/g, ' ').trim() || text.trim();
+};
+/** What joins several artists in one credit. */
+const JOINS = /\s*(?:,|&|\/|\+|\s(?:and|with|feat\.?|featuring|ft\.?)\s)\s*/i;
+
+/** Whether a record is by an artist, alone or with others, such as "Nick Cave" on "Nick Cave & The Bad Seeds". */
+export function isBy(record, artist) {
+  const wanted = actKey(artist);
+  return wanted !== '' && [record.artist, ...record.artist.split(JOINS)].some((each) => actKey(each) === wanted);
+}
+
+/** The artist in the library that a name is, spelled as it is there, or null. */
+export function artistNamed(records, name) {
+  if (!records.some((record) => isBy(record, name))) return null;
+  return filterChoices(records).artists.find((artist) => actKey(artist) === actKey(name)) ?? name.trim();
+}
+
 /** A record has to match every choice made. */
 export function filterRecords(records, filter, totals = new Map()) {
-  const { crate, genre, decade, format, rating, isNeverPlayed } = { ...NO_FILTER, ...filter };
-  if (!crate && !genre && decade === null && !format && !rating && !isNeverPlayed) return records;
+  const { crate, artist, genre, decade, format, rating, isNeverPlayed } = { ...NO_FILTER, ...filter };
+  if (!crate && !artist && !genre && decade === null && !format && !rating && !isNeverPlayed) return records;
   return records.filter((record) => (!crate || Boolean(record.crateIDs?.includes(crate)))
+    && (!artist || isBy(record, artist))
     && (!genre || Boolean(record.genres?.some((each) => isSameWord(each, genre))))
     && (decade === null || record.year !== null && decadeOf(record.year) === decade)
     && (!format || isSameWord(formatKind(record.format), format))
@@ -87,7 +109,10 @@ export function filterRecords(records, filter, totals = new Map()) {
 
 /** What there is to choose from. */
 export function filterChoices(records) {
+  // One of each, however it's written, in order without "The".
+  const artists = new Map(records.map((record) => record.artist.trim()).filter(Boolean).map((name) => [actKey(name), name]));
   return {
+    artists: [...artists.values()].sort((a, b) => sortName(a).localeCompare(sortName(b))),
     genres: onceEach(records.flatMap((record) => record.genres ?? [])),
     decades: [...new Set(records.filter((record) => record.year).map((record) => decadeOf(record.year)))].sort((a, b) => a - b),
     formats: onceEach(records.map((record) => formatKind(record.format))),
@@ -106,8 +131,8 @@ function onceEach(all) {
 
 /** The choices as words, such as "Jazz, 1970s". The crate is left out, as it's the screen's title. */
 export function filterWords(filter) {
-  const { genre, decade, format, rating, isNeverPlayed } = { ...NO_FILTER, ...filter };
-  return [genre, decade !== null && decadeName(decade), format, rating && `rated ${minimumName(rating)}`, isNeverPlayed && 'never played']
+  const { artist, genre, decade, format, rating, isNeverPlayed } = { ...NO_FILTER, ...filter };
+  return [artist, genre, decade !== null && decadeName(decade), format, rating && `rated ${minimumName(rating)}`, isNeverPlayed && 'never played']
     .filter(Boolean).join(', ');
 }
 

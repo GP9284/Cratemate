@@ -7,7 +7,7 @@ const FILES = [
   'vendor/zxing-wasm-3.1.9/share.js', 'vendor/zxing-wasm-3.1.9/reader/index.js', 'vendor/zxing-wasm-3.1.9/reader/zxing_reader.wasm',
   ...['app', 'art-picker', 'artwork', 'backfill', 'backup', 'barcode', 'camera', 'choose-words', 'circle-editor', 'corner-editor', 'corners', 'cover', 'crate-list', 'crate-screens', 'cover-flow', 'crate', 'discogs', 'discogs-import', 'discogs-map', 'discogs-panel', 'discogs-screen', 'editor', 'find-disc', 'find-sleeve', 'finder',
     'flick', 'framing', 'genre-picker', 'genres', 'flick-browser', 'images', 'lookup', 'photo-viewer', 'picture-field', 'play-log', 'plays', 'pull-out', 'read-words',
-    'record-view', 'records', 'samples', 'scan-flow', 'scanner', 'share-card', 'share-screen', 'sleeve', 'store', 'swipe', 'track-list', 'tracks', 'ui',
+    'record-view', 'records', 'samples', 'scan-flow', 'scanner', 'settings', 'share-card', 'share-screen', 'sleeve', 'store', 'swipe', 'track-list', 'tracks', 'ui',
     'value', 'versions', 'vinyl', 'wall', 'wall-layout', 'year', 'year-card', 'year-screen'].map((name) => `js/${name}.js`),
 ];
 

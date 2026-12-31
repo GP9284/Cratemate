@@ -1,4 +1,5 @@
-// A backup is a text file: a heading, then a line for each record with its photos inside, and one for each play and crate.
+// A backup is a text file: a heading, then a line for each record with its photos inside, one for each play and crate,
+// and one for the settings.
 import { cleanCrate } from './crate-list.js';
 import { cleanPlay } from './plays.js';
 import { cleanRecord } from './records.js';
@@ -19,6 +20,9 @@ const PICTURES = [
   { key: 'coverID', photo: 'photo', thumb: 'thumb' }, { key: 'backID', photo: 'backPhoto', thumb: 'backThumb' },
   { key: 'vinylID', photo: 'vinylPhoto', thumb: 'vinylThumb' },
 ];
+
+/** The line that adds the settings to a backup. Older versions of the app pass over it. */
+export const settingsLine = (settings) => `${JSON.stringify({ settings })}\n`;
 
 /** `loadPicture(id)` gives { photo, thumb }, or null. */
 export async function makeBackup(records, loadPicture, plays = [], crates = []) {
@@ -52,10 +56,10 @@ export async function makeBackup(records, loadPicture, plays = [], crates = []) 
 }
 
 /**
- * Calls `save(record, pictures)` for each record, `savePlay(play)` for each play and `saveCrate(crate)` for each crate.
- * Returns how many records there were, and how many were missing or damaged.
+ * Calls `save(record, pictures)` for each record, `savePlay(play)` for each play, `saveCrate(crate)` for each crate
+ * and `saveSettings(settings)` if it has them. Returns how many records there were, and how many were missing or damaged.
  */
-export async function readBackup(file, save, savePlay, saveCrate) {
+export async function readBackup(file, save, savePlay, saveCrate, saveSettings) {
   let heading = null, restored = 0;
   for await (const line of lines(file)) {
     if (!heading) {
@@ -65,6 +69,10 @@ export async function readBackup(file, save, savePlay, saveCrate) {
       continue;
     }
     const raw = parse(line), play = cleanPlay(raw?.play);
+    if (raw?.settings) {
+      await saveSettings?.(raw.settings);
+      continue;
+    }
     if (play) {
       await savePlay?.(play);
       continue;

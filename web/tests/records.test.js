@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  NO_FILTER, applyDraft, canSave, cleanRecord, filterChoices, filterRecords, filterWords, formatKind, inkOn, isYearValid, mainColor, minimumName, newRecord,
+  NO_FILTER, applyDraft, artistNamed, canSave, cleanRule, cleanRecord, filterChoices, filterRecords, filterWords, formatKind, inkOn, isYearValid, mainColor, minimumName, newRecord,
   parseGenres, photoPages, ratingName, searchRecords, sortRecords, vinylPhotos,
 } from '../app/js/records.js';
 
@@ -122,10 +122,35 @@ test('records can be narrowed by crate, genre, decade and format, together', () 
 });
 
 test('only what the records have is offered to choose from', () => {
-  assert.deepEqual(filterChoices(shelf), { genres: ['Funk / Soul', 'Jazz', 'Rock'], decades: [1950, 1970], formats: ['7-inch', 'LP'], isRated: false });
-  assert.deepEqual(filterChoices([]), { genres: [], decades: [], formats: [], isRated: false });
+  const { artists, ...others } = filterChoices(shelf);
+  assert.deepEqual(others, { genres: ['Funk / Soul', 'Jazz', 'Rock'], decades: [1950, 1970], formats: ['7-inch', 'LP'], isRated: false });
+  assert.deepEqual(filterChoices([]), { artists: [], genres: [], decades: [], formats: [], isRated: false });
   assert.equal(formatKind('3 x 12-inch'), '12-inch');
   assert.equal(formatKind('12-inch'), '12-inch');
+});
+
+test('an artist’s records are theirs however they’re written, and ones made with others', () => {
+  const records = ['The Beatles', 'Beatles', 'Beyoncé', 'Nick Cave & The Bad Seeds', 'Nick Cave and Warren Ellis', 'Nick Drake', 'AC/DC', 'Sandy Denny']
+    .map((artist) => record({ title: artist, artist }));
+  const by = (artist) => titles(filterRecords(records, { artist }));
+  assert.deepEqual(by('beatles'), ['The Beatles', 'Beatles']);
+  assert.deepEqual(by('Beyonce'), ['Beyoncé']);
+  assert.deepEqual(by('Nick Cave'), ['Nick Cave & The Bad Seeds', 'Nick Cave and Warren Ellis']);
+  assert.deepEqual(by('ACDC'), ['AC/DC']);
+  // Not just part of a name, and "and" inside a word isn't a join.
+  assert.deepEqual([by('Nick'), by('Denny'), by('S')], [[], [], []]);
+  assert.deepEqual(filterChoices(records).artists,
+    ['AC/DC', 'Beatles', 'Beyoncé', 'Nick Cave & The Bad Seeds', 'Nick Cave and Warren Ellis', 'Nick Drake', 'Sandy Denny']);
+});
+
+test('a name typed for a crate is matched to an artist', () => {
+  const records = [record({ artist: 'The Cure' }), record({ artist: 'Brian Eno & David Byrne' })];
+  assert.equal(artistNamed(records, 'cure '), 'The Cure');
+  assert.equal(artistNamed(records, 'David Byrne'), 'David Byrne');
+  assert.equal(artistNamed(records, 'Cur'), null);
+  assert.equal(artistNamed(records, ''), null);
+  assert.equal(cleanRule({ artist: ' The Cure ' }).artist, 'The Cure');
+  assert.equal(filterWords({ artist: 'The Cure', decade: 1980 }), 'The Cure, 1980s');
 });
 
 test('the choices are put into words, without the crate', () => {

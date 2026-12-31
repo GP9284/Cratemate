@@ -71,7 +71,7 @@ test('a crate with a rule fills itself with whatever matches, including what is 
 });
 
 test('a rule is kept in a backup, and only the parts that make sense', async () => {
-  const crate = newCrate('Jazz', [], { genre: 'Jazz', decade: 1970, format: null, rating: 3, isNeverPlayed: true });
+  const crate = newCrate('Jazz', [], { artist: 'Miles Davis', genre: 'Jazz', decade: 1970, format: null, rating: 3, isNeverPlayed: true });
   const file = await makeBackup([], async () => null, [], [crate]);
   const crates = [];
   await readBackup(file, async () => {}, undefined, async (each) => crates.push(each));
