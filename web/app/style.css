@@ -551,6 +551,16 @@ a.pill { color: inherit; text-decoration: none; }
 
 /* What to play? A wooden slot machine, in the crate's colours. */
 .masthead .round.play { background: var(--navy); color: var(--sunshine); }
+/* Four buttons leave the title less room, so narrow phones give them a little less. */
+.masthead .heading { min-width: 0; }
+@media (max-width: 400px) {
+  .masthead .top { gap: 6px; padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+}
+@media (max-width: 359px) {
+  .masthead .top { gap: 4px; padding-left: 12px; padding-right: 12px; }
+  .masthead .round { width: 40px; height: 40px; }
+  .masthead h1 { font-size: 34px; }
+}
 .play svg { stroke-width: 2.2; }
 .slots > .scroller { overflow-x: hidden; }
 .machine { display: flex; align-items: center; gap: 4px; margin-top: 4px; }
