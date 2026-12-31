@@ -68,6 +68,8 @@ Tap the corner button on a photo to see it full screen, swipe between the photos
 
 **Import my collection** brings in the vinyl, with its grades, notes, rating, genres, the date it was added and its cover. A record already added by hand is matched rather than added twice, and keeps what was typed. A record's screen then shows what Discogs suggests or what copies are for sale at, and takes its songs from the same pressing. Prices aren't saved, as Discogs doesn't allow old ones to be shown.
 
+**Make crates from my folders**, shown if your collection on Discogs has folders of its own, puts each record in a crate named after its folder when you sync. A crate you already have by that name is used. A record only moves when its folder changes on Discogs, so crates you rearrange here stay as you leave them, and a crate you delete isn't made again unless you switch this off and on. Removing the imported records also removes the crates made for them, unless other records are in them.
+
 **Sync now** brings the library up to date afterwards: new records are added and changes made on Discogs are copied over. Anything typed or put right in CrateMate is left as it is, as are your pictures. Records that have left your collection are listed for you to keep or delete, and only when all of the collection arrived. A record deleted in CrateMate isn't brought back unless you ask. For records imported before syncing was added, the first sync only fills gaps.
 
 A record added by hand shows the same price and **View on Discogs**. It's matched by barcode, then catalogue number, then artist and title, and says which pressing it was matched to, as that may not be the one on the shelf. Without a connection to Discogs, **View on Discogs** searches the website instead.

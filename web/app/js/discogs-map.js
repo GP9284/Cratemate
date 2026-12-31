@@ -1,4 +1,5 @@
 // Turns what Discogs says about a record into CrateMate's own words.
+import { crateIDsWith, newCrate } from './crate-list.js';
 import { cleanDiscs } from './plays.js';
 import { RATINGS, SYNCED, newRecord } from './records.js';
 import { discsFor } from './tracks.js';
@@ -181,6 +182,66 @@ export function planImport(items, records, leftOut = new Set()) {
     }
   }
   return plan;
+}
+
+/** Folder 0 is everything and folder 1 is "Uncategorized", so neither makes a crate. */
+const isOwnFolder = (folder) => Number.isInteger(folder) && folder > 1;
+
+/**
+ * Crates that follow one account's Discogs folders. A record only moves when its folder there has changed, so
+ * what's been rearranged here stays. `skipped` are the folders whose crates were deleted here. Returns the
+ * `crates` to save, and `move(record)`, which gives the record as it should now be, or the same one.
+ */
+export function planFolders({ folders, items, records, crates, username, skipped = new Set() }) {
+  const names = new Map(folders.map(({ id, name }) => [id, String(name ?? '').trim()]));
+  const at = new Map(items.map((item) => [item.instance_id, item.folder_id]));
+  const wantedFor = (record) => {
+    const folder = at.get(record.discogsInstanceID);
+    return isOwnFolder(folder) && !skipped.has(folder) && names.get(folder) ? folder : null;
+  };
+
+  const all = crates.map((crate) => ({ ...crate })), changed = new Set(), links = new Map();
+  for (const crate of all) {
+    const link = crate.discogs;
+    if (link?.user !== username) continue;
+    links.set(link.folder, crate);
+    // Renamed on Discogs. A name given here is kept.
+    const name = names.get(link.folder);
+    if (name && name !== link.name) {
+      if (crate.name === link.name) crate.name = name;
+      crate.discogs = { ...link, name };
+      changed.add(crate);
+    }
+  }
+  for (const record of records) {
+    const folder = at.has(record.discogsInstanceID) ? wantedFor(record) : null;
+    if (folder === null || links.has(folder) || record.discogsFolder === folder) continue;
+    const name = names.get(folder);
+    // One already made here by that name is used.
+    let crate = all.find((each) => !each.discogs && each.name.toLowerCase() === name.toLowerCase());
+    const made = !crate;
+    if (made) {
+      crate = newCrate(name, all);
+      all.push(crate);
+    }
+    crate.discogs = { user: username, folder, name, made };
+    links.set(folder, crate);
+    changed.add(crate);
+  }
+
+  function move(record) {
+    // Not said which folder it's in, so it stays where it is.
+    if (!Number.isInteger(at.get(record.discogsInstanceID))) return record;
+    const folder = wantedFor(record), before = record.discogsFolder ?? null;
+    if (folder === before) return record;
+    const left = links.get(before), joined = links.get(folder);
+    let crateIDs = record.crateIDs ?? [];
+    if (left) crateIDs = crateIDsWith({ crateIDs }, left.id, false);
+    if (joined) crateIDs = crateIDsWith({ crateIDs }, joined.id, true);
+    return { ...record, crateIDs, discogsFolder: joined ? folder : null };
+  }
+
+  return { crates: [...changed], move };
 }
 
 /**

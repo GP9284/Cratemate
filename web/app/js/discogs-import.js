@@ -1,6 +1,6 @@
 // Brings the library up to date with a Discogs collection, then fetches the covers. It carries on while the library is used.
-import { collectionPage, leftOut, rememberSync } from './discogs.js';
-import { coverAddress, isChanged, planImport, syncRecord } from './discogs-map.js';
+import { collectionFolders, collectionPage, folderChoice, leftOut, rememberSync } from './discogs.js';
+import { coverAddress, isChanged, planFolders, planImport, syncRecord } from './discogs-map.js';
 import { coverFrom, readPhoto } from './images.js';
 import { downloadCover, lookUp } from './lookup.js';
 import { count } from './ui.js';
@@ -30,9 +30,30 @@ export const resetImport = () => tell(IDLE);
 
 export const stopImport = () => stopper?.abort();
 
+/** Puts records in crates named after their folders. Returns how many changed crate. */
+async function sortIntoCrates({ username, library, items, skipped, options, signal }) {
+  const folders = await collectionFolders(username, { ...options, signal });
+  // Every collection has some, so none at all is a bad answer, and would look like every folder had gone.
+  if (!folders.length) throw new Error('No folders');
+  const plan = planFolders({ folders, items, records: await library.all(), crates: await library.crates(), username, skipped });
+  signal.throwIfAborted();
+  await library.saveCrates(plan.crates);
+  let sorted = 0;
+  for (const record of await library.all()) {
+    if (plan.move(record) === record) continue;
+    signal.throwIfAborted();
+    const now = await library.load(record.id);
+    const next = now && plan.move(now);
+    if (!next || next === now) continue;
+    await library.save(next, []);
+    if (String(next.crateIDs) !== String(now.crateIDs ?? [])) sorted += 1;
+  }
+  return sorted;
+}
+
 /**
- * `library` has `all()`, `load(id)` and `save(record, pictures)`, and `changed()` shows it again.
- * Running it again brings in what's new or changed, and finishes anything that was cut short.
+ * `library` has `all()`, `load(id)` and `save(record, pictures)`, `crates()` and `saveCrates(crates)`, and
+ * `changed()` shows it again. Running it again brings in what's new or changed, and finishes anything cut short.
  */
 export async function startImport({ username, library, changed, options, getCover = coverFinder() }) {
   if (state.isRunning) return;
@@ -72,6 +93,18 @@ export async function startImport({ username, library, changed, options, getCove
       if (JSON.stringify(next) !== JSON.stringify(now)) await library.save(next, []);
       if (isChanged(now, next)) updated += 1;
     }
+    let sorted = 0, isUnsorted = false;
+    const choice = folderChoice(username);
+    if (choice.isOn) {
+      say('Making crates from your folders…');
+      try {
+        sorted = await sortIntoCrates({ username, library, items, skipped: choice.skipped, options, signal });
+      } catch (error) {
+        if (signal.aborted) throw error;
+        // The records are in, and the covers can still be fetched.
+        isUnsorted = true;
+      }
+    }
     await changed();
     rememberSync(username);
     const gone = isAll ? plan.gone.map(({ id, title, artist }) => ({ id, title, artist })) : [];
@@ -92,7 +125,8 @@ export async function startImport({ username, library, changed, options, getCove
       if (i % 12 === 11) await changed();
     }
     await changed();
-    tell({ isRunning: false, message: summary(plan, { added, updated, missing, gone: gone.length, isAll }), gone, leftOut: plan.leftOut });
+    const message = summary(plan, { added, updated, sorted, isUnsorted, missing, gone: gone.length, isAll });
+    tell({ isRunning: false, message, gone, leftOut: plan.leftOut });
   } catch (error) {
     await changed();
     const reason = signal.aborted ? 'Stopped.'
@@ -101,12 +135,14 @@ export async function startImport({ username, library, changed, options, getCove
   }
 }
 
-function summary({ linked, notVinyl, leftOut: skipped }, { added, updated, missing, gone, isAll }) {
+function summary({ linked, notVinyl, leftOut: skipped }, { added, updated, sorted, isUnsorted, missing, gone, isAll }) {
   return [
-    !(added || updated || linked.length || gone) && 'Nothing new on Discogs.',
+    !(added || updated || sorted || linked.length || gone) && 'Nothing new on Discogs.',
     added && `${count(added, 'record')} added.`,
     updated && `${count(updated, 'record')} updated.`,
     linked.length && `${linked.length} matched what you already had.`,
+    sorted && `${count(sorted, 'record')} sorted into crates.`,
+    isUnsorted && 'Your folders couldn’t be read, so crates are as they were. Sync again.',
     gone && `${gone} no longer in your collection there.`,
     skipped && `${count(skipped, 'record')} you deleted here left out.`,
     notVinyl && `${notVinyl} left out, not being vinyl.`,

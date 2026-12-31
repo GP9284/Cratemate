@@ -116,7 +116,7 @@ export function newRecord() {
     format: '', discs: 1, tracks: null, tracksGuessed: false, barcode: '', vinyl: '', notes: '', dateAdded: Date.now(),
     vinylCondition: '', sleeveCondition: '', value: null, valueCurrency: null, valueDate: null, rating: null,
     musicBrainzID: null, albumID: null, coverID: null, coverColor: null, backID: null, insideIDs: [], vinylID: null, sideIDs: {}, isSample: false,
-    genres: [], styles: [], crateIDs: [], country: '', discogsID: null, discogsInstanceID: null, fromDiscogs: false,
+    genres: [], styles: [], crateIDs: [], country: '', discogsID: null, discogsInstanceID: null, discogsFolder: null, fromDiscogs: false,
   };
 }
 
@@ -164,7 +164,7 @@ export function cleanRecord(raw) {
   record.sideIDs = Object.fromEntries(Object.entries(raw.sideIDs ?? {}).filter(([side, id]) => LATER_SIDE.test(side) && typeof id === 'string' && id));
   for (const list of ['genres', 'styles', 'crateIDs']) if (Array.isArray(raw[list])) record[list] = raw[list].filter((each) => typeof each === 'string');
   if (typeof raw.country === 'string') record.country = raw.country;
-  for (const id of ['discogsID', 'discogsInstanceID']) if (Number.isInteger(raw[id])) record[id] = raw[id];
+  for (const id of ['discogsID', 'discogsInstanceID', 'discogsFolder']) if (Number.isInteger(raw[id])) record[id] = raw[id];
   record.fromDiscogs = raw.fromDiscogs === true;
   const saw = raw.discogsSaw;
   if (typeof saw === 'object' && saw !== null) {

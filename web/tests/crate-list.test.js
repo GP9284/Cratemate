@@ -44,3 +44,9 @@ test('nonsense is not a crate', () => {
   for (const raw of [null, {}, { id: 'a' }, { id: 'a', name: '  ' }, { id: 4, name: 'x' }]) assert.equal(cleanCrate(raw), null);
   assert.deepEqual(cleanCrate({ id: 'a', name: ' Jazz ', order: 'x', extra: 1 }), { id: 'a', name: 'Jazz', order: 0 });
 });
+
+test('a crate from a file keeps the Discogs folder it follows', () => {
+  const discogs = { user: 'tester', folder: 5, name: 'Jazz', made: true };
+  assert.deepEqual(cleanCrate({ id: 'j', name: 'Jazz', order: 1, discogs }).discogs, discogs);
+  assert.equal(cleanCrate({ id: 'j', name: 'Jazz', discogs: { user: 'tester', folder: '5', name: 'Jazz' } }).discogs, undefined);
+});

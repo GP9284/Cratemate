@@ -1,7 +1,10 @@
 // Connecting a Discogs account, bringing its collection in and keeping it up to date, and taking it out again.
 import { importState, resetImport, settleGone, startImport, stopImport, watchImport } from './discogs-import.js';
-import { bringBack, collectionCount, collectionValue, connect, discogsAccount, forgetDiscogs, lastSync } from './discogs.js';
-import { count, h, openDialog } from './ui.js';
+import { isIn } from './crate-list.js';
+import {
+  bringBack, chooseFolders, collectionCount, collectionFolders, collectionValue, connect, discogsAccount, folderChoice, forgetDiscogs, lastSync,
+} from './discogs.js';
+import { count, h, icon, openDialog } from './ui.js';
 
 const DEVELOPERS = 'https://www.discogs.com/settings/developers';
 const outside = { target: '_blank', rel: 'noopener noreferrer' };
@@ -30,11 +33,14 @@ export function openDiscogs({ library }) {
 
   async function removeImported(status) {
     const gone = imported();
+    const made = (await library.crates()).filter((crate) => crate.discogs?.made);
     if (!confirm(`Remove the ${count(gone.length, 'record')} imported from Discogs, with any pictures you added to them? `
-      + 'Records you added yourself stay, and so does your play history.')) return false;
+      + `Records you added yourself stay, and so does your play history.${made.length ? ' Crates made from your folders go too, unless other records are in them.' : ''}`)) return false;
     stopImport();
     try {
       await library.remove(gone);
+      const left = await library.all();
+      await library.removeCrates(made.filter((crate) => !left.some((record) => isIn(record, crate.id))));
       return true;
     } catch {
       status.textContent = 'They couldn’t be removed. Try again.';
@@ -100,6 +106,15 @@ export function openDiscogs({ library }) {
         : `Your collection there has ${count(total, 'item')}.`;
     };
     const sync = () => startImport({ username, library, changed: library.changed });
+    const folderCount = h('small', {});
+    const folders = h('button', {
+      class: 'tick', hidden: !folderChoice(username).isOn, 'aria-pressed': String(folderChoice(username).isOn),
+      onclick: () => {
+        const isOn = !folderChoice(username).isOn;
+        chooseFolders(username, isOn);
+        folders.setAttribute('aria-pressed', String(isOn));
+      },
+    }, h('span', {}, h('strong', {}, 'Make crates from my folders'), folderCount), icon('check'));
     const start = h('button', { class: 'wide chosen-button', onclick: sync });
     const when = h('p', { class: 'note' });
     const gone = h('div', { class: 'gone' });
@@ -115,7 +130,9 @@ export function openDiscogs({ library }) {
     /** Kept as records of their own, so that they aren't asked about again. */
     async function keep(ids) {
       try {
-        for (const { discogsSaw, ...record } of await loaded(ids)) await library.save({ ...record, discogsInstanceID: null, fromDiscogs: false }, []);
+        for (const { discogsSaw, ...record } of await loaded(ids)) {
+          await library.save({ ...record, discogsInstanceID: null, discogsFolder: null, fromDiscogs: false }, []);
+        }
         await library.changed();
         settleGone(ids);
       } catch {
@@ -196,7 +213,7 @@ export function openDiscogs({ library }) {
 
     fill(
       h('p', {}, `Connected as ${username}.`),
-      holds, start, when, stop, status, back, gone, worth,
+      holds, folders, start, when, stop, status, back, gone, worth,
       disconnect, leaving, remove,
     );
     follow(importState());
@@ -205,6 +222,13 @@ export function openDiscogs({ library }) {
     collectionCount(username).then((found) => {
       total = found;
       tell();
+    }, () => {});
+    // Offered only if there are folders to make crates from. Folder 0 is everything, and 1 is "Uncategorized".
+    collectionFolders(username, { tries: 1 }).then((found) => {
+      const own = found.filter((folder) => folder.id > 1).length;
+      if (!own) return;
+      folderCount.textContent = `You have ${count(own, 'folder')} there. Crates are filled when you sync.`;
+      folders.hidden = false;
     }, () => {});
     // Fetched each time, as Discogs doesn't allow old prices to be shown.
     collectionValue(username).then(({ minimum, median, maximum }) => {
