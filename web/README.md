@@ -74,6 +74,8 @@ A record's screen lists its songs under the side each is on. They come from Musi
 
 **Scan the whole record**, at the top of **Edit** or **Add record**, opens the camera and goes through the front, the back, the inside and each side of the vinyl, with a square or round guide to line the shot up. Each photo is cut out as it's taken, and can be taken again or adjusted before it's used. Any part can be skipped, and tapping a name goes straight to it, such as the vinyl on its own. **Done** keeps what you've taken. It starts at the first part that has no photo.
 
+The vinyl is cut out as a circle. One photographed at a tilt, which looks oval, is made round again. **Adjust the circle** fits it by hand: drag it into place, set its size, and drag its two dots to the record's edges if it's oval.
+
 Without the camera, or if you'd rather, **Choose photo** does the same for each part.
 
 ## The vinyl

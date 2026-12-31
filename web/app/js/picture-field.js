@@ -22,8 +22,9 @@ export const KINDS = {
   disc: {
     name: 'vinyl picture', take: 'Photograph vinyl', guess: guessDisc,
     cut: makeDisc, edit: editCircle, adjust: 'Adjust the circle', looking: 'Looking for the vinyl…', cutting: 'Cutting it out…',
-    found: 'Cut out. If it isn’t right, adjust the circle.', hint: 'Drag the circle over the vinyl, then set its size.',
-    unclear: 'The edge wasn’t clear. Drag the circle over the vinyl, then set its size.',
+    found: 'Cut out. If it isn’t right, adjust the circle.',
+    hint: 'Drag the circle over the vinyl and set its size. If the record looks oval, drag the dots to its edge.',
+    unclear: 'The edge wasn’t clear. Drag the circle over the vinyl and set its size, and drag the dots if it looks oval.',
   },
 };
 const UNUSABLE = 'That photo couldn’t be used. Try another one.';
