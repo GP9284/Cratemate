@@ -10,7 +10,7 @@ import { readWords } from './read-words.js';
 import { scanBarcode } from './scanner.js';
 import { swipeBack } from './swipe.js';
 import { h, openDialog } from './ui.js';
-import { matchRow, openVersions, remoteCover } from './versions.js';
+import { colorNote, matchRow, openVersions, remoteCover } from './versions.js';
 
 /** Details to fill in when someone isn't sure which version they have. */
 function unsureDetails(album, barcode = '') {
@@ -60,6 +60,12 @@ export function openFinder({ records, save, open }) {
     });
   }
 
+  /** What colours the pressings found by a barcode are, where any say. */
+  function colorsOf(album) {
+    const colors = [...new Set(album.versions.map((version) => detailsFrom(version).vinyl).filter(Boolean))];
+    return colors.length > 1 ? colors.join('; ') : colorNote(colors[0]);
+  }
+
   function show(matches, nothing) {
     if (!matches.length) {
       status.textContent = nothing;
@@ -69,7 +75,7 @@ export function openFinder({ records, save, open }) {
     status.textContent = albums.length === 1 ? 'Is this the one? Tap it to choose your version.' : `${albums.length} albums. Tap yours to choose the version.`;
     results.append(h('ul', { class: 'matches' }, albums.map((album) => matchRow(remoteCover(album.versions[0]), album.title, [
       h('b', {}, album.artist), album.versions.length > 1 ? 'Several versions' : [album.versions[0].format, album.versions[0].year].filter(Boolean).join(', '),
-      album.versions.some(owned) && h('b', {}, 'In your library'),
+      barcode && colorsOf(album), album.versions.some(owned) && h('b', {}, 'In your library'),
     ], () => choose(album)))), h('p', { class: 'credit' }, 'Details from MusicBrainz. Covers from the Cover Art Archive.'));
   }
 
@@ -101,7 +107,7 @@ export function openFinder({ records, save, open }) {
   function showPressings(releases, elsewhere) {
     status.textContent = releases.length === 1 ? 'Is this the one? Tap it to add it.' : `${releases.length} pressings have that barcode. Tap yours.`;
     results.append(h('ul', { class: 'matches' }, releases.map((release) => matchRow(linkedPicture(release.picture), release.title, [
-      h('b', {}, release.artist), [release.year, release.country, release.format].filter(Boolean).join(', '),
+      h('b', {}, release.artist), colorNote(release.vinyl), [release.year, release.country, release.format].filter(Boolean).join(', '),
       [release.label, release.catalogueNumber].filter(Boolean).join(', '), hasRelease(release) && h('b', {}, 'In your library'),
     ], () => choosePressing(release)))),
     h('button', { class: 'plain-button', onclick: elsewhere }, 'Not there? Search MusicBrainz'),

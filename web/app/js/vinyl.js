@@ -7,14 +7,22 @@ const COLORS = {
   maroon: '#701c2f', coral: '#ec7560', bone: '#e8dfca', lavender: '#b39ddb', magenta: '#c4267e', amber: '#d98b1e', olive: '#77762f',
 };
 
-/** Up to three colours, in the order they're mentioned. Most vinyl is black. */
-export function colorsIn(description) {
+function colorsNamed(description) {
   const words = (description ?? '').toLowerCase()
     // The label in the middle isn't the vinyl.
     .replace(/[\p{L}/ -]*\blabels?\b/gu, '').match(/\p{L}+/gu) ?? [];
-  const found = [...new Set(words.map((word) => COLORS[word.replace(/ish$/, '')]).filter(Boolean))].slice(0, 3);
+  return [...new Set(words.map((word) => COLORS[word.replace(/ish$/, '')]).filter(Boolean))];
+}
+
+/** Up to three colours, in the order they're mentioned. Most vinyl is black. */
+export function colorsIn(description) {
+  const found = colorsNamed(description).slice(0, 3);
   return found.length ? found : [COLORS.black];
 }
+
+/** Whether a description says what the vinyl looks like, and not only such things as how heavy it is. */
+export const saysColor = (description) => colorsNamed(description).length > 0
+  || /splatter|marbled|swirl|smoke|picture disc|translucent|colou?red/i.test(description ?? '');
 
 /** The CSS background for a drawn disc. */
 export function discBackground(description) {

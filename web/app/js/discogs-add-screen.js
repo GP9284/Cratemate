@@ -4,7 +4,7 @@ import { isWaitingForDiscogs } from './records.js';
 import { swipeBack } from './swipe.js';
 import { count, h, openDialog } from './ui.js';
 import { discogsSearch } from './value.js';
-import { matchRow } from './versions.js';
+import { colorNote, matchRow } from './versions.js';
 
 const picture = (address) => h('div', { class: 'cover plain' }, address && h('img', { alt: '', src: address, loading: 'lazy', referrerpolicy: 'no-referrer' }));
 const joined = (...parts) => parts.filter(Boolean).join(', ');
@@ -61,7 +61,8 @@ export function openPressings(record, { add, skip, closed }) {
       : 'Discogs has nothing like it. Add it on discogs.com, then tap Sync now.';
     list.replaceChildren(...found.map((pressing) => matchRow(picture(pressing.picture),
       joined(pressing.year, pressing.country) || pressing.title,
-      [pressing.title !== record.title && `${pressing.artist}, ${pressing.title}`, pressing.format, joined(pressing.label, pressing.catalogueNumber)],
+      [pressing.title !== record.title && `${pressing.artist}, ${pressing.title}`, colorNote(pressing.vinyl), pressing.format,
+        joined(pressing.label, pressing.catalogueNumber)],
       () => choose(pressing))));
   }, (error) => {
     if (!stopping.signal.aborted) status.textContent = error.message;

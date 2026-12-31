@@ -2,6 +2,7 @@
 import { LookupError, coverAddresses, lookUpVersions } from './lookup.js';
 import { swipeBack } from './swipe.js';
 import { h, openDialog } from './ui.js';
+import { discBackground, saysColor } from './vinyl.js';
 
 /** A cover from the internet, trying each address in turn. */
 export function remoteCover(match) {
@@ -15,6 +16,14 @@ export function remoteCover(match) {
   image.addEventListener('error', next);
   next();
   return h('div', { class: 'cover plain' }, image);
+}
+
+/** A line for a search result saying what colour the vinyl is, with a dot of it, or that it isn't said. */
+export function colorNote(vinyl) {
+  if (!saysColor(vinyl)) return vinyl ? `${vinyl} (colour not listed)` : 'Vinyl colour not listed';
+  return h('span', { class: 'vinyl-color' },
+    h('span', { class: 'disc-dot', 'aria-hidden': 'true', style: { 'background-image': discBackground(vinyl) } }),
+    h('span', {}, /vinyl|disc/i.test(vinyl) ? vinyl : `Vinyl: ${vinyl}`));
 }
 
 /** A row to tap, with lines of details. */

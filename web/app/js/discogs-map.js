@@ -5,6 +5,7 @@ import { actName, albumName } from './lookup.js';
 import { RATINGS, SYNCED, newRecord, isDiscogsPicture } from './records.js';
 import { discsFor } from './tracks.js';
 import { GRADES } from './value.js';
+import { saysColor } from './vinyl.js';
 
 /** Discogs tells namesakes apart with a number, as in "Nirvana (2)". */
 const plainName = (name) => String(name ?? '').replace(/\s\(\d+\)$/, '').trim();
@@ -275,6 +276,11 @@ export function aboutRelease({ label, catno, year, country }) {
 export function pressingFrom(result) {
   // Written "Artist - Title", with a star or a number after some names.
   const [artist, ...title] = String(result.title ?? '').split(' - ');
+  const words = (result.format ?? []).filter((word) => word !== 'Vinyl');
+  // The colour is written beside the format, sometimes with other things, and may be among its words too.
+  const beside = vinylOf(result.formats).map((format) => format.text?.trim()).filter(Boolean);
+  const vinyl = (beside.length ? beside : words.filter(saysColor)).join(', ');
+  const said = vinyl.split(', ');
   return {
     id: result.id,
     artist: actName(artist),
@@ -283,7 +289,8 @@ export function pressingFrom(result) {
     country: result.country ?? '',
     label: plainName(result.label?.[0]),
     catalogueNumber: result.catno?.toLowerCase() === 'none' ? '' : result.catno ?? '',
-    format: (result.format ?? []).filter((word) => word !== 'Vinyl').join(', '),
+    format: words.filter((word) => !said.includes(word)).join(', '),
+    vinyl,
     picture: coverAddress({ basic_information: result }),
   };
 }

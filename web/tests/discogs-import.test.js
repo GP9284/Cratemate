@@ -315,8 +315,8 @@ test('a barcode is looked up with and without its zero, once Discogs is connecte
   assert.deepEqual(asked, []);
   localStorage.setItem('discogs', JSON.stringify({ token: TOKEN, username: 'tester' }));
   assert.deepEqual(await barcodeReleases('042282238126', { fetch, wait }), [{
-    id: 7, artist: 'Band', title: 'Album - Live', year: 1977, country: 'UK', label: 'Label', catalogueNumber: '', format: 'LP', picture: picture(7),
-  }, { id: 8, artist: 'Band', title: 'Album', year: null, country: '', label: '', catalogueNumber: '', format: '', picture: '' }]);
+    id: 7, artist: 'Band', title: 'Album - Live', year: 1977, country: 'UK', label: 'Label', catalogueNumber: '', format: 'LP', vinyl: '', picture: picture(7),
+  }, { id: 8, artist: 'Band', title: 'Album', year: null, country: '', label: '', catalogueNumber: '', format: '', vinyl: '', picture: '' }]);
   assert.deepEqual(asked, ['042282238126', '0042282238126']);
   localStorage.setItem('discogs', account ?? 'null');
 });

@@ -22,7 +22,7 @@ Barcodes, searches, the words read from a photo and, to find genres and artwork,
 
 Searching by photo reads the words on the sleeve or label. It doesn't recognise artwork, so a cover with no words on it won't be found.
 
-With Discogs connected, a barcode is sent there first, as it knows more vinyl pressings. Picking one fills in its details, songs and picture from that release, and its price can then be looked up. **Search MusicBrainz** is there if yours isn't among them, and it's asked anyway when Discogs has none.
+With Discogs connected, a barcode is sent there first, as it knows more vinyl pressings. Picking one fills in its details, songs and picture from that release, and its price can then be looked up. **Search MusicBrainz** is there if yours isn't among them, and it's asked anyway when Discogs has none. Each result says what colour its vinyl is, with a dot of it, where Discogs or MusicBrainz says. Many don't, and black ones usually aren't marked, so those read **Vinyl colour not listed**.
 
 ## Artwork
 
