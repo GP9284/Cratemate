@@ -9,7 +9,9 @@ const LINES = 24;
  * The corners of the sleeve, or null if its edges can't be made out.
  * `photo` is { data, width, height } with RGBA data, and works best at about 320 pixels.
  */
-export function findSleeve(photo) {
+export function findSleeve(photo, { anyShape = false } = {}) {
+  // A sleeve is near enough square. A gatefold, an insert or a page of liner notes can be up to three times as long.
+  const narrowest = anyShape ? 0.3 : 0.65;
   const { width, height } = photo;
   const edges = findEdges(photo);
   const { across, down } = findLines(edges, width, height);
@@ -19,7 +21,7 @@ export function findSleeve(photo) {
       const points = [[top, left], [top, right], [bottom, right], [bottom, left]].map(([a, b]) => meet(a, b));
       if (points.some((p) => !p)) continue;
       const corners = inOrder(points, width, height);
-      if (!isSleeveShaped(corners, width, height)) continue;
+      if (!isSleeveShaped(corners, width, height, narrowest)) continue;
       const support = [];
       // Most fail on the first side, which saves looking at the rest.
       for (let i = 0; i < 4 && (support.at(-1) ?? 1) > 0.45; i++) {
@@ -40,7 +42,44 @@ export function findSleeve(photo) {
   const chosen = candidates.filter((c) => c.score > best - 0.08)
     .reduce((a, b) => (b.area + b.score * 0.4 > a.area + a.score * 0.4 ? b : a));
   const refined = refine(chosen.corners, edges, width, height);
-  return isSleeveShaped(refined, width, height) ? refined : chosen.corners;
+  const result = isSleeveShaped(refined, width, height, narrowest) ? refined : chosen.corners;
+  return !anyShape || standsAlone(result, edges, photo) ? result : null;
+}
+
+/**
+ * Whether a shape is something lying on a surface, rather than a box or a picture printed on a page that fills
+ * the photo: every side divides two colours, and there's little going on around it.
+ */
+function standsAlone(corners, { strength }, { data, width, height }) {
+  const middle = { x: corners.reduce((sum, c) => sum + c.x, 0) / 4, y: corners.reduce((sum, c) => sum + c.y, 0) / 4 };
+  const grown = corners.map((c) => ({ x: c.x + (c.x - middle.x) * 0.06, y: c.y + (c.y - middle.y) * 0.06 }));
+  let around = 0, edged = 0;
+  for (let y = 3; y < height - 3; y++) {
+    for (let x = 3; x < width - 3; x++) {
+      if (contains(grown, { x: (x + 0.5) / width, y: (y + 0.5) / height })) continue;
+      around += 1;
+      if (strength[y * width + x] > 0.3) edged += 1;
+    }
+  }
+  // Print around it is the rest of a page. A table or a floor has few lines.
+  if (edged > around * 0.07) return false;
+
+  const colorAt = (x, y) => (x >= 0 && y >= 0 && x <= width - 1 && y <= height - 1
+    ? data.subarray((Math.round(y) * width + Math.round(x)) * 4).subarray(0, 3) : null);
+  return corners.every((from, i) => {
+    const to = corners[(i + 1) % 4];
+    const dx = (to.x - from.x) * width, dy = (to.y - from.y) * height, length = Math.hypot(dx, dy);
+    // Corners go clockwise, so this points inwards.
+    const nx = -dy / length, ny = dx / length, differences = [];
+    for (let t = 0.05; t <= 0.95; t += 0.02) {
+      const x = from.x * width - 0.5 + dx * t, y = from.y * height - 0.5 + dy * t;
+      const within = colorAt(x + nx * 4, y + ny * 4), without = colorAt(x - nx * 4, y - ny * 4);
+      if (within && without) differences.push(Math.max(...[0, 1, 2].map((c) => Math.abs(within[c] - without[c]))));
+    }
+    // A side right at the edge of the photo can't be told either way.
+    if (!differences.length) return true;
+    return differences.sort((a, b) => a - b)[differences.length >> 1] > 8;
+  });
 }
 
 /** Thin edges: `strength` is 0 where there's none, and `angle` is the way it faces, from 0 to 180. */
@@ -175,10 +214,10 @@ function inOrder(points, width, height) {
     .map((p) => ({ x: (p.x + 0.5) / width, y: (p.y + 0.5) / height }));
 }
 
-function isSleeveShaped(corners, width, height) {
+function isSleeveShaped(corners, width, height, narrowest) {
   if (corners.some((c) => c.x < -0.01 || c.x > 1.01 || c.y < -0.01 || c.y > 1.01)) return false;
   const size = sizeOf(corners, width, height);
-  return Math.min(size.width, size.height) > 0.65 * Math.max(size.width, size.height)
+  return Math.min(size.width, size.height) > narrowest * Math.max(size.width, size.height)
     && isUsable(corners) && area(corners) > 0.15 && contains(corners, { x: 0.5, y: 0.5 });
 }
 

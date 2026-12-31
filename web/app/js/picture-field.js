@@ -2,7 +2,7 @@
 import { editCircle } from './circle-editor.js';
 import { editCorners } from './corner-editor.js';
 import { WHOLE } from './corners.js';
-import { coverFrom, guessCorners, guessDisc, imageURL, makeCover, makeDisc, makeWhole, readPhoto, thumbURL } from './images.js';
+import { coverFrom, guessCorners, guessDisc, guessSheet, imageURL, makeCover, makeDisc, makeWhole, readPhoto, thumbURL } from './images.js';
 import { h, icon } from './ui.js';
 
 const sleeve = {
@@ -14,10 +14,11 @@ const sleeve = {
 export const KINDS = {
   sleeve,
   back: { ...sleeve, name: 'back photo', take: 'Photograph the back' },
-  // Kept as it was taken, as it could be any shape.
+  // Any shape, and all of the photo is kept where no edges can be made out.
   inside: {
-    ...sleeve, name: 'inside photo', take: 'Photograph the inside', guess: () => ({ shape: WHOLE, isGuess: false }), cut: makeWhole,
-    adjust: 'Crop or straighten', looking: 'Adding…', found: 'Added. Crop it if you need to.', hint: 'Drag the corners to what you want to keep.',
+    ...sleeve, name: 'inside photo', take: 'Photograph the inside', guess: guessSheet, cut: makeWhole,
+    adjust: 'Crop or straighten', looking: 'Looking for the edges…', found: 'Cropped to its edges. If it isn’t right, adjust the crop.',
+    kept: 'Added. Crop it if you need to.', hint: 'Drag the corners to what you want to keep.',
   },
   disc: {
     name: 'vinyl picture', take: 'Photograph vinyl', guess: guessDisc,
@@ -124,7 +125,7 @@ export function pictureField(kind, currentID, changed, words = {}, address = '')
         if (made) picture = made;
         isRemoved = false;
       });
-      status.textContent = guessed.isGuess ? '' : text.found;
+      status.textContent = guessed.isGuess ? '' : (guessed.shape === WHOLE && text.kept) || text.found;
     } catch {
       failed();
       return;
