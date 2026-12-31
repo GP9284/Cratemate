@@ -5,8 +5,8 @@ import { outOfCrate } from '../app/js/crate-list.js';
 import { importState, settleGone, startImport, stopImport } from '../app/js/discogs-import.js';
 import { planFolders } from '../app/js/discogs-map.js';
 import {
-  bringBack, chooseFolders, collectionPictures, connect, discogsAccount, findRelease, folderChoice, lastSync, leaveOut, marketPrice, searchPictures,
-  skipFolder,
+  barcodeReleases, bringBack, chooseFolders, collectionPictures, connect, discogsAccount, findRelease, folderChoice, lastSync, leaveOut, marketPrice, releaseForNew,
+  searchPictures, skipFolder,
 } from '../app/js/discogs.js';
 import { cleanRecord, newRecord, photoPages, shownDiscogsCover } from '../app/js/records.js';
 
@@ -299,3 +299,37 @@ test('a sync makes crates from folders only when asked to', async () => {
   assert.equal(crates.size, 1);
   chooseFolders('tester', false);
 });
+
+test('a barcode is looked up with and without its zero, once Discogs is connected', async () => {
+  const asked = [];
+  const result = { id: 7, title: 'Band (2)* - Album - Live', year: '1977', country: 'UK', label: ['Label (3)'], catno: 'none', format: ['Vinyl', 'LP'], cover_image: picture(7) };
+  const fetch = async (address) => {
+    const code = new URL(address).searchParams.get('barcode');
+    asked.push(code);
+    return answer({ results: code.length === 13 ? [result] : [result, { id: 8, title: 'Band - Album' }] });
+  };
+  const account = localStorage.getItem('discogs');
+  localStorage.removeItem('discogs');
+  assert.deepEqual(await barcodeReleases('042282238126', { fetch, wait }), []);
+  assert.deepEqual(asked, []);
+  localStorage.setItem('discogs', JSON.stringify({ token: TOKEN, username: 'tester' }));
+  assert.deepEqual(await barcodeReleases('042282238126', { fetch, wait }), [{
+    id: 7, artist: 'Band', title: 'Album - Live', year: 1977, country: 'UK', label: 'Label', catalogueNumber: '', format: 'LP', picture: picture(7),
+  }, { id: 8, artist: 'Band', title: 'Album', year: null, country: '', label: '', catalogueNumber: '', format: '', picture: '' }]);
+  assert.deepEqual(asked, ['042282238126', '0042282238126']);
+  localStorage.setItem('discogs', account ?? 'null');
+});
+
+test('a release fills in a new record, with its songs and picture', async () => {
+  const release = {
+    id: 7, title: 'Album', year: 1977, country: 'UK', genres: ['Rock'], artists: [{ name: 'Band (2)' }], formats: [{ name: 'Vinyl', qty: '1', descriptions: ['LP'] }],
+    tracklist: [{ position: 'A1', title: 'Song', duration: '3:00', type_: 'track' }], identifiers: [{ type: 'Barcode', value: '0 42282 23812 6' }],
+    images: [{ type: 'secondary', uri: picture(1) }, { type: 'primary', uri: picture(2) }],
+  };
+  const details = await releaseForNew(7, { fetch: async () => answer(release), wait });
+  assert.deepEqual([details.artist, details.title, details.format, details.genres, details.discogsID, details.discogsCover, details.barcode, details.country],
+    ['Band', 'Album', 'LP', ['Rock'], 7, picture(2), '042282238126', 'UK']);
+  assert.equal(details.tracks[0].title, 'Song');
+  assert.equal(details.discogsInstanceID, undefined);
+});
+

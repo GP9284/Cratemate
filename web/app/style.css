@@ -323,6 +323,8 @@ a.pill { color: inherit; text-decoration: none; }
 .album-name strong { font: 800 28px/1.1 var(--title); }
 .owned { padding: 12px 14px; border-radius: 12px; background: var(--control); display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .owned .pill { flex: none; }
+.owned + .matches { margin-top: 8px; }
+.finder .matches + .plain-button { display: block; margin: 8px auto 0; }
 .credit { font-size: 14px; text-align: center; }
 .finder .row .wide { padding-inline: 10px; }
 

@@ -4,6 +4,7 @@ import { byline } from './cover.js';
 import { openEditor } from './editor.js';
 import { viewsForReading, readPhoto } from './images.js';
 import { artworkFor } from './artwork.js';
+import { barcodeReleases, discogsAccount, releaseForNew } from './discogs.js';
 import { LookupError, detailsFrom, groupByAlbum, lookUp, lookUpWords } from './lookup.js';
 import { readWords } from './read-words.js';
 import { scanBarcode } from './scanner.js';
@@ -17,9 +18,16 @@ function unsureDetails(album, barcode = '') {
   return { title: album.title, artist: album.artist, year: years.length ? Math.min(...years) : null, barcode, albumID: album.albumID };
 }
 
+/** A picture shown from Discogs, over the drawn record that stays if it can't be had. */
+function linkedPicture(address) {
+  const image = address && h('img', { src: address, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' });
+  if (image) image.addEventListener('error', () => image.remove());
+  return h('div', { class: 'cover plain' }, image);
+}
+
 /** `records` is the library, for spotting ones already in it. `open` shows one of them. */
 export function openFinder({ records, save, open }) {
-  let searching = null, barcode = '';
+  let searching = null, barcode = '', isOpening = false;
   const owned = (match) => records.find((r) => (r.musicBrainzID ? r.musicBrainzID === match.id : isSameBarcode(r.barcode, match.barcode)));
   const status = h('p', { class: 'status', role: 'status' });
   const results = h('div');
@@ -65,6 +73,41 @@ export function openFinder({ records, save, open }) {
     ], () => choose(album)))), h('p', { class: 'credit' }, 'Details from MusicBrainz. Covers from the Cover Art Archive.'));
   }
 
+  const hasRelease = (release) => records.some((record) => record.discogsID === release.id);
+
+  async function choosePressing(release) {
+    // A second tap while the first is still being fetched.
+    if (isOpening) return;
+    isOpening = true;
+    const { signal } = searching, said = status.textContent;
+    status.textContent = 'Getting the details…';
+    try {
+      const details = await releaseForNew(release.id, { signal });
+      if (signal.aborted) return;
+      status.textContent = said;
+      edit({
+        // The code as it was read, so the record is found by it next time.
+        details: { ...details, barcode: barcode || details.barcode },
+        getCover: details.discogsCover ? undefined : () => artworkFor({ ...details, barcode }),
+        note: hasRelease(release) ? 'You already have this record. Saving adds another copy.' : 'Check the details, then save.',
+      });
+    } catch {
+      if (!signal.aborted) status.textContent = 'Discogs didn’t answer. Tap it again, or add the record by hand.';
+    } finally {
+      isOpening = false;
+    }
+  }
+
+  function showPressings(releases, elsewhere) {
+    status.textContent = releases.length === 1 ? 'Is this the one? Tap it to add it.' : `${releases.length} pressings have that barcode. Tap yours.`;
+    results.append(h('ul', { class: 'matches' }, releases.map((release) => matchRow(linkedPicture(release.picture), release.title, [
+      h('b', {}, release.artist), [release.year, release.country, release.format].filter(Boolean).join(', '),
+      [release.label, release.catalogueNumber].filter(Boolean).join(', '), hasRelease(release) && h('b', {}, 'In your library'),
+    ], () => choosePressing(release)))),
+    h('button', { class: 'plain-button', onclick: elsewhere }, 'Not there? Search MusicBrainz'),
+    h('p', { class: 'credit' }, 'Data provided by Discogs.'));
+  }
+
   /** Runs one search at a time. A new one replaces the last. */
   async function search(job) {
     searching?.abort();
@@ -79,7 +122,7 @@ export function openFinder({ records, save, open }) {
     }
   }
 
-  async function fromText(text, signal) {
+  async function fromText(text, signal, { isElsewhere = false } = {}) {
     if (isBarcode(text)) barcode = digitsOf(text);
     // This works without a connection.
     const copies = barcode ? records.filter((r) => isSameBarcode(r.barcode, barcode)) : [];
@@ -87,6 +130,21 @@ export function openFinder({ records, save, open }) {
       h('div', {}, 'Already in your library: ', h('b', {}, record.title), `, ${byline(record)}`),
       h('button', { class: 'outline pill', onclick: () => { dialog.close(); open(record); } }, 'Open it'))));
     status.textContent = 'Searching…';
+    // Discogs knows more vinyl pressings, so it's asked first when it's connected.
+    if (barcode && !isElsewhere && discogsAccount()) {
+      let releases = [];
+      try {
+        releases = await barcodeReleases(barcode, { signal });
+      } catch (error) {
+        if (signal.aborted) throw error;
+        // MusicBrainz is asked instead.
+      }
+      if (signal.aborted) return;
+      if (releases.length) {
+        showPressings(releases, () => search((again) => fromText(text, again, { isElsewhere: true })));
+        return;
+      }
+    }
     const matches = await lookUp(text, { signal });
     if (signal.aborted) return;
     show(matches, barcode
