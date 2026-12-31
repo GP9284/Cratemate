@@ -1,5 +1,6 @@
 // Reads a barcode with the camera. Safari has no reader of its own, so one comes with the app.
 import { isBarcode } from './barcode.js';
+import { startCamera, stopCamera } from './camera.js';
 import { h, openDialog } from './ui.js';
 
 const LIBRARY = '../vendor/zxing-wasm-3.1.9/reader/';
@@ -36,7 +37,7 @@ export function scanBarcode() {
     ], {
       onClose: () => {
         isClosed = true;
-        stream?.getTracks().forEach((track) => track.stop());
+        stopCamera(stream);
         resolve(result);
       },
     });
@@ -68,20 +69,15 @@ export function scanBarcode() {
 
     (async () => {
       try {
-        if (!navigator.mediaDevices) throw new DOMException('', 'NotFoundError');
         const reader = loadReader();
         // It's waited for below. Until then, a failure isn't a surprise.
         reader.catch(() => {});
-        const opened = await navigator.mediaDevices.getUserMedia({
-          audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
-        });
+        const opened = await startCamera(video, { width: 1920, height: 1080 });
         if (isClosed) {
-          opened.getTracks().forEach((track) => track.stop());
+          stopCamera(opened);
           return;
         }
         stream = opened;
-        video.srcObject = stream;
-        await video.play();
         const read = await reader;
         hint.textContent = 'Hold the barcode inside the frame, about a hand’s length away.';
         await look(read);

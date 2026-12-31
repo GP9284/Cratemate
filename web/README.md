@@ -16,7 +16,7 @@ Only on the device, in the browser's own database. Your library is never uploade
 
 ## Looking records up
 
-Barcodes, searches and the words read from a photo are sent to [MusicBrainz](https://musicbrainz.org), and covers come from the [Cover Art Archive](https://coverartarchive.org). Both are free and need no account. Pictures stay on the device.
+Barcodes, searches, the words read from a photo and, to find genres, artists and titles are sent to [MusicBrainz](https://musicbrainz.org), and covers come from the [Cover Art Archive](https://coverartarchive.org). Both are free and need no account. Pictures stay on the device.
 
 Searching by photo reads the words on the sleeve or label. It doesn't recognise artwork, so a cover with no words on it won't be found.
 
@@ -29,6 +29,14 @@ The colours, the wooden crate, the lettered titles and the divider tabs that swi
 Tap the **Library** title to choose what's shown: all your records or one of your crates, narrowed by genre, decade, format, rating or never played. These combine, work in all three views and with search, and are forgotten when the app closes.
 
 A crate is a group you name, such as favourites or a set for a party, and a record can be in several. Make one there, then tick records into it with **Choose records**, or from the **Crates** buttons on a record's screen. **Edit crates** renames, reorders and deletes them; deleting a crate keeps its records. Backups include crates.
+
+A crate can also fill itself. Give **New crate** a genre, decade, format, rating or **Never played**, or choose those under **Show** and tap **Make a crate of these**. It holds every record that matches, including ones added or rated later, and **Edit crates** changes what goes in. A record's screen names the self-filling crates it's in.
+
+## Genres
+
+Every record has a genre. A record found by barcode, photo or search has it filled in from MusicBrainz, as does one added by hand when MusicBrainz knows the album. Otherwise tap one before saving. Records saved without a genre are looked up when the app is opened, and any with nothing found are listed under **records need a genre** on the library.
+
+Genres are the broad ones Discogs uses, such as Rock or Jazz, so crates treat records from anywhere alike. Finer ones, such as soft rock, are kept too and can be searched for.
 
 Genres come with records imported from Discogs, and can be typed in **Edit** for the others.
 
@@ -47,6 +55,12 @@ Tap a star on a record's screen to rate it, and tap the same star again to take 
 A record's screen lists its songs under the side each is on. They come from MusicBrainz for the pressing chosen, the first time the record is opened, and are then kept. A record added by hand has **Find the track listing**, which uses a pressing of the same album and says so. The listing can be typed or put right in **Edit**, such as `A1. Dreams`.
 
 **Search images**, on a record's screen and by the vinyl in the edit form, opens a web search for pictures of it. A picture saved to Photos can then be added with **Choose photo**.
+
+## Scanning a record
+
+**Scan the whole record**, at the top of **Edit** or **Add record**, opens the camera and goes through the front, the back, the inside and each side of the vinyl, with a square or round guide to line the shot up. Each photo is cut out as it's taken, and can be taken again or adjusted before it's used. Any part can be skipped, and tapping a name goes straight to it, such as the vinyl on its own. **Done** keeps what you've taken. It starts at the first part that has no photo.
+
+Without the camera, or if you'd rather, **Choose photo** does the same for each part.
 
 ## The vinyl
 
@@ -102,7 +116,9 @@ There's nothing to install or build. In this folder, `npm start` serves the app 
 - `app/js/pull-out.js` and `app/js/record-view.js`: pulling a record out and sliding out its vinyl
 - `app/js/sleeve.js` and `app/js/photo-viewer.js`: turning the sleeve over, and its photos full screen
 - `app/js/crate-list.js` and `crate-screens.js`: the rules for your crates, and choosing what the library shows
+- `app/js/genres.js`, `genre-picker.js` and `genre-fill.js`: the genres there are, choosing them, and looking them up
 - `app/vendor/`: copied from npm. [zxing-wasm](https://github.com/Sec-ant/zxing-wasm) reads barcodes (MIT). [Tesseract.js](https://github.com/naptha/tesseract.js) reads words (Apache 2.0), with its English data. Only the source map links were removed
+- `app/js/scan-flow.js`, `framing.js` and `camera.js`: the guided scan and the camera it shares with the barcode reader
 - `app/js/value.js`: condition grades, currencies and the Discogs search
 - `app/js/plays.js` and `app/js/play-log.js`: the rules for plays, and the screens for noting them
 - `app/js/tracks.js` and `app/js/track-list.js`: the songs on each side, and showing them

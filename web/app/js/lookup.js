@@ -1,8 +1,10 @@
 // Looks records up in MusicBrainz, and their covers in the Cover Art Archive. Both are free and need no account.
 import { barcodeForms, digitsOf, isBarcode, isSameBarcode } from './barcode.js';
+import { genresFrom } from './genres.js';
 import { tracksFrom } from './tracks.js';
 
-const RELEASES = 'https://musicbrainz.org/ws/2/release/', COVERS = 'https://coverartarchive.org';
+const RELEASES = 'https://musicbrainz.org/ws/2/release/', ALBUMS = 'https://musicbrainz.org/ws/2/release-group/';
+const COVERS = 'https://coverartarchive.org';
 const MOST = 25;
 const VINYL = `format:(${['Vinyl', '12\\" Vinyl', '7\\" Vinyl', '10\\" Vinyl'].map((format) => `"${format}"`).join(' OR ')})`;
 
@@ -51,11 +53,34 @@ export async function lookUpTracks(releaseID, options) {
 
 /** For a record that doesn't say which pressing it is: the songs on one of the album's. Null if none is found. */
 export async function lookUpTracksFor({ albumID, title, artist }, options) {
-  const isSame = (a, b) => plainWords(a).join('') === plainWords(b).join('');
   const matches = albumID ? await lookUpVersions(albumID, options)
-    : (await lookUp(`${artist} ${title}`, options)).filter((match) => isSame(match.title, title) && isSame(match.artist, artist));
+    : (await lookUp(`${artist} ${title}`, options)).filter((match) => isSameName(match.title, title) && isSameName(match.artist, artist));
   const match = matches.find((each) => each.isVinyl);
   return match ? lookUpTracks(match.id, options) : null;
+}
+
+/**
+ * The genres of an album, as `genresFrom` gives them, or its artist's where nobody has given the album any.
+ * Null if there are none to be had.
+ */
+export async function lookUpGenres({ albumID, artist, title }, options) {
+  const id = albumID ?? await findAlbum(artist, title, options);
+  if (!id) return null;
+  let album;
+  try {
+    album = await request(`${ALBUMS}${encodeURIComponent(id)}?inc=genres+artists&fmt=json`, options);
+  } catch (error) {
+    if (error.status === 404) return null;
+    throw error;
+  }
+  return genresFrom(album.genres) ?? genresFrom(album['artist-credit']?.[0]?.artist?.genres);
+}
+
+/** The album with exactly this title by this artist, or null. */
+async function findAlbum(artist, title, options) {
+  const query = `artist:${quote(artist)} AND releasegroup:${quote(title)}`;
+  const found = await request(`${ALBUMS}?${new URLSearchParams({ query, fmt: 'json', limit: 5 })}`, options);
+  return found['release-groups']?.find((each) => isSameName(each.title, title) && isSameName(creditName(each), artist))?.id ?? null;
 }
 
 async function ask(query, limit, options) {
@@ -75,7 +100,8 @@ async function request(address, { signal, fetch = globalThis.fetch, wait = pause
     }
     // It often turns requests away for a moment when it's busy.
     if (response.status !== 503 || attempt === 5) {
-      throw new LookupError('The record database is busy. Try again in a minute, or add the record by hand.');
+      const busy = new LookupError('The record database is busy. Try again in a minute, or add the record by hand.');
+      throw Object.assign(busy, { status: response.status });
     }
     await wait(1100 + attempt * 500);
     signal?.throwIfAborted();
@@ -83,6 +109,9 @@ async function request(address, { signal, fetch = globalThis.fetch, wait = pause
 }
 
 const plainWords = (text) => text.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+/** Capitals, accents and punctuation don't matter. */
+const isSameName = (a, b) => plainWords(a).join('') === plainWords(b).join('');
+const creditName = (release) => (release['artist-credit'] ?? []).map((credit) => credit.name + (credit.joinphrase ?? '')).join('');
 
 function bestMatches(matches, { words, numbers }) {
   const seen = new Set(words.flatMap(plainWords));
@@ -141,7 +170,7 @@ export function matchFrom(release) {
     id: release.id,
     groupID: release['release-group']?.id ?? null,
     title: release.title,
-    artist: (release['artist-credit'] ?? []).map((credit) => credit.name + (credit.joinphrase ?? '')).join(''),
+    artist: creditName(release),
     year: /^\d{4}/.test(release.date ?? '') ? Number(release.date.slice(0, 4)) : null,
     place: release.country ? placeName(release.country) : '',
     label: known(info.find((i) => known(i.label?.name))?.label.name),

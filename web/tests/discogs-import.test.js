@@ -165,6 +165,13 @@ const filed = (id, folder) => ({ ...entry(id), folder_id: folder });
 const copy = (id, more = {}) => ({ ...newRecord(), id: `r${id}`, discogsInstanceID: id, ...more });
 const plan = ({ items, records, crates = [], folders = FOLDERS, ...more }) => planFolders({ folders, items, records, crates, username: 'tester', ...more });
 
+test('a crate that fills itself is not taken over by a folder of the same name', () => {
+  const jazz = { id: 'auto', name: 'Jazz', order: 0, rule: { genre: 'Jazz' } };
+  const { crates } = plan({ items: [filed(1, 5)], records: [copy(1)], crates: [jazz] });
+  assert.deepEqual(crates.map((crate) => [crate.name, crate.discogs.made]), [['Jazz', true]]);
+  assert.notEqual(crates[0].id, 'auto');
+});
+
 test('each folder becomes a crate, using one already made by that name', () => {
   const mine = { id: 'mine', name: 'jazz', order: 0 };
   const records = [copy(1), copy(2), copy(3, { crateIDs: ['mine'] }), copy(4)];

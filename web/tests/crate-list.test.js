@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { makeBackup, readBackup } from '../app/js/backup.js';
-import { cleanCrate, crateIDsWith, inOrder, isIn, movedUp, newCrate } from '../app/js/crate-list.js';
+import { cleanCrate, crateIDsWith, inOrder, isIn, movedUp, newCrate, recordsIn } from '../app/js/crate-list.js';
 import { newRecord } from '../app/js/records.js';
 
 const names = (crates) => inOrder(crates).map((crate) => crate.name);
@@ -49,4 +49,33 @@ test('a crate from a file keeps the Discogs folder it follows', () => {
   const discogs = { user: 'tester', folder: 5, name: 'Jazz', made: true };
   assert.deepEqual(cleanCrate({ id: 'j', name: 'Jazz', order: 1, discogs }).discogs, discogs);
   assert.equal(cleanCrate({ id: 'j', name: 'Jazz', discogs: { user: 'tester', folder: '5', name: 'Jazz' } }).discogs, undefined);
+});
+
+const record = (id, more) => ({ ...newRecord(), id, artist: 'A', title: id, ...more });
+const shelf = [
+  record('old jazz', { genres: ['Jazz'], year: 1959, format: 'LP' }),
+  record('new jazz', { genres: ['Jazz', 'Funk / Soul'], year: 2021, format: '2 × LP', rating: 5 }),
+  record('rock', { genres: ['Rock'], year: 1977, format: 'LP', rating: 4, crateIDs: ['hand'] }),
+];
+const ids = (crate, records = shelf, totals) => recordsIn(records, crate, totals).map((each) => each.id);
+
+test('a crate with a rule fills itself with whatever matches, including what is added later', () => {
+  const jazz = newCrate('Jazz', [], { genre: 'Jazz', decade: null, format: null, rating: 0, isNeverPlayed: false });
+  assert.deepEqual(ids(jazz), ['old jazz', 'new jazz']);
+  assert.deepEqual(ids(jazz, [...shelf, record('added', { genres: ['Jazz'] })]), ['old jazz', 'new jazz', 'added']);
+  assert.deepEqual(ids({ id: 'x', rule: { genre: 'jazz', format: 'LP', rating: 4 } }), ['new jazz']);
+  assert.deepEqual(ids({ id: 'x', rule: { decade: 1970 } }), ['rock']);
+  assert.deepEqual(ids({ id: 'x', rule: { isNeverPlayed: true } }, shelf, new Map([['rock', { count: 1 }]])), ['old jazz', 'new jazz']);
+  // A crate filled by hand only has what was put in it.
+  assert.deepEqual(ids({ id: 'hand' }), ['rock']);
+});
+
+test('a rule is kept in a backup, and only the parts that make sense', async () => {
+  const crate = newCrate('Jazz', [], { genre: 'Jazz', decade: 1970, format: null, rating: 3, isNeverPlayed: true });
+  const file = await makeBackup([], async () => null, [], [crate]);
+  const crates = [];
+  await readBackup(file, async () => {}, undefined, async (each) => crates.push(each));
+  assert.deepEqual(crates, [crate]);
+  assert.equal('rule' in cleanCrate({ id: 'a', name: 'A', rule: { genre: 7, decade: 'seventies', rating: 9 } }), false);
+  assert.equal('rule' in newCrate('By hand', [], null), false);
 });

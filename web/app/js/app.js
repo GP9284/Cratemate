@@ -1,22 +1,24 @@
 // The library screen, and what ties the others together.
 import { BackupError, makeBackup, readBackup } from './backup.js';
 import { coverFlowView } from './cover-flow.js';
-import { crateIDsWith, inOrder, isIn, movedUp, newCrate, outOfCrate } from './crate-list.js';
-import { openCrateRecords, openCrates, openShow } from './crate-screens.js';
+import { crateIDsWith, inOrder, isIn, movedUp, newCrate, outOfCrate, recordsIn } from './crate-list.js';
+import { changeCrate, openCrateRecords, openCrates, openShow } from './crate-screens.js';
 import { crateView } from './crate.js';
 import { importState, watchImport } from './discogs-import.js';
 import { openDiscogs } from './discogs-screen.js';
 import { discogsAccount, leaveOut, skipFolder } from './discogs.js';
 import { openEditor } from './editor.js';
 import { openFinder } from './finder.js';
-import { detailsFrom, downloadCover } from './lookup.js';
+import { fillGenres, isDue } from './genre-fill.js';
+import { openNeedGenre } from './genre-picker.js';
+import { detailsFrom, downloadCover, lookUpGenres } from './lookup.js';
 import { openHistory } from './play-log.js';
 import { playTotals } from './plays.js';
 import { openRecord } from './record-view.js';
 import { NO_FILTER, SORTS, filterChoices, filterRecords, filterWords, searchRecords, sortRecords } from './records.js';
 import { addSamples } from './samples.js';
 import {
-  allCrates, allPlays, allRecords, deleteCrate, deletePlay, deleteRecords, loadPhoto, loadRecord, loadThumb, saveCrates, savePlay, saveRecord, setInCrate,
+  allCrates, allPlays, allRecords, deleteCrate, deletePlay, deleteRecords, loadPhoto, loadRecord, loadThumb, saveCrates, savePlay, saveRecord, setGenres, setInCrate,
 } from './store.js';
 import { count, h, icon, openDialog } from './ui.js';
 import { CURRENCIES, chooseCurrency, chosenCurrency, currencyName, totalText } from './value.js';
@@ -58,7 +60,7 @@ function show() {
   if (!records.length) search = null;
   filter = stillThere(filter);
   const crate = crates.find((each) => each.id === filter.crate);
-  const here = crate ? records.filter((record) => isIn(record, crate.id)) : records;
+  const here = crate ? recordsIn(records, crate, playTotals(plays)) : records;
   // Safari and the Home Screen don't share what they've saved.
   const hint = isApple && !isOnHomeScreen && search === null && h('p', { class: 'hint' },
     'Tap Share, then Add to Home Screen, before adding records. Ones you add here in Safari won’t appear in the Home Screen app.');
@@ -74,6 +76,7 @@ function show() {
     h('div', { class: 'masthead' }, search === null ? titleBar(crate, here) : searchBar(), total && h('p', { class: 'total worth' }, total), tabs),
     search === null && yearOffer(),
     search === null && importLine(),
+    search === null && needGenreLine(),
     records.length > 0 && mode === 'wall' && wallControls(),
     hint,
     h('div', { class: 'results' }),
@@ -111,6 +114,58 @@ function yearOffer() {
 function importLine() {
   const { isRunning, message } = importState();
   return h('button', { class: 'total importing', hidden: !isRunning, onclick: showDiscogs }, message);
+}
+
+/** When each record last had no genre found for it, so it isn't asked about every time the app opens. */
+const tried = (() => {
+  try {
+    return JSON.parse(localStorage.getItem('genresTried')) ?? {};
+  } catch {
+    return {};
+  }
+})();
+let isFillingGenres = false, isLookupDown = false;
+
+/** Whether a record's genre is still being looked up, or about to be. */
+const isAwaited = (record) => navigator.onLine && !isLookupDown && isDue(record, tried);
+
+/** Records that couldn't be given a genre by looking them up, for the user to choose one. */
+function needGenreLine() {
+  const waiting = records.filter((record) => !record.genres?.length && !isAwaited(record));
+  if (!waiting.length) return null;
+  const words = waiting.length === 1 ? '1 record needs a genre' : `${waiting.length} records need a genre`;
+  return h('button', { class: 'total needs-genre', onclick: () => openNeedGenre({
+    records: waiting, changed: show,
+    async save(record, genre) {
+      await setGenres(record.id, { genres: [genre], styles: [] }, { isReplacing: true });
+      record.genres = [genre];
+    },
+  }) }, words);
+}
+
+/** Looks up genres for records without one, such as those added before genres were asked for. */
+async function fillMissingGenres() {
+  const due = records.filter(isAwaited);
+  if (isFillingGenres || !due.length) return;
+  isFillingGenres = true;
+  try {
+    await fillGenres({
+      records: due, tried, lookUp: lookUpGenres,
+      async save(record, found) {
+        await setGenres(record.id, found);
+        // The one showing is changed too, so that saving it later doesn't undo this.
+        const showing = records.find((each) => each.id === record.id);
+        if (showing && !showing.genres?.length) Object.assign(showing, { genres: found.genres, styles: found.styles });
+      },
+    });
+    localStorage.setItem('genresTried', JSON.stringify(tried));
+  } finally {
+    isFillingGenres = false;
+    // Some couldn't be asked about, so the user is offered them instead until the app is next opened.
+    isLookupDown = due.some((record) => records.find((each) => each.id === record.id && isDue(each, tried)));
+  }
+  // Draws the library again, to show what's now in its crates and what still needs a genre.
+  await refresh();
 }
 
 watchImport(({ isRunning, message }) => {
@@ -211,7 +266,9 @@ function showRecords() {
     return;
   }
   const totals = playTotals(plays);
-  const shown = sortRecords(searchRecords(filterRecords(records, filter, totals), search ?? ''), sort, totals);
+  const chosen = crates.find((each) => each.id === filter.crate);
+  const inCrate = chosen ? recordsIn(records, chosen, totals) : records;
+  const shown = sortRecords(searchRecords(filterRecords(inCrate, { ...filter, crate: null }, totals), search ?? ''), sort, totals);
   found = shown.length;
   const words = filterWords(filter);
   const showAll = () => choose({ ...NO_FILTER, crate: filter.crate });
@@ -236,8 +293,14 @@ function showRecords() {
         show();
         main.querySelector('.search').focus();
       } }, 'Clear search'));
-  } else if (filter.crate && !words) {
-    const crate = crates.find((each) => each.id === filter.crate);
+  } else if (chosen?.rule && !words) {
+    nothing(h('h2', {}, 'Nothing fits this crate yet'), h('p', {}, `Records that are ${filterWords(chosen.rule)} are added by themselves.`),
+      h('button', { class: 'wide chosen-button', onclick: async () => {
+        await changeCrate(chosen, shelves);
+        show();
+      } }, 'Change what goes in'));
+  } else if (chosen && !words) {
+    const crate = chosen;
     nothing(h('h2', {}, 'This crate is empty'), h('p', {}, 'Tick the records that belong in it, or add them from their own screens.'),
       h('button', { class: 'wide chosen-button', onclick: () => chooseRecords(crate) }, 'Choose records'));
   } else {
@@ -263,16 +326,19 @@ const chooseRecords = (crate) => openCrateRecords({ crate, shelves, changed: sho
 const shelves = {
   all: () => crates,
   records: () => records,
-  async add(name) {
-    const crate = newCrate(name, crates);
+  totals: () => playTotals(plays),
+  async add(name, rule) {
+    const crate = newCrate(name, crates, rule);
     await saveCrates([crate]);
     crates = inOrder([...crates, crate]);
     return crate;
   },
-  async rename(crate, name) {
-    const renamed = { ...crate, name };
-    await saveCrates([renamed]);
-    crates = crates.map((each) => (each.id === crate.id ? renamed : each));
+  async change(crate, changes) {
+    const changed = { ...crate, ...changes };
+    // One left with no rule is filled by hand from now on.
+    if (!changed.rule) delete changed.rule;
+    await saveCrates([changed]);
+    crates = crates.map((each) => (each.id === crate.id ? changed : each));
   },
   async moveUp(crate) {
     const moved = movedUp(crates, crate.id);
@@ -298,6 +364,8 @@ async function reload() {
   [records, plays, crates] = await Promise.all([allRecords(), allPlays(), allCrates()]);
   crates = inOrder(crates);
   show();
+  // Not waited for, as it takes a second or so for each.
+  fillMissingGenres().catch(() => {});
 }
 
 /** The list is made anew at each change, so a screen can tell that there's been one. */
@@ -323,7 +391,10 @@ async function save(record, pictures) {
   // A new record may not match the search or what's chosen, and would seem to be missing.
   if (!records.some((r) => r.id === record.id)) {
     search = null;
-    filter = NO_FILTER;
+    // Stays in the crate or choice that was showing if the new one belongs there.
+    const totals = playTotals(plays), crate = crates.find((each) => each.id === filter.crate);
+    const there = crate ? recordsIn([record], crate, totals) : [record];
+    if (!filterRecords(there, { ...filter, crate: null }, totals).length) filter = NO_FILTER;
   }
   await reload();
 }
@@ -349,8 +420,9 @@ async function pullOut(record, source) {
       },
       // The library only needs drawing again if what's changed decides what's where.
       closed() {
-        const isRatingUsed = sort === 'rating' || filter.rating > 0;
-        const arePlaysUsed = sort === 'mostPlayed' || sort === 'recent' || filter.isNeverPlayed;
+        const rule = crates.find((each) => each.id === filter.crate)?.rule;
+        const isRatingUsed = sort === 'rating' || filter.rating > 0 || rule?.rating > 0;
+        const arePlaysUsed = sort === 'mostPlayed' || sort === 'recent' || filter.isNeverPlayed || rule?.isNeverPlayed;
         if (isStale) {
           isStale = false;
           reload().catch(() => {});

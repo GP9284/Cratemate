@@ -88,6 +88,18 @@ export function setInCrate(recordID, crateID, wanted) {
   });
 }
 
+/** Fills in the genres of a record that has none, and changes nothing else about it. `isReplacing` is for the user's own pick. */
+export function setGenres(recordID, { genres, styles }, { isReplacing = false } = {}) {
+  return change((store) => {
+    const old = store('records').get(recordID);
+    old.onsuccess = () => {
+      if (old.result && (isReplacing || !old.result.genres?.length)) {
+        store('records').put({ ...old.result, genres, styles: old.result.styles?.length ? old.result.styles : styles });
+      }
+    };
+  });
+}
+
 /** `pictures` are new ones, as { id, photo, thumb }. Any the record no longer uses are deleted. */
 export function saveRecord(record, pictures = []) {
   return change((store) => {

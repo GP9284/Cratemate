@@ -218,7 +218,7 @@ export function planFolders({ folders, items, records, crates, username, skipped
     if (folder === null || links.has(folder) || record.discogsFolder === folder) continue;
     const name = names.get(folder);
     // One already made here by that name is used.
-    let crate = all.find((each) => !each.discogs && each.name.toLowerCase() === name.toLowerCase());
+    let crate = all.find((each) => !each.discogs && !each.rule && each.name.toLowerCase() === name.toLowerCase());
     const made = !crate;
     if (made) {
       crate = newCrate(name, all);

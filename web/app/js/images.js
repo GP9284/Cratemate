@@ -37,10 +37,25 @@ export async function readPhoto(file) {
   }
 }
 
+/** Part of the camera's picture as it is now. `region` is in the video's own pixels. */
+export function grab(video, { x, y, width, height }) {
+  const scale = Math.min(1, PHOTO_PIXELS / Math.max(width, height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(width * scale));
+  canvas.height = Math.max(1, Math.round(height * scale));
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  context.imageSmoothingQuality = 'high';
+  context.drawImage(video, x, y, width, height, 0, 0, canvas.width, canvas.height);
+  return canvas;
+}
+
+/** The sleeve's corners, or null if its edges can't be made out. */
+export const findCorners = (photo) => findSleeve(pixels(draw(photo, photo.width, photo.height, FINDING_PIXELS)));
+
 /** Where the sleeve is. When its edges can't be made out, a guess for the user to put right. */
 export function guessCorners(photo) {
   const { width, height } = photo;
-  const found = findSleeve(pixels(draw(photo, width, height, FINDING_PIXELS)));
+  const found = findCorners(photo);
   if (found) return { corners: found, isGuess: false };
   // A square picture is most likely a cover that's been cropped already.
   if (Math.abs(width / height - 1) < 0.02) return { corners: WHOLE, isGuess: false };
