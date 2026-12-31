@@ -60,6 +60,12 @@ Genres come with records imported from Discogs, and can be typed in **Edit** for
 
 Tap a star on a record's screen to rate it, and tap the same star again to take the rating away. The library can be sorted by rating, and filtered to leave out records rated lower than you choose.
 
+## What to play?
+
+For when you can't decide. The slot machine button at the top of the library opens three reels of covers. Tap **Spin**, or pull the lever, and they stop on one record, which **Open it** takes out. It doesn't offer the same one twice in a row.
+
+It picks from the crate and filters that are showing. Tap the line under the reels, such as **From all 40 records**, to change them, to a single genre or records you've never played, for instance. With Reduce Motion on, the pick is shown without spinning.
+
 ## Plays
 
 **Played it** on a record's screen notes a play of every side, for today. **Choose sides** picks which sides and the day, and a double album has sides A to D once **Number of discs** is set. The library can be sorted by most or recently played, and filtered to the ones never played.
