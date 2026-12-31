@@ -71,7 +71,13 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .file { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; font-size: 0; }
 
 /* Library */
-main { height: 100dvh; display: flex; flex-direction: column; }
+/* A crate swiped aside is cut off at the edge, not scrolled to. */
+main { height: 100dvh; display: flex; flex-direction: column; overflow-x: clip; }
+/* Sideways is left for turning to the next crate. */
+.masthead, .results, .wall, .empty { touch-action: pan-y pinch-zoom; }
+.crate-dots { margin-left: 10px; }
+.crate-dots i { display: inline-block; width: 7px; height: 7px; margin-right: 5px; vertical-align: 1px; border-radius: 50%; border: 1.5px solid var(--navy); }
+.crate-dots i.on { background: var(--navy); }
 /* The top is the icon's sunshine, with the views as divider tabs standing on its edge. */
 .masthead { flex: none; margin-bottom: 8px; padding-top: env(safe-area-inset-top); background: var(--sun); color: var(--navy); border-bottom: 5px solid var(--tab, var(--navy)); }
 .masthead .top { padding-block: 6px 4px; }
