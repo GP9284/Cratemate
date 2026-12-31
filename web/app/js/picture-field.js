@@ -11,7 +11,7 @@ const sleeve = {
   found: 'Straightened. If it isn’t right, adjust the corners.', hint: 'Drag the corners to the edges of the sleeve.',
   unclear: 'The edges weren’t clear. Drag the corners to the edges of the sleeve.',
 };
-const KINDS = {
+export const KINDS = {
   sleeve,
   back: { ...sleeve, name: 'back photo', take: 'Photograph the back' },
   // Kept as it was taken, as it could be any shape.
@@ -145,6 +145,17 @@ export function pictureField(kind, currentID, changed, words = {}) {
     get picture() { return picture; },
     get isBusy() { return isBusy || isFetching; },
     get hasChanges() { return picture !== downloaded || isBusy; },
+    /** Whether there's a picture, saved already or not. */
+    get has() { return Boolean(picture || (picture === undefined && currentID)); },
+    /** Uses a picture made elsewhere. `from` is { photo, shape }, so it can still be adjusted. */
+    set(made, from) {
+      isFetching = false;
+      picture = made;
+      ({ photo, shape } = from);
+      problem.textContent = '';
+      status.textContent = '';
+      refresh();
+    },
     /** Uses a picture from the internet. */
     async download(getBlob) {
       isFetching = true;
@@ -220,6 +231,8 @@ export function pictureList(kind, currentIDs, changed) {
     get pictures() { return items.map((item) => item.field.picture).filter(Boolean); },
     get isBusy() { return items.some((item) => item.field.isBusy); },
     get hasChanges() { return this.isBusy || JSON.stringify(ids()) !== JSON.stringify(currentIDs); },
+    /** Puts a picture made elsewhere after the others. */
+    add(made, from) { items.at(-1).field.set(made, from); },
     stop() { items.forEach((item) => item.field.stop()); },
   };
 }
@@ -282,6 +295,8 @@ export function vinylFields(current, changed) {
       chosen = side;
       mark();
     },
+    /** Puts a picture made elsewhere on a side. */
+    set(side, made, from) { items.get(side)?.field.set(made, from); },
     get ids() { return ids(); },
     get pictures() { return [...items.values()].map((item) => item.field.picture).filter(Boolean); },
     get isBusy() { return [...items.values()].some((item) => item.field.isBusy); },

@@ -48,6 +48,12 @@ A record's screen lists its songs under the side each is on. They come from Musi
 
 **Search images**, on a record's screen and by the vinyl in the edit form, opens a web search for pictures of it. A picture saved to Photos can then be added with **Choose photo**.
 
+## Scanning a record
+
+**Scan the whole record**, at the top of **Edit** or **Add record**, opens the camera and goes through the front, the back, the inside and each side of the vinyl, with a square or round guide to line the shot up. Each photo is cut out as it's taken, and can be taken again or adjusted before it's used. Any part can be skipped, and tapping a name goes straight to it, such as the vinyl on its own. **Done** keeps what you've taken. It starts at the first part that has no photo.
+
+Without the camera, or if you'd rather, **Choose photo** does the same for each part.
+
 ## The vinyl
 
 Each side can have its own photo, cut to the circle of the disc: A and B, and more for records with more discs. Choose the side under **The vinyl** in **Edit**. On a record's screen, take the vinyl out and tap **Side A**, **Side B** and so on to turn it over. A side with no photo is drawn from the description of the vinyl.
@@ -103,6 +109,7 @@ There's nothing to install or build. In this folder, `npm start` serves the app 
 - `app/js/sleeve.js` and `app/js/photo-viewer.js`: turning the sleeve over, and its photos full screen
 - `app/js/crate-list.js` and `crate-screens.js`: the rules for your crates, and choosing what the library shows
 - `app/vendor/`: copied from npm. [zxing-wasm](https://github.com/Sec-ant/zxing-wasm) reads barcodes (MIT). [Tesseract.js](https://github.com/naptha/tesseract.js) reads words (Apache 2.0), with its English data. Only the source map links were removed
+- `app/js/scan-flow.js`, `framing.js` and `camera.js`: the guided scan and the camera it shares with the barcode reader
 - `app/js/value.js`: condition grades, currencies and the Discogs search
 - `app/js/plays.js` and `app/js/play-log.js`: the rules for plays, and the screens for noting them
 - `app/js/tracks.js` and `app/js/track-list.js`: the songs on each side, and showing them

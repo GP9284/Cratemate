@@ -334,6 +334,33 @@ a.pill { color: inherit; text-decoration: none; }
 .viewfinder video { width: 100%; height: 100%; object-fit: cover; display: block; }
 .viewfinder::after { content: ''; position: absolute; inset: 50% auto auto 50%; width: min(84%, 420px); height: 150px; transform: translate(-50%, -50%); border: 3px solid #fff; border-radius: 16px; box-shadow: 0 0 0 100vmax rgb(0 0 0 / 45%); }
 
+/* The guided scan */
+.scan-start { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.scan-start .wide { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.scan-start p { margin: 0; }
+.scan-flow { text-align: center; }
+.scan-flow .bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.scan-flow h2 { flex: 1; margin: 0; font: 800 22px/1.15 var(--title); }
+.scan-flow p { margin: 0; padding: 8px 20px; }
+/* One line, however many sides there are. */
+.scan-steps { flex: none; display: flex; gap: 8px; overflow-x: auto; padding: 4px 14px; scrollbar-width: none; }
+.scan-steps button { flex: none; display: flex; align-items: center; gap: 6px; margin: 0; }
+.scan-steps button:first-child { margin-left: auto; }
+.scan-steps button:last-child { margin-right: auto; }
+.scan-steps [aria-pressed=true] { background: #fff; color: #000; border-color: #fff; }
+.scan-steps [data-has=false] svg { display: none; }
+.viewfinder.guided::after { content: none; }
+.guide { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); border: 3px solid #fff; border-radius: 12px; box-shadow: 0 0 0 100vmax rgb(0 0 0 / 45%); }
+.guide.for-disc { border-radius: 50%; }
+.shot { flex: 1; min-height: 0; width: 100%; padding: 8px 16px; object-fit: contain; }
+/* As large as fits, and round. */
+.shot.for-disc { width: calc(100% - 32px); margin: 16px auto; padding: 0; clip-path: circle(closest-side); }
+.scan-actions { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; padding: 14px 14px 0; }
+.scan-actions > * { justify-self: center; }
+.shutter { width: 76px; height: 76px; border-radius: 50%; background: #fff; border: 4px solid #000; outline: 3px solid #fff; }
+.shutter:disabled { opacity: 0.35; }
+.shutter:active { background: #ccc; }
+
 /* Corners */
 .cropper { background: #000; color: #fff; padding-bottom: max(14px, env(safe-area-inset-bottom)); text-align: center; }
 .cropper[open] { gap: 8px; }

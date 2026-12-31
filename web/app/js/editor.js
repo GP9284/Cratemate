@@ -2,9 +2,10 @@
 import { pictureField, pictureList, vinylFields } from './picture-field.js';
 import { MOST_DISCS, cleanDiscs, sidesOf } from './plays.js';
 import { applyDraft, canSave, genresText, isYearValid, newRecord, vinylPhotos } from './records.js';
+import { scanRecord } from './scan-flow.js';
 import { swipeBack } from './swipe.js';
 import { tracksText } from './tracks.js';
-import { h, openDialog } from './ui.js';
+import { h, icon, openDialog } from './ui.js';
 import { CURRENCIES, GRADES, chosenCurrency, discogsSearch, parseAmount } from './value.js';
 import { pictureSearch } from './vinyl.js';
 
@@ -75,6 +76,19 @@ export function openEditor(existing, save, { details = {}, getCover, note, at, s
   const back = pictureField('back', original.backID, () => refresh());
   const inside = pictureList('inside', original.insideIDs ?? [], () => refresh());
   const pictures = [cover, back, inside, vinyl];
+  const scan = h('button', { class: 'wide outline', type: 'button', onclick: scanAll }, icon('camera'), 'Scan the whole record');
+
+  /** Front, back, inside and vinyl, one after another, each filling its own place here. */
+  async function scanAll() {
+    const sides = sidesOf({ discs: inputs.discs.value });
+    const have = new Set([cover.has && 'front', back.has && 'back', inside.ids.length && 'inside', ...Object.keys(vinyl.ids)].filter(Boolean));
+    for (const { key, picture, from } of await scanRecord({ sides, have })) {
+      if (key === 'front') cover.set(picture, from);
+      else if (key === 'back') back.set(picture, from);
+      else if (key === 'inside') inside.add(picture, from);
+      else vinyl.set(key, picture, from);
+    }
+  }
   const canLeave = () => !(pictures.some((p) => p.hasChanges) || JSON.stringify(draft()) !== started) || confirm('Discard your changes?');
 
   function refresh() {
@@ -124,7 +138,9 @@ export function openEditor(existing, save, { details = {}, getCover, note, at, s
       h('button', { class: 'text-button', type: 'button', onclick: () => { if (canLeave()) dialog.close(); } }, 'Cancel'),
       h('h2', {}, existing ? 'Edit record' : 'Add record'), saveButton),
     h('form', { id: 'record-form', class: 'scroller', novalidate: true, onsubmit: submit, oninput: refresh },
-      note && h('p', { class: 'status' }, note), problem, cover.element,
+      note && h('p', { class: 'status' }, note), problem,
+      h('div', { class: 'scan-start' }, scan, h('p', { class: 'note' }, 'Front, back, inside and vinyl, one after another.')),
+      cover.element,
       FIELDS.flatMap((each) => [field(each), each.name === 'format' && field({ name: 'discs', label: 'Number of discs' })]),
       sleeveHeading, back.element,
       h('p', { class: 'note' }, 'Inside can be a gatefold, inner sleeves, inserts or the labels.'), inside.element,
