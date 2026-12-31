@@ -5,7 +5,7 @@ const pause = (time) => new Promise((done) => { setTimeout(done, time); });
 
 export const lacksGenre = (record) => !record.genres?.length;
 /** One whose picture was taken off is left without. */
-export const lacksCover = (record) => !record.coverID && !record.isCoverRemoved;
+export const lacksCover = (record) => !record.coverID && !record.discogsCover && !record.isCoverRemoved;
 
 /** Whether a record lacks something and it's worth asking about. */
 export const isDue = (lacks, record, tried, now = Date.now()) => lacks(record)

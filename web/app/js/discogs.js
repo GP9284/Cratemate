@@ -1,5 +1,6 @@
 // Talks to Discogs with the user's own access token. It only ever reads.
-import { bestRelease, detailsFromRelease, gradeFrom } from './discogs-map.js';
+import { aboutRelease, bestRelease, coverAddress, detailsFromRelease, gradeFrom } from './discogs-map.js';
+import { actName, albumName } from './lookup.js';
 
 const API = 'https://api.discogs.com';
 const KEY = 'discogs', LEFT_OUT = 'discogsLeftOut', SYNCED_AT = 'discogsSynced', FOLDERS = 'discogsFolders';
@@ -129,19 +130,49 @@ export const collectionValue = (username, options) => get(`${userPath(username)}
 
 export const releaseDetails = async (id, options) => detailsFromRelease(await get(`/releases/${id}`, { tries: 1, ...options }));
 
+/** What to search for to find a record, the surest first. */
+function searchesFor({ barcode, catalogueNumber, artist, title }) {
+  const names = { artist: actName(artist), release_title: albumName(title) };
+  return [barcode && { barcode }, catalogueNumber && { ...names, catno: catalogueNumber }, names].filter(Boolean);
+}
+
+async function search(by, options) {
+  const query = new URLSearchParams({ type: 'release', format: 'Vinyl', per_page: 25, ...by });
+  return (await get(`/database/search?${query}`, { tries: 1, ...options })).results;
+}
+
 /** The release on Discogs that's most likely this record, for one that didn't come from there. Null if none is found. */
 export async function findRelease(record, options) {
-  const { barcode, catalogueNumber, artist, title } = record;
-  const names = { artist, release_title: title };
-  // The surest first.
-  const searches = [barcode && { barcode }, catalogueNumber && { ...names, catno: catalogueNumber }, names].filter(Boolean);
-  for (const search of searches) {
-    const query = new URLSearchParams({ type: 'release', format: 'Vinyl', per_page: 25, ...search });
-    const { results } = await get(`/database/search?${query}`, { tries: 1, ...options });
-    const found = bestRelease(results, record, { isByBarcode: Boolean(search.barcode) });
+  for (const by of searchesFor(record)) {
+    const found = bestRelease(await search(by, options), record, { isByBarcode: Boolean(by.barcode) });
     if (found) return found;
   }
   return null;
+}
+
+/** Up to 12 pictures of the pressings Discogs has under a record's barcode or name, as { address, about }. */
+export async function searchPictures(record, options) {
+  if (!discogsAccount()) return [];
+  const found = new Map();
+  for (const by of searchesFor(record)) {
+    for (const result of await search(by, options)) {
+      const address = coverAddress({ basic_information: result });
+      if (address && !found.has(address)) found.set(address, { address, about: aboutRelease(result) || 'Another pressing' });
+    }
+    if (found.size >= 12) break;
+  }
+  return [...found.values()].slice(0, 12);
+}
+
+/** Where each copy in a collection has its picture, by the copy's number. '' for one without. */
+export async function collectionPictures(username, options) {
+  const found = new Map();
+  for (let page = 1, pages = 1; page <= pages; page++) {
+    const result = await collectionPage(username, page, options);
+    pages = result.pagination.pages;
+    for (const item of result.releases) found.set(item.instance_id, coverAddress(item));
+  }
+  return found;
 }
 
 /**

@@ -72,7 +72,7 @@ export function openEditor(existing, save, { details = {}, getCover, note, at, s
   const discogs = h('a', { class: 'outline pill', target: '_blank', rel: 'noopener noreferrer' }, 'Look it up on Discogs');
   const images = h('a', { class: 'outline pill', target: '_blank', rel: 'noopener noreferrer' }, 'Search images of it');
   const saveButton = h('button', { class: 'text-button', type: 'submit', form: 'record-form' }, 'Save');
-  const cover = pictureField('sleeve', original.coverID, () => refresh());
+  const cover = pictureField('sleeve', original.coverID, () => refresh(), {}, original.isCoverRemoved ? '' : original.discogsCover ?? '');
   const vinyl = vinylFields(Object.fromEntries(vinylPhotos(original).map((photo) => [photo.side, photo.id])), () => refresh());
   vinyl.show(sidesOf(original));
   if (side) vinyl.choose(side);
@@ -122,8 +122,11 @@ export function openEditor(existing, save, { details = {}, getCover, note, at, s
   function findArtwork() {
     const sought = applyDraft(original, draft());
     // The pressing and album are only known while the names are still the ones they came with.
-    if (sought.artist !== original.artist || sought.title !== original.title) Object.assign(sought, { albumID: null, musicBrainzID: null });
-    openArtwork(sought, { choose: (choice) => cover.download(() => pictureAt(choice.addresses), { isChosen: true }) });
+    if (sought.artist !== original.artist || sought.title !== original.title) {
+      Object.assign(sought, { albumID: null, musicBrainzID: null });
+      if (!sought.discogsInstanceID) sought.discogsCover = null;
+    }
+    openArtwork(sought, { choose: (choice) => cover.download(() => choice.address ?? pictureAt(choice.addresses), { isChosen: true }) });
   }
 
   /** Front, back, inside and vinyl, one after another, each filling its own place here. */
@@ -164,7 +167,8 @@ export function openEditor(existing, save, { details = {}, getCover, note, at, s
     // The finer ones that came with the genres, unless the genres have been changed since.
     if (found && !original.styles?.length && inputs.genres.value === genresText(found.genres)) record.styles = found.styles;
     if (cover.picture !== undefined) Object.assign(record, { coverID: cover.picture?.id ?? null, coverColor: cover.picture?.color ?? null });
-    if (cover.isRemoved) record.isCoverRemoved = true;
+    if (cover.link) Object.assign(record, { discogsCover: cover.link, isCoverRemoved: false });
+    else if (cover.isRemoved) record.isCoverRemoved = true;
     else if (record.coverID) record.isCoverRemoved = false;
     if (back.picture !== undefined) record.backID = back.picture?.id ?? null;
     record.insideIDs = inside.ids;

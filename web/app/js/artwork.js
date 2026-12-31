@@ -1,5 +1,6 @@
-// Finds pictures of the front of an album's sleeve, in the Cover Art Archive.
+// Finds pictures of the front of an album's sleeve, on Discogs and in the Cover Art Archive.
 import { isBarcode, isSameBarcode } from './barcode.js';
+import { DiscogsError, discogsAccount, findRelease, searchPictures } from './discogs.js';
 import { coverAddresses, fullCovers, lookUp, lookUpAlbums, lookUpPressings, pictureAt } from './lookup.js';
 
 const MOST_ALBUMS = 3, MOST_CHOICES = 24;
@@ -69,4 +70,42 @@ export async function coverChoices(record, options = {}) {
     if (choices.length >= MOST_CHOICES) break;
   }
   return choices.slice(0, MOST_CHOICES);
+}
+
+/**
+ * The best picture for a record: the address of Discogs' where that's to be had, or else a file from the
+ * Cover Art Archive. Null if there's none.
+ */
+export async function artworkFor(record, options) {
+  if (discogsAccount()) {
+    try {
+      const release = await findRelease(record, options);
+      if (release?.picture) return release.picture;
+    } catch (error) {
+      if (!(error instanceof DiscogsError)) throw error;
+    }
+  }
+  return findCover(record, options);
+}
+
+/**
+ * Everything there is to choose from: the record's own Discogs picture, others Discogs has, then the
+ * Cover Art Archive's. Discogs' are { address, thumb, about }.
+ */
+export async function artworkChoices(record, options) {
+  const shop = new Map();
+  if (record.discogsCover) shop.set(record.discogsCover, record.discogsInstanceID ? 'Your copy on Discogs' : 'From Discogs');
+  try {
+    for (const { address, about } of await searchPictures(record, options)) if (!shop.has(address)) shop.set(address, about);
+  } catch (error) {
+    if (!(error instanceof DiscogsError)) throw error;
+  }
+  const choices = [...shop].map(([address, about]) => ({ address, thumb: address, about }));
+  try {
+    return [...choices, ...await coverChoices(record, options)];
+  } catch (error) {
+    // Discogs' are still worth choosing from.
+    if (choices.length) return choices;
+    throw error;
+  }
 }

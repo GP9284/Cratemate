@@ -1,7 +1,8 @@
 // Turns what Discogs says about a record into CrateMate's own words.
 import { crateIDsWith, newCrate } from './crate-list.js';
 import { cleanDiscs } from './plays.js';
-import { RATINGS, SYNCED, newRecord } from './records.js';
+import { actName, albumName } from './lookup.js';
+import { RATINGS, SYNCED, newRecord, isDiscogsPicture } from './records.js';
 import { discsFor } from './tracks.js';
 import { GRADES } from './value.js';
 
@@ -64,6 +65,7 @@ export function recordFrom(item) {
     dateAdded: Number.isNaN(added) ? Date.now() : added,
     discogsID: about.id ?? item.id,
     discogsInstanceID: item.instance_id,
+    discogsCover: coverAddress(item),
   };
 }
 
@@ -103,7 +105,7 @@ const seen = (details, fields) => Object.fromEntries(fields.map((field) => [fiel
 
 /** A record already here, joined to its Discogs entry. Only its gaps are filled, and only those follow Discogs. */
 function linked(record, details) {
-  const result = { ...record, discogsID: details.discogsID, discogsInstanceID: details.discogsInstanceID };
+  const result = { ...record, discogsID: details.discogsID, discogsInstanceID: details.discogsInstanceID, discogsCover: details.discogsCover };
   const gaps = SYNCED.filter((field) => isEmpty(record[field]));
   for (const field of gaps) result[field] = details[field];
   result.discogsSaw = seen(details, gaps);
@@ -115,7 +117,7 @@ function linked(record, details) {
  * so nothing typed here is lost.
  */
 export function syncRecord(record, details) {
-  const result = { ...record, discogsID: details.discogsID, discogsInstanceID: details.discogsInstanceID };
+  const result = { ...record, discogsID: details.discogsID, discogsInstanceID: details.discogsInstanceID, discogsCover: details.discogsCover };
   const before = record.discogsSaw;
   // For one imported before this was kept track of, only gaps are filled.
   const fields = before ? SYNCED.filter((field) => Object.hasOwn(before, field))
@@ -132,10 +134,10 @@ export function syncRecord(record, details) {
 /** Whether there's anything different to see. */
 export const isChanged = (before, after) => SYNCED.some((field) => !isSame(before[field], after[field]));
 
-/** Where a collection entry's picture is. Discogs sends a blank one when it has none. */
+/** Where a collection entry's picture is, or ''. Discogs sends a blank one, from elsewhere, when it has none. */
 export function coverAddress(item) {
-  const address = item.basic_information?.cover_image ?? '';
-  return /^https:\/\/(?!.*spacer\.gif)/.test(address) ? address : '';
+  const address = item.basic_information?.cover_image;
+  return isDiscogsPicture(address) && !address.includes('spacer.gif') ? address : '';
 }
 
 /**
@@ -249,17 +251,22 @@ export function planFolders({ folders, items, records, crates, username, skipped
  * trusted, but found by name the title must match. The catalogue number, then the year, settle which.
  */
 export function bestRelease(results, record, { isByBarcode = false } = {}) {
+  const title = (text) => plain(albumName(text));
   const fits = results.filter((result) => {
     // Written "Artist - Title", with a star or a number after some names.
     const [artist, ...rest] = String(result.title ?? '').split(' - ');
-    const found = plain(plainName(artist.replace(/\*/g, ''))), wanted = plain(record.artist);
-    return isByBarcode || plain(rest.join(' - ')) === plain(record.title) && (found.startsWith(wanted) || wanted.startsWith(found));
+    const found = plain(actName(artist)), wanted = plain(actName(record.artist));
+    return isByBarcode || title(rest.join(' - ')) === title(record.title) && (found.startsWith(wanted) || wanted.startsWith(found));
   });
   const score = (result) => (record.catalogueNumber && plain(result.catno ?? '') === plain(record.catalogueNumber) ? 2 : 0)
     + (record.year && Number(result.year) === record.year ? 1 : 0);
   const [best] = fits.map((result, i) => ({ result, i })).sort((a, b) => score(b.result) - score(a.result) || a.i - b.i);
   if (!best) return null;
-  const { id, label, catno, year, country } = best.result;
+  return { id: best.result.id, about: aboutRelease(best.result), picture: coverAddress({ basic_information: best.result }) };
+}
+
+/** Which pressing a search result is, such as "Warner Bros., BSK 3010, 1977, US". */
+export function aboutRelease({ label, catno, year, country }) {
   // Discogs writes "none" where there's no catalogue number.
-  return { id, about: [plainName(label?.[0]), catno?.toLowerCase() !== 'none' && catno, year, country].filter(Boolean).join(', ') };
+  return [plainName(label?.[0]), catno?.toLowerCase() !== 'none' && catno, year, country].filter(Boolean).join(', ');
 }

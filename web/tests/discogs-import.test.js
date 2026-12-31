@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { artworkFor } from '../app/js/artwork.js';
 import { outOfCrate } from '../app/js/crate-list.js';
-import { coverFinder, importState, settleGone, startImport, stopImport } from '../app/js/discogs-import.js';
+import { importState, settleGone, startImport, stopImport } from '../app/js/discogs-import.js';
 import { planFolders } from '../app/js/discogs-map.js';
 import {
-  bringBack, chooseFolders, connect, discogsAccount, findRelease, folderChoice, lastSync, leaveOut, marketPrice, skipFolder,
+  bringBack, chooseFolders, collectionPictures, connect, discogsAccount, findRelease, folderChoice, lastSync, leaveOut, marketPrice, searchPictures,
+  skipFolder,
 } from '../app/js/discogs.js';
-import { newRecord } from '../app/js/records.js';
+import { cleanRecord, newRecord, photoPages, shownDiscogsCover } from '../app/js/records.js';
 
 const saved = new Map();
 globalThis.localStorage = { getItem: (k) => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, v), removeItem: (k) => saved.delete(k) };
@@ -46,41 +48,78 @@ function fakeLibrary() {
     save: async (record) => { records.set(record.id, record); },
   };
 }
-const cover = async () => ({ id: 'c', color: 1, photo: new ArrayBuffer(0), thumb: new ArrayBuffer(0) });
+const picture = (id) => `https://i.discogs.com/${id}.jpg`;
 
-test('every page is imported, then the covers, and running again adds nothing', async () => {
+test('every page is imported with its pictures, and running again adds nothing', async () => {
   const library = fakeLibrary(), pages = [[entry(1), entry(2)], [entry(3)]];
   const fetch = async (address) => answer({ pagination: { pages: 2, items: 3 }, releases: pages[Number(new URL(address).searchParams.get('page')) - 1] });
-  const run = () => startImport({ username: 'tester', library, changed: () => {}, options: { fetch, wait }, getCover: cover });
+  const run = () => startImport({ username: 'tester', library, changed: () => {}, options: { fetch, wait } });
   await run();
   assert.equal(importState().message, '3 records added.');
-  assert.deepEqual([...library.records.values()].map((r) => r.coverID), ['c', 'c', 'c']);
+  assert.deepEqual([...library.records.values()].map((r) => r.discogsCover), [1, 2, 3].map(picture));
   await run();
   assert.equal(importState().message, 'Nothing new on Discogs.');
 });
 
 test('a stopped import says so, and the next one finishes it', async () => {
-  const library = fakeLibrary();
-  const fetch = async () => answer({ pagination: { pages: 1, items: 2 }, releases: [entry(1), entry(2)] });
-  const run = (getCover) => startImport({ username: 'tester', library, changed: () => {}, options: { fetch, wait }, getCover });
-  await run(async () => { stopImport(); return null; });
+  const library = fakeLibrary(), { save } = library;
+  const fetch = async () => answer({ pagination: { pages: 1, items: 3 }, releases: [entry(1), entry(2), entry(3)] });
+  const run = () => startImport({ username: 'tester', library, changed: () => {}, options: { fetch, wait } });
+  library.save = async (record) => {
+    await save(record);
+    if (library.records.size === 2) stopImport();
+  };
+  await run();
   assert.equal(importState().message, 'Stopped. 2 records added so far. Sync again to carry on.');
   assert.equal(importState().isRunning, false);
-  await run(cover);
-  assert.deepEqual([...library.records.values()].map((r) => r.coverID), ['c', 'c']);
+  library.save = save;
+  await run();
+  assert.equal(library.records.size, 3);
 });
 
-test('after three pictures fail, Discogs is not asked for more', async () => {
-  const asked = [];
+test('a sync links the pictures of records that came in before they were shown', async () => {
+  const library = fakeLibrary(), items = [entry(1), entry(2)];
+  items[1].basic_information.cover_image = 'https://st.discogs.com/abc/images/spacer.gif';
+  const fetch = async () => answer({ pagination: { pages: 1, items: 2 }, releases: items });
+  const run = () => startImport({ username: 'tester', library, changed: () => {}, options: { fetch, wait } });
+  await run();
+  for (const [id, record] of library.records) {
+    const { discogsCover, ...old } = record;
+    library.records.set(id, old);
+  }
+  await run();
+  assert.equal(importState().message, '1 picture added.');
+  assert.deepEqual([...library.records.values()].map((r) => r.discogsCover), [picture(1), '']);
+  assert.deepEqual([...await collectionPictures('tester', { fetch, wait })], [[1, picture(1)], [2, '']]);
+});
+
+test('with Discogs connected its picture is linked to, and without it the archive is asked', async () => {
   const fetch = async (address) => {
-    asked.push(new URL(address).hostname);
-    if (address.includes('i.discogs.com')) throw new TypeError();
-    return answer({ releases: [] });
+    if (address.includes('api.discogs.com')) {
+      return answer({ results: [{ id: 7, title: 'Band - Album', cover_image: picture(7) }, { id: 8, title: 'Band - Album', cover_image: picture(7) }] });
+    }
+    return { ok: true, status: 200, blob: async () => 'from the archive' };
   };
-  const find = coverFinder({ fetch, wait, picture: async () => ({}) });
-  for (let i = 0; i < 5; i++) assert.equal(await find({ artist: 'A', title: 'B', catalogueNumber: '' }, 'https://i.discogs.com/x.jpg', new AbortController().signal), null);
-  assert.equal(asked.filter((host) => host === 'i.discogs.com').length, 3);
-  assert.equal(asked.filter((host) => host === 'musicbrainz.org').length, 5);
+  const record = { ...newRecord(), artist: 'Band (3)', title: 'Album (Remastered)', musicBrainzID: 'a' };
+  const account = localStorage.getItem('discogs');
+  localStorage.removeItem('discogs');
+  assert.equal(await artworkFor(record, { fetch, wait }), 'from the archive');
+  assert.deepEqual(await searchPictures(record, { fetch, wait }), []);
+  localStorage.setItem('discogs', JSON.stringify({ token: TOKEN, username: 'tester' }));
+  assert.equal(await artworkFor(record, { fetch, wait }), picture(7));
+  assert.deepEqual(await searchPictures(record, { fetch, wait }), [{ address: picture(7), about: 'Another pressing' }]);
+  localStorage.setItem('discogs', account);
+});
+
+test('only a Discogs address is kept or shown, and a picture kept here comes first', () => {
+  const record = { ...newRecord(), id: 'a', artist: 'Band', title: 'Album', discogsCover: picture(1) };
+  assert.equal(shownDiscogsCover(record), picture(1));
+  assert.deepEqual(photoPages(record), [{ id: picture(1), address: picture(1), side: 'front', title: 'Front' }]);
+  assert.equal(shownDiscogsCover({ ...record, coverID: 'mine' }), '');
+  assert.equal(shownDiscogsCover({ ...record, isCoverRemoved: true }), '');
+  assert.equal(cleanRecord(record).discogsCover, picture(1));
+  assert.equal(cleanRecord({ ...record, discogsCover: 'https://example.com/a.jpg' }).discogsCover, null);
+  assert.equal(cleanRecord({ ...record, discogsCover: '' }).discogsCover, '');
 });
 
 test('Discogs is searched by barcode, then catalogue number, then name, until something fits', async () => {
@@ -102,7 +141,7 @@ function collection(items) {
     if (shop.isDown) return answer({}, 500);
     return answer({ pagination: { pages: 1, items: shop.total ?? shop.items.length }, releases: shop.items });
   };
-  shop.sync = (library) => startImport({ username: 'tester', library, changed: () => {}, options: { fetch: shop.fetch, wait }, getCover: cover });
+  shop.sync = (library) => startImport({ username: 'tester', library, changed: () => {}, options: { fetch: shop.fetch, wait } });
   return shop;
 }
 const renamed = (id, title) => ({ ...entry(id), basic_information: { ...entry(id).basic_information, title } });
@@ -119,7 +158,7 @@ test('a sync adds what is new, updates what changed and keeps what was edited he
   assert.equal(importState().message, '1 record added. 1 record updated.');
   assert.equal(library.records.get(first.id).title, 'New name');
   assert.deepEqual([library.records.get(second.id).title, library.records.get(second.id).notes], ['My name for it', 'Mine']);
-  assert.equal(library.records.get(first.id).coverID, 'c');
+  assert.equal(library.records.get(first.id).discogsCover, picture(1));
 });
 
 test('what has left the collection is listed, not deleted', async () => {
@@ -233,7 +272,7 @@ test('a sync makes crates from folders only when asked to', async () => {
     if (new URL(address).pathname.endsWith('/folders')) return isDown ? answer({}, 404) : answer({ folders: FOLDERS });
     return answer({ pagination: { pages: 1, items: 2 }, releases: [filed(1, 5), filed(2, 1)] });
   };
-  const sync = () => startImport({ username: 'tester', library, changed: () => {}, options: { fetch, wait }, getCover: cover });
+  const sync = () => startImport({ username: 'tester', library, changed: () => {}, options: { fetch, wait } });
   await sync();
   assert.equal(crates.size, 0);
   chooseFolders('tester', true);

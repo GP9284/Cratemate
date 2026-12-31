@@ -10,7 +10,8 @@ import { loadFonts } from './year-card.js';
 
 export function openShare(record) {
   const chosen = new Set(), pictures = new Map();
-  const pages = photoPages(record);
+  // A picture that's only linked to can't be drawn onto the card.
+  const pages = photoPages(record).filter((page) => !page.address);
   let shown = pages[0];
   let file = null, link = '', address = '', drawing = 0;
 

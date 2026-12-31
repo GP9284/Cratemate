@@ -106,7 +106,7 @@ export async function setCover(recordID, { id, photo, thumb, color }) {
   await change((store) => {
     const old = store('records').get(recordID);
     old.onsuccess = () => {
-      if (!old.result || old.result.coverID || old.result.isCoverRemoved) return;
+      if (!old.result || old.result.coverID || old.result.discogsCover || old.result.isCoverRemoved) return;
       store('photos').put(photo, id);
       store('thumbs').put(thumb, id);
       store('records').put({ ...old.result, coverID: id, coverColor: color });
@@ -114,6 +114,16 @@ export async function setCover(recordID, { id, photo, thumb, color }) {
     };
   });
   return isSaved;
+}
+
+/** Notes where a record's picture is on Discogs, or with '' that it has none there. */
+export function setDiscogsCover(recordID, address) {
+  return change((store) => {
+    const old = store('records').get(recordID);
+    old.onsuccess = () => {
+      if (old.result) store('records').put({ ...old.result, discogsCover: address });
+    };
+  });
 }
 
 /** `pictures` are new ones, as { id, photo, thumb }. Any the record no longer uses are deleted. */
@@ -146,7 +156,7 @@ export function deleteRecords(records, { withPlays = false } = {}) {
   });
 }
 
-const picturesOf = (record) => photoPages(record).map((page) => page.id);
+const picturesOf = (record) => photoPages(record).filter((page) => !page.address).map((page) => page.id);
 
 function forget(store, id) {
   store('photos').delete(id);

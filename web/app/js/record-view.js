@@ -5,7 +5,7 @@ import { discogsPanel } from './discogs-panel.js';
 import { imageURL, thumbURL } from './images.js';
 import { playPanel } from './play-log.js';
 import { sidesOf } from './plays.js';
-import { RATINGS, cssColor, inkOn, ratingName, vinylPhotos } from './records.js';
+import { RATINGS, cssColor, inkOn, ratingName, isDiscogsPicture, vinylPhotos } from './records.js';
 import { openViewer } from './photo-viewer.js';
 import { openShare } from './share-screen.js';
 import { sleeveSides } from './sleeve.js';
@@ -54,7 +54,11 @@ export async function openRecord(record, source, { edit, chooseVersion, remove, 
 
   /** The small picture shows straight away, until the full one is ready. */
   function picture(id, alt) {
-    const image = h('img', { alt });
+    const image = h('img', { alt, referrerpolicy: 'no-referrer' });
+    if (isDiscogsPicture(id)) {
+      image.src = id;
+      return image;
+    }
     let hasFull = false;
     thumbURL(id).then((url) => { if (url && !hasFull) image.src = url; }).catch(() => {});
     loadPhoto(id).then(async (buffer) => {

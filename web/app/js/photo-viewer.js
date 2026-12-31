@@ -56,7 +56,8 @@ export function openViewer(record, startID) {
   if (!pages.length) return;
   let at = Math.max(0, pages.findIndex((page) => page.id === startID)), isClosed = false;
 
-  const boxes = pages.map((page) => h('section', { class: `zoom ${page.side}` }, h('img', { alt: `${page.title} of ${record.title}`, draggable: 'false' })));
+  const boxes = pages.map((page) => h('section', { class: `zoom ${page.side}` },
+    h('img', { alt: `${page.title} of ${record.title}`, draggable: 'false', referrerpolicy: 'no-referrer' })));
   const resets = boxes.map((box) => zoomable(box, box.firstChild));
   const pager = h('div', { class: 'pager', tabindex: '0', onscroll: () => {
     const now = Math.round(pager.scrollLeft / pager.clientWidth);
@@ -97,6 +98,10 @@ export function openViewer(record, startID) {
     for (const i of [at, at - 1, at + 1]) {
       if (!pages[i] || loaded.has(i)) continue;
       loaded.add(i);
+      if (pages[i].address) {
+        boxes[i].firstChild.src = pages[i].address;
+        continue;
+      }
       loadPhoto(pages[i].id).then((buffer) => {
         if (!buffer || isClosed) return;
         const url = imageURL(buffer);

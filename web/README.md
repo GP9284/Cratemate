@@ -22,9 +22,11 @@ Searching by photo reads the words on the sleeve or label. It doesn't recognise 
 
 ## Artwork
 
-A record with no picture of its sleeve is given one when the app is open and online. It tries the pressing the record is known to be, then its barcode, then any album of the same name, so words such as "Remastered" and the numbers Discogs adds to artists don't get in the way. A record that nothing was found for is asked about again after a month, or once its artist or title changes. One whose picture you removed is left without.
+Records from your Discogs collection show your copy's picture, straight from Discogs' image server. With Discogs connected, other records use the picture of the pressing that matches them there. Discogs lets these be shown but not downloaded, so they aren't kept in the app or its backups, may not show without a connection, can't go on the cards you share and aren't counted when sorting by colour.
 
-**Find artwork**, when adding or editing a record, shows the pictures there are, the pressings most like yours first. Tap the one that matches your sleeve. A photo of your own can always replace it.
+Otherwise, a record with no picture of its sleeve is given one from the Cover Art Archive when the app is open and online. It tries the pressing the record is known to be, then its barcode, then any album of the same name, so words such as "Remastered" and the numbers Discogs adds to artists don't get in the way. A record that nothing was found for is asked about again after a month, or once its artist or title changes. One whose picture you removed is left without.
+
+**Find artwork**, when adding or editing a record, shows the pictures there are: Discogs' first, then the archive's, the pressings most like yours first. Tap the one that matches your sleeve. A photo of your own can always replace it.
 
 ## The look
 
@@ -86,7 +88,7 @@ Tap the corner button on a photo to see it full screen, swipe between the photos
 
 **Connect Discogs**, under the **⋯** button or on an empty library, takes a personal access token from [your Discogs developer settings](https://www.discogs.com/settings/developers). CrateMate only reads, and the token stays on the device: it isn't in backups.
 
-**Import my collection** brings in the vinyl, with its grades, notes, rating, genres, the date it was added and its cover. A record already added by hand is matched rather than added twice, and keeps what was typed. A record's screen then shows what Discogs suggests or what copies are for sale at, and takes its songs from the same pressing. Prices aren't saved, as Discogs doesn't allow old ones to be shown.
+**Import my collection** brings in the vinyl, with its grades, notes, rating, genres, the date it was added and its picture. A record already added by hand is matched rather than added twice, and keeps what was typed. A record's screen then shows what Discogs suggests or what copies are for sale at, and takes its songs from the same pressing. Prices aren't saved, as Discogs doesn't allow old ones to be shown.
 
 **Make crates from my folders**, shown if your collection on Discogs has folders of its own, puts each record in a crate named after its folder when you sync. A crate you already have by that name is used. A record only moves when its folder changes on Discogs, so crates you rearrange here stay as you leave them, and a crate you delete isn't made again unless you switch this off and on. Removing the imported records also removes the crates made for them, unless other records are in them.
 

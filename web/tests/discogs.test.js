@@ -20,6 +20,7 @@ test('a collection entry becomes a record', () => {
     title: 'Purple Rain', artist: 'Prince And The Revolution', year: 1984, label: 'Warner Bros. Records', catalogueNumber: '1-25110',
     format: 'LP', discs: 1, vinyl: 'Purple', genres: ['Funk / Soul'], styles: ['Synth-pop'], rating: 4, vinylCondition: 'NM',
     sleeveCondition: '', notes: 'From Dad', dateAdded: Date.parse('2024-03-05T18:00:00Z'), discogsID: 9, discogsInstanceID: 77,
+    discogsCover: '',
   });
 });
 
@@ -97,7 +98,7 @@ test('a record not from Discogs is matched by name, then catalogue number and ye
     result(1, 'Fleetwood Mac - Rumours Live'), result(2, 'Other Band - Rumours'), result(3, 'Fleetwood Mac - Rumours', { year: '2011' }),
     result(4, 'Fleetwood Mac (2)* - Rumours', { year: '1977', catno: 'K 56344', label: ['Warner Bros. Records'], country: 'UK' }),
   ];
-  assert.deepEqual(bestRelease(results, record), { id: 4, about: 'Warner Bros. Records, K 56344, 1977, UK' });
+  assert.deepEqual(bestRelease(results, record), { id: 4, about: 'Warner Bros. Records, K 56344, 1977, UK', picture: '' });
   assert.equal(bestRelease(results.slice(0, 2), record), null);
   assert.equal(bestRelease(results.slice(0, 2), record, { isByBarcode: true }).id, 1);
 });

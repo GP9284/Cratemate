@@ -1,5 +1,5 @@
 // The library screen, and what ties the others together.
-import { findCover } from './artwork.js';
+import { artworkFor } from './artwork.js';
 import { fill, isDue, lacksCover, lacksGenre } from './backfill.js';
 import { BackupError, makeBackup, readBackup } from './backup.js';
 import { coverFlowView } from './cover-flow.js';
@@ -8,7 +8,7 @@ import { changeCrate, openCrateRecords, openCrates, openShow } from './crate-scr
 import { crateView } from './crate.js';
 import { importState, watchImport } from './discogs-import.js';
 import { openDiscogs } from './discogs-screen.js';
-import { discogsAccount, leaveOut, skipFolder } from './discogs.js';
+import { collectionPictures, discogsAccount, leaveOut, skipFolder } from './discogs.js';
 import { openEditor } from './editor.js';
 import { openFinder } from './finder.js';
 import { openNeedGenre } from './genre-picker.js';
@@ -20,7 +20,7 @@ import { openRecord } from './record-view.js';
 import { NO_FILTER, SORTS, filterChoices, filterRecords, filterWords, searchRecords, sortRecords } from './records.js';
 import { addSamples } from './samples.js';
 import {
-  allCrates, allPlays, allRecords, deleteCrate, deletePlay, deleteRecords, loadPhoto, loadRecord, loadThumb, saveCrates, savePlay, saveRecord, setCover, setGenres, setInCrate,
+  allCrates, allPlays, allRecords, deleteCrate, deletePlay, deleteRecords, loadPhoto, loadRecord, loadThumb, saveCrates, savePlay, saveRecord, setCover, setDiscogsCover, setGenres, setInCrate,
 } from './store.js';
 import { count, h, icon, openDialog } from './ui.js';
 import { CURRENCIES, areValuesHidden, chooseCurrency, chosenCurrency, currencyName, hideValues, totalText } from './value.js';
@@ -169,23 +169,45 @@ async function fillMissingGenres() {
   await refresh();
 }
 
+/** A record from the collection on Discogs whose picture there hasn't been asked about yet. */
+const awaitsDiscogs = (record) => Boolean(discogsAccount() && record.discogsInstanceID) && (record.discogsCover ?? null) === null;
+let hasAskedDiscogs = false;
+
+/** Records brought in before Discogs' pictures were shown don't say where theirs is, so it's asked. */
+async function linkDiscogsPictures() {
+  const due = records.filter(awaitsDiscogs);
+  // Once each time the app is opened, so being offline or turned away isn't tried over and over.
+  if (hasAskedDiscogs || !due.length || !navigator.onLine || importState().isRunning) return;
+  hasAskedDiscogs = true;
+  const found = await collectionPictures(discogsAccount().username);
+  for (const record of due) {
+    const address = found.get(record.discogsInstanceID) ?? '';
+    await setDiscogsCover(record.id, address);
+    record.discogsCover = address;
+  }
+  await refresh();
+}
+
 /** Finds pictures of the sleeve for records that have none. */
 async function fillMissingCovers() {
-  const due = records.filter((record) => isDue(lacksCover, record, coversTried));
+  const due = records.filter((record) => isDue(lacksCover, record, coversTried) && !awaitsDiscogs(record));
   // An import gets its own covers, and asking alongside it would have both turned away.
   if (!due.length || !navigator.onLine || importState().isRunning) return;
   let unshown = 0;
   try {
     await fill({
       records: due, lacks: lacksCover, tried: coversTried,
+      // Discogs' pictures are linked to, and others are kept.
       async lookUp(record) {
-        const blob = await findCover(record);
-        return blob && coverFrom(await readPhoto(blob));
+        const found = await artworkFor(record);
+        if (!found) return null;
+        return typeof found === 'string' ? { address: found } : { cover: await coverFrom(await readPhoto(found)) };
       },
-      async save(record, cover) {
-        if (!await setCover(record.id, cover)) return;
+      async save(record, { address, cover }) {
+        if (address) await setDiscogsCover(record.id, address);
+        else if (!await setCover(record.id, cover)) return;
         const showing = records.find((each) => each.id === record.id);
-        if (showing) Object.assign(showing, { coverID: cover.id, coverColor: cover.color });
+        if (showing) Object.assign(showing, address ? { discogsCover: address } : { coverID: cover.id, coverColor: cover.color });
         // A few at a time, so the library isn't forever being drawn again.
         if ((unshown += 1) === 6) {
           unshown = 0;
@@ -209,6 +231,7 @@ async function fillGaps() {
     do {
       isAskedAgain = false;
       await fillMissingGenres();
+      await linkDiscogsPictures().catch(() => {});
       await fillMissingCovers();
     } while (isAskedAgain);
   } finally {
@@ -216,7 +239,11 @@ async function fillGaps() {
   }
 }
 
+let wasImporting = false;
 watchImport(({ isRunning, message }) => {
+  // Records Discogs had no picture for are looked for elsewhere once they're all in.
+  if (wasImporting && !isRunning) fillGaps().catch(() => {});
+  wasImporting = isRunning;
   const line = main.querySelector('.importing');
   if (line) Object.assign(line, { hidden: !isRunning, textContent: message });
 });
@@ -433,9 +460,12 @@ const history = {
 
 async function save(record, pictures) {
   const before = records.find((each) => each.id === record.id);
+  const isRenamed = before && (before.artist !== record.artist || before.title !== record.title);
+  // A Discogs picture that was matched by name may not be the right one for a new name.
+  if (isRenamed && !record.discogsInstanceID && record.discogsCover === before.discogsCover) record.discogsCover = null;
   await saveRecord(record, pictures);
   // With new names there may be something to find where there wasn't.
-  if (before && (before.artist !== record.artist || before.title !== record.title)) {
+  if (isRenamed) {
     delete tried[record.id];
     delete coversTried[record.id];
   }
@@ -470,6 +500,7 @@ async function pullOut(record, source) {
         // A cover may have arrived from Discogs since this screen opened.
         const saved = await loadRecord(chosen.id);
         if (!chosen.coverID && saved?.coverID) Object.assign(chosen, { coverID: saved.coverID, coverColor: saved.coverColor });
+        if (!chosen.discogsCover && saved?.discogsCover) chosen.discogsCover = saved.discogsCover;
         await saveRecord(chosen);
       },
       // The library only needs drawing again if what's changed decides what's where.
@@ -505,7 +536,7 @@ function chooseVersion(record, closeRecord) {
       }, {
         details, note: 'Check the details, then save.',
         // The one there may be the user's own photo.
-        getCover: version && !record.coverID ? () => findCover({ ...record, musicBrainzID: version.id, albumID: version.groupID }) : undefined,
+        getCover: version && !record.coverID && !record.discogsCover ? () => artworkFor({ ...record, musicBrainzID: version.id, albumID: version.groupID }) : undefined,
       });
     },
   });

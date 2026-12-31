@@ -1,10 +1,10 @@
 // Chooses the picture for a record's sleeve from the ones there are.
-import { coverChoices } from './artwork.js';
+import { artworkChoices } from './artwork.js';
 import { LookupError } from './lookup.js';
 import { swipeBack } from './swipe.js';
 import { h, openDialog } from './ui.js';
 
-/** `choose` gets one of `coverChoices`. */
+/** `choose` gets one of `artworkChoices`. */
 export function openArtwork(record, { choose }) {
   const stopping = new AbortController();
   const status = h('p', { class: 'status', role: 'status' }, 'Looking for artwork…');
@@ -17,7 +17,7 @@ export function openArtwork(record, { choose }) {
   swipeBack(dialog, () => dialog.close());
 
   const tile = (choice) => {
-    const image = h('img', { src: choice.thumb, alt: '', loading: 'lazy' });
+    const image = h('img', { src: choice.thumb, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' });
     const item = h('li', {}, h('button', { onclick: () => {
       dialog.close();
       choose(choice);
@@ -26,8 +26,8 @@ export function openArtwork(record, { choose }) {
     return item;
   };
 
-  coverChoices(record, { signal: stopping.signal }).then((choices) => {
-    grid.replaceChildren(...choices.map(tile));
+  artworkChoices(record, { signal: stopping.signal }).then((choices) => {
+    grid.replaceChildren(...choices.map(tile), ...(choices.some((each) => each.address) ? [h('li', { class: 'credit' }, 'Data provided by Discogs.')] : []));
     status.textContent = choices.length ? 'Tap the one that matches your sleeve.'
       : 'No artwork was found. Check the artist and title, or photograph the sleeve.';
   }).catch((error) => {

@@ -29,7 +29,7 @@ export const KINDS = {
 const UNUSABLE = 'That photo couldn’t be used. Try another one.';
 
 /** `changed` hears when something here changes. `words` can name it more closely than its kind does. */
-export function pictureField(kind, currentID, changed, words = {}) {
+export function pictureField(kind, currentID, changed, words = {}, address = '') {
   const { name, take, guess, cut, edit, ...text } = { ...KINDS[kind], ...words };
   /** undefined is unchanged, null is removed. */
   let picture, photo = null, shape = null, isBusy = false, preview = null;
@@ -37,6 +37,10 @@ export function pictureField(kind, currentID, changed, words = {}) {
   let downloaded, isFetching = false;
   /** Taken off on purpose, so another isn't to be found for it. */
   let isRemoved = false;
+  /** A picture shown from where it is, not being one that can be kept here. */
+  let link = address, isLinkChosen = false;
+  // It's what's left where there's no picture of the user's own.
+  const showsLink = () => Boolean(link) && !isRemoved && !picture && !(currentID && picture === undefined);
 
   const box = h('div', { class: `cover-preview for-${kind}` });
   const status = h('p', { class: 'status', role: 'status' }), problem = h('p', { class: 'problem', role: 'alert' });
@@ -68,8 +72,9 @@ export function pictureField(kind, currentID, changed, words = {}) {
     if (preview) URL.revokeObjectURL(preview);
     preview = picture ? imageURL(picture.thumb) : null;
     box.replaceChildren();
-    const fill = (url) => url && box.replaceChildren(h('img', { src: url, alt: name }));
+    const fill = (url) => url && box.replaceChildren(h('img', { src: url, alt: name, referrerpolicy: 'no-referrer' }));
     if (picture) fill(preview);
+    else if (showsLink()) fill(link);
     else if (picture === undefined && currentID) {
       thumbURL(currentID).then((url) => { if (picture === undefined) fill(url); }).catch(() => {});
     }
@@ -78,7 +83,7 @@ export function pictureField(kind, currentID, changed, words = {}) {
   function refresh() {
     box.classList.toggle('busy', isBusy || isFetching);
     adjust.hidden = !photo;
-    remove.hidden = !(picture || (picture === undefined && currentID));
+    remove.hidden = !(picture || (picture === undefined && currentID) || showsLink());
     for (const control of [adjust, remove, ...files]) control.disabled = isBusy;
     if (!isBusy) show();
     changed();
@@ -148,8 +153,10 @@ export function pictureField(kind, currentID, changed, words = {}) {
     element,
     get picture() { return picture; },
     get isRemoved() { return isRemoved; },
+    /** The address of the linked picture, if that's what's showing. */
+    get link() { return showsLink() ? link : ''; },
     get isBusy() { return isBusy || isFetching; },
-    get hasChanges() { return picture !== downloaded || isBusy; },
+    get hasChanges() { return picture !== downloaded || isLinkChosen || isBusy; },
     /** Whether there's a picture, saved already or not. */
     get has() { return Boolean(picture || (picture === undefined && currentID)); },
     /** Uses a picture made elsewhere. `from` is { photo, shape }, so it can still be adjusted. */
@@ -162,28 +169,37 @@ export function pictureField(kind, currentID, changed, words = {}) {
       status.textContent = '';
       refresh();
     },
-    /** Uses a picture from the internet. One the user picked out themselves counts as a change of theirs. */
-    async download(getBlob, { isChosen = false } = {}) {
+    /**
+     * Uses a picture from the internet, which `get` gives as a file, or as an address for one that can only be
+     * linked to. One the user picked out themselves counts as a change of theirs.
+     */
+    async download(get, { isChosen = false } = {}) {
       isFetching = true;
       status.textContent = `Getting the ${name}…`;
       refresh();
-      let made = null;
+      let made = null, address = '';
       try {
-        const blob = await getBlob();
-        if (blob) made = await coverFrom(await readPhoto(blob));
+        const found = await get();
+        if (typeof found === 'string') address = found;
+        else if (found) made = await coverFrom(await readPhoto(found));
       } catch {
         // It's only a picture, and can be photographed instead.
       }
       if (!isFetching) return;
       isFetching = false;
-      if (made) {
-        picture = made;
-        downloaded = isChosen ? downloaded : made;
+      if (made || address) {
+        // Picking a linked one drops the one kept here.
+        picture = made ?? (currentID ? null : undefined);
+        if (made && !isChosen) downloaded = made;
+        if (address) {
+          link = address;
+          isLinkChosen = isChosen;
+        }
         isRemoved = false;
         // There's nothing of the old photo to adjust.
         photo = null;
       }
-      status.textContent = made ? '' : 'No cover was found. You can photograph the sleeve.';
+      status.textContent = made || address ? '' : 'No cover was found. You can photograph the sleeve.';
       refresh();
     },
     stop() { if (preview) URL.revokeObjectURL(preview); },
