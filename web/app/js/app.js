@@ -21,7 +21,7 @@ import {
   allCrates, allPlays, allRecords, deleteCrate, deletePlay, deleteRecords, loadPhoto, loadRecord, loadThumb, saveCrates, savePlay, saveRecord, setGenres, setInCrate,
 } from './store.js';
 import { count, h, icon, openDialog } from './ui.js';
-import { CURRENCIES, chooseCurrency, chosenCurrency, currencyName, totalText } from './value.js';
+import { CURRENCIES, areValuesHidden, chooseCurrency, chosenCurrency, currencyName, hideValues, totalText } from './value.js';
 import { openVersions } from './versions.js';
 import { wallView } from './wall.js';
 import { openYearReview } from './year-screen.js';
@@ -65,7 +65,7 @@ function show() {
   const hint = isApple && !isOnHomeScreen && search === null && h('p', { class: 'hint' },
     'Tap Share, then Add to Home Screen, before adding records. Ones you add here in Safari won’t appear in the Home Screen app.');
   // Under the title, where it has the whole width.
-  const total = search === null && totalText(here, chosenCurrency());
+  const total = search === null && !areValuesHidden() && totalText(here, chosenCurrency());
   const tabs = records.length > 0 && h('div', { class: 'modes', role: 'group', 'aria-label': 'Library view' },
     Object.entries(MODES).map(([value, { name }]) => pill(name, value === mode, () => {
       mode = value;
@@ -494,6 +494,11 @@ function openMenu() {
     show();
   } },
     CURRENCIES.map((code) => h('option', { value: code, selected: code === chosenCurrency() }, currencyName(code))));
+  const hide = h('button', { class: 'outline pill toggle', 'aria-pressed': String(areValuesHidden()), 'aria-describedby': 'hide-note', onclick: () => {
+    hideValues(!areValuesHidden());
+    hide.setAttribute('aria-pressed', String(areValuesHidden()));
+    show();
+  } }, icon('check'), 'Hide values');
 
   // Made ahead of time, as iPhones only allow sharing straight after a tap.
   let file = null;
@@ -562,6 +567,8 @@ function openMenu() {
     } }, discogsAccount() ? `Discogs: ${discogsAccount().username}` : 'Connect Discogs'),
     h('div', { class: 'field' }, h('label', { for: 'currency' }, 'Currency'), currency,
       h('p', { class: 'note', id: 'currency-note' }, 'Used for values you add from now on. Ones already saved keep their own currency.')),
+    h('div', { class: 'field' }, h('div', { class: 'row' }, hide),
+      h('p', { class: 'note', id: 'hide-note' }, 'Leaves out what records are worth, here and on the cards you share. Nothing is deleted.')),
     records.length > 0 && h('div', { class: 'field' }, h('label', { for: 'sort' }, 'Sort by'), sorting),
     h('p', {}, 'Your records are only kept on this device. Save a backup now and then, somewhere like iCloud Drive.'),
     backup,

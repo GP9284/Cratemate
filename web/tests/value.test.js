@@ -72,3 +72,14 @@ test('Discogs is searched by barcode, or by name without one', () => {
   const byName = new URL(discogsSearch({ artist: 'Miles Davis', title: 'Kind of Blue', catalogueNumber: 'CL 1355' }));
   assert.equal(byName.searchParams.get('q'), 'Miles Davis Kind of Blue CL 1355');
 });
+
+test('values can be put out of sight, and brought back', async () => {
+  const saved = new Map();
+  globalThis.localStorage = { getItem: (k) => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, v), removeItem: (k) => saved.delete(k) };
+  const { areValuesHidden, hideValues } = await import('../app/js/value.js');
+  assert.equal(areValuesHidden(), false);
+  hideValues(true);
+  assert.equal(areValuesHidden(), true);
+  hideValues(false);
+  assert.equal(areValuesHidden(), false);
+});

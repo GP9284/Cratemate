@@ -1,7 +1,7 @@
 // What Discogs says about a record, on its screen.
 import { discogsAccount, findRelease, marketPrice } from './discogs.js';
 import { h } from './ui.js';
-import { GRADES, chosenCurrency, discogsSearch, formatAmount } from './value.js';
+import { GRADES, areValuesHidden, chosenCurrency, discogsSearch, formatAmount } from './value.js';
 
 /** Such as "3 for sale, from £18.00." */
 export function priceText({ isSuggested, count: forSale, value, currency }, condition) {
@@ -37,7 +37,7 @@ export function discogsPanel(record) {
   const link = h('a', {
     class: 'outline pill', href: record.discogsID ? releasePage(record.discogsID) : discogsSearch(record), target: '_blank', rel: 'noopener noreferrer',
   }, 'View on Discogs');
-  const isConnected = Boolean(discogsAccount());
+  const isConnected = Boolean(discogsAccount()), isHidden = areValuesHidden();
 
   async function show() {
     const release = await releaseFor(record);
@@ -47,14 +47,16 @@ export function discogsPanel(record) {
     }
     link.href = releasePage(release.id);
     match.textContent = release.about ? `Matched to ${release.about}. Check it’s your pressing.` : '';
+    if (isHidden) return;
     const goesFor = await marketPrice({ discogsID: release.id, vinylCondition: record.vinylCondition }, chosenCurrency());
     price.textContent = priceText(goesFor, record.vinylCondition);
   }
 
   if (isConnected) {
-    price.textContent = 'Getting the price…';
-    show().catch(() => { price.textContent = 'The price couldn’t be loaded.'; });
-  } else {
+    price.textContent = isHidden ? '' : 'Getting the price…';
+    // Still matched when prices are hidden, so the link goes to the right page.
+    show().catch(() => { price.textContent = isHidden ? '' : 'The price couldn’t be loaded.'; });
+  } else if (!isHidden) {
     price.textContent = 'Connect Discogs under ⋯ to see what it goes for.';
   }
   return h('div', { class: 'on-discogs' }, h('h3', {}, 'On Discogs'), price, match, link, isConnected && h('p', {}, 'Data provided by Discogs.'));
