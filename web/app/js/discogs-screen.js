@@ -234,7 +234,7 @@ export function openDiscogs({ library }) {
     // Fetched each time, as Discogs doesn't allow old prices to be shown.
     if (!areValuesHidden()) {
       collectionValue(username).then(({ minimum, median, maximum }) => {
-        if (median) worth.textContent = `Discogs puts your collection’s median value at ${median}, between ${minimum} and ${maximum}.`;
+        if (median) worth.textContent = `Discogs estimates your collection’s median value today at ${median}, between ${minimum} and ${maximum}.`;
       }, () => {});
     }
   }

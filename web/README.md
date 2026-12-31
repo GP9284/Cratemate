@@ -108,7 +108,7 @@ A sign-in button that sends you to Discogs and back would need a secret key kept
 
 ## Condition and value
 
-Each record can have a grade for its vinyl and sleeve, and a median value. The value is typed in: Discogs lists the median under Statistics on a record's page, but doesn't give it out to apps, so the editor has a button that searches Discogs for the record. The currency is chosen in Settings, under the **⋯** button. Each value keeps the currency it was entered in, and nothing is converted.
+Each record can have a grade for its vinyl and sleeve, and a median value, shown as about that much with the date it was entered. The value is typed in: Discogs lists the median under Statistics on a record's page, but doesn't give it out to apps, so the editor has a button that searches Discogs for the record. The currency is chosen in Settings, under the **⋯** button. Each value keeps the currency it was entered in, and nothing is converted.
 
 The total for the collection shows under **Library**, with how many records have no value. Different currencies are added up apart.
 
