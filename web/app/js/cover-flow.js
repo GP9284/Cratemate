@@ -58,7 +58,7 @@ export function coverFlowView({ records, startID, open, moved }) {
       artist.textContent = byline(records[index]);
       if (!slider) return;
       slider.value = position;
-      slider.setAttribute('aria-valuetext', records[index].title);
+      slider.setAttribute('aria-valuetext', `${records[index].title}, ${byline(records[index])}`);
     },
   });
 

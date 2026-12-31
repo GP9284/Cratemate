@@ -1,5 +1,5 @@
 // Sleeves standing in a wooden crate, seen from a little above and flipped through with a thumb.
-import { coverElement, loadCover } from './cover.js';
+import { byline, coverElement, loadCover } from './cover.js';
 import { flickBrowser } from './flick-browser.js';
 import { CRATE_DEPTH, CRATE_PILE, DOWN, cratePose } from './flick.js';
 import { pullFrom } from './pull-out.js';
@@ -26,11 +26,18 @@ function boxDrawing(width, height, side, hinge) {
 export function crateView({ records, startID, open, moved }) {
   let index = 0, drawn = '';
   const box = h('div', { class: 'crate-box', 'aria-hidden': 'true' });
-  const previous = h('button', { class: 'round wood-button', 'aria-label': 'Previous record', onclick: () => browser.glide(index - 1) }, icon('up'));
-  const next = h('button', { class: 'round wood-button', 'aria-label': 'Next record', onclick: () => browser.glide(index + 1) }, icon('down'));
+  // The buttons move on without saying what came up, so it's said for VoiceOver.
+  const spoken = h('p', { class: 'unseen', role: 'status' });
+  const step = (by) => () => {
+    const record = records[index + by];
+    spoken.textContent = `${record.title}, ${byline(record)}`;
+    browser.glide(index + by);
+  };
+  const previous = h('button', { class: 'round wood-button', 'aria-label': 'Previous record', onclick: step(-1) }, icon('up'));
+  const next = h('button', { class: 'round wood-button', 'aria-label': 'Next record', onclick: step(1) }, icon('down'));
 
   const front = h('div', { class: 'crate-front' }, h('div', { class: 'crate-buttons' }, previous,
-    h('button', { class: 'wide wood-button', onclick: () => browser.openFront() }, 'Pull it out'), next));
+    h('button', { class: 'wide wood-button', onclick: () => browser.openFront() }, 'Pull it out'), next), spoken);
 
   const browser = flickBrowser({
     records, startID, perRecord: DOWN, moved,
