@@ -1,5 +1,6 @@
 // What Discogs says about a record, on its screen.
 import { discogsAccount, findRelease, marketPrice } from './discogs.js';
+import { isOnlyHere } from './records.js';
 import { h } from './ui.js';
 import { GRADES, areValuesHidden, chosenCurrency, discogsSearch, formatAmount } from './value.js';
 
@@ -32,12 +33,34 @@ const releasePage = (id) => `https://www.discogs.com/release/${id}`;
  * Prices are looked up afresh each time, and never saved. A record that didn't come from Discogs is matched
  * to a release there, and says which, as it may be another pressing.
  */
-export function discogsPanel(record) {
+export function discogsPanel(record, { add } = {}) {
   const price = h('p', { role: 'status' }), match = h('p');
   const link = h('a', {
     class: 'outline pill', href: record.discogsID ? releasePage(record.discogsID) : discogsSearch(record), target: '_blank', rel: 'noopener noreferrer',
   }, 'View on Discogs');
   const isConnected = Boolean(discogsAccount()), isHidden = areValuesHidden();
+
+  const copy = h('p', { role: 'status' });
+  const addButton = h('button', { class: 'outline pill', onclick: async () => {
+    addButton.disabled = true;
+    copy.textContent = record.discogsID ? 'Adding…' : '';
+    let problem = '';
+    try {
+      await add(record);
+    } catch (error) {
+      problem = `It wasn’t added. ${error.message}`;
+    }
+    addButton.disabled = false;
+    noteCopy(problem);
+    // Priced again, as the pressing is now known.
+    if (record.discogsInstanceID) show().catch(() => {});
+  } }, 'Add to my Discogs collection');
+  /** Says whether it's in the collection there, and offers to add it if not. */
+  function noteCopy(problem = '') {
+    addButton.hidden = !(isConnected && add && isOnlyHere(record));
+    copy.textContent = isConnected && record.discogsInstanceID ? 'It’s in your collection there.' : problem;
+  }
+  noteCopy();
 
   async function show() {
     const release = await releaseFor(record);
@@ -59,5 +82,6 @@ export function discogsPanel(record) {
   } else if (!isHidden) {
     price.textContent = 'Connect Discogs under ⋯ to see what it goes for.';
   }
-  return h('div', { class: 'on-discogs' }, h('h3', {}, 'On Discogs'), price, match, link, isConnected && h('p', {}, 'Data provided by Discogs.'));
+  return h('div', { class: 'on-discogs' }, h('h3', {}, 'On Discogs'), price, match, copy, addButton, link,
+    isConnected && h('p', {}, 'Data provided by Discogs.'));
 }

@@ -167,6 +167,11 @@ export function vinylPhotos({ vinylID, sideIDs = {} }) {
 }
 
 /** The photos of a record in the order they're looked through, each with its side and name. */
+/** One that isn't in the collection on Discogs, as far as CrateMate knows. */
+export const isOnlyHere = (record) => !record.discogsInstanceID && !record.isSample;
+/** One added here that's still to be added there. */
+export const isWaitingForDiscogs = (record) => record.discogsPending === true && isOnlyHere(record);
+
 /** Whether an address is of a picture on Discogs' image server. */
 export const isDiscogsPicture = (address) => typeof address === 'string' && address.startsWith('https://i.discogs.com/');
 
@@ -214,6 +219,7 @@ export function cleanRecord(raw) {
   if (typeof raw.country === 'string') record.country = raw.country;
   for (const id of ['discogsID', 'discogsInstanceID', 'discogsFolder']) if (Number.isInteger(raw[id])) record[id] = raw[id];
   record.fromDiscogs = raw.fromDiscogs === true;
+  if (raw.discogsPending === true) record.discogsPending = true;
   record.isCoverRemoved = raw.isCoverRemoved === true;
   if (raw.discogsCover === '' || isDiscogsPicture(raw.discogsCover)) record.discogsCover = raw.discogsCover;
   const saw = raw.discogsSaw;

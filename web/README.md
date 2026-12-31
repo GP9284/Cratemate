@@ -102,13 +102,21 @@ Tap the corner button on a photo to see it full screen, swipe between the photos
 
 ## Discogs
 
-**Connect Discogs**, under the **⋯** button or on an empty library, takes a personal access token from [your Discogs developer settings](https://www.discogs.com/settings/developers). CrateMate only reads, and the token stays on the device: it isn't in backups.
+**Connect Discogs**, under the **⋯** button or on an empty library, takes a personal access token from [your Discogs developer settings](https://www.discogs.com/settings/developers). CrateMate reads your collection and can add to it. It never changes or removes anything that's there. The token stays on the device: it isn't in backups.
 
 **Import my collection** brings in the vinyl, with its grades, notes, rating, genres, the date it was added and its picture. A record already added by hand is matched rather than added twice, and keeps what was typed. A record's screen then shows what Discogs suggests or what copies are for sale at, and takes its songs from the same pressing. Prices aren't saved, as Discogs doesn't allow old ones to be shown.
 
 **Make crates from my folders**, shown if your collection on Discogs has folders of its own, puts each record in a crate named after its folder when you sync. A crate you already have by that name is used. A record only moves when its folder changes on Discogs, so crates you rearrange here stay as you leave them, and a crate you delete isn't made again unless you switch this off and on. Removing the imported records also removes the crates made for them, unless other records are in them.
 
 **Sync now** brings the library up to date afterwards: new records are added and changes made on Discogs are copied over. Anything typed or put right in CrateMate is left as it is, as are your pictures. Records that have left your collection are listed for you to keep or delete, and only when all of the collection arrived. A record deleted in CrateMate isn't brought back unless you ask. For records imported before syncing was added, the first sync only fills gaps.
+
+### Adding to your collection
+
+With Discogs connected, a record you add in CrateMate is added to your collection there too, in Uncategorized. If you picked it from Discogs' barcode results, it goes by itself, as soon as there's a connection. Otherwise the library says **Add “…” to Discogs**: tap it and pick your pressing from those Discogs has, or **Don't add this one**. A copy that's already in your collection there, and not matched to another record here, is linked instead of added again.
+
+For records added before, or with this switched off, there's **Add to my Discogs collection** on a record's screen, and after a sync, a list of the records only in CrateMate under **Connect Discogs**. **Add new records there too**, on the same screen, switches the automatic part off.
+
+Grades, ratings and notes aren't sent, and deleting a record in CrateMate doesn't remove it from Discogs.
 
 A record added by hand shows the same price and **View on Discogs**. It's matched by barcode, then catalogue number, then artist and title, and says which pressing it was matched to, as that may not be the one on the shelf. Without a connection to Discogs, **View on Discogs** searches the website instead.
 
@@ -154,8 +162,8 @@ There's nothing to install or build. In this folder, `npm start` serves the app 
 - `app/js/backup.js` and `settings.js`: the backup file, and the settings that go in it
 - `app/js/share-card.js` and `share-screen.js`: drawing a record's card, and choosing what goes on it
 - `app/js/year.js`, `year-card.js` and `year-screen.js`: what's in the year in review, drawing its cards, and showing them
-- `app/js/discogs.js`, `discogs-map.js` and `discogs-import.js`: asking Discogs, reading what it says, and importing and syncing
-- `app/js/discogs-screen.js` and `discogs-panel.js`: connecting an account, and a record's price
+- `app/js/discogs.js`, `discogs-map.js` and `discogs-import.js`: asking Discogs, reading what it says, and importing, syncing and adding
+- `app/js/discogs-screen.js`, `discogs-add-screen.js` and `discogs-panel.js`: connecting an account, choosing a pressing to add, and a record's price
 - `app/sw.js`: lets the app open offline. New files need adding to its list
 - `tests/`: tests for the parts that don't need a browser
 

@@ -47,7 +47,7 @@ function ratingStars(record, keep, changed) {
  * `source` is from `pullFrom`. `edit(record, options)`, `chooseVersion(record)`, `remove(record)`, `keep(record)`,
  * `history` and `shelves` are the library's, and `closed` tells it the screen has gone.
  */
-export async function openRecord(record, source, { edit, chooseVersion, remove, keep, history, shelves, closed }) {
+export async function openRecord(record, source, { edit, chooseVersion, remove, keep, history, shelves, addToDiscogs, closed }) {
   await source?.lift();
   const color = colorOf(record), urls = [];
   let isClosed = false, isLeaving = false, isMoving = false;
@@ -202,7 +202,7 @@ export async function openRecord(record, source, { edit, chooseVersion, remove, 
     crateBox.element,
     trackList(record, keep),
     details.length > 0 && h('dl', {}, details.map(([name, value]) => h('div', { class: ['Median value', 'Genre', 'Notes', 'Vinyl'].includes(name) && 'across' }, h('dt', {}, name), h('dd', {}, value)))),
-    discogsPanel(record),
+    discogsPanel(record, { add: addToDiscogs }),
     h('div', { class: 'row' },
       record.albumID && h('button', { class: 'outline pill', onclick: () => chooseVersion(record, () => dialog.close()) }, 'Change version'),
       h('button', { class: 'outline pill', onclick: async () => {
