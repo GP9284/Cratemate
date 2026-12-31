@@ -34,6 +34,8 @@ Otherwise, a record with no picture of its sleeve is given one from the Cover Ar
 
 The colours, the wooden crate, the lettered titles and the divider tabs that switch views all come from the app's icon. The tokens are at the top of `app/style.css`. Records with no picture get one of the icon's sleeve colours, and the header and crate stay the same in light and dark.
 
+In the crate view the sleeves stand in a box, seen from a little above. Drag down or flick to tip them forward one after another, and drag up to stand them back.
+
 ## Crates and filters
 
 Tap the **Library** title to choose what's shown: all your records or one of your crates, narrowed by genre, decade, format, rating or never played. These combine, work in all three views and with search, and are forgotten when the app closes.
