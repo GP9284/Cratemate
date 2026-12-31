@@ -1,7 +1,9 @@
 // Adds a record, or edits one that's already in the library.
+import { genreChips } from './genre-picker.js';
+import { lookUpGenres } from './lookup.js';
 import { pictureField, pictureList, vinylFields } from './picture-field.js';
 import { MOST_DISCS, cleanDiscs, sidesOf } from './plays.js';
-import { applyDraft, canSave, genresText, isYearValid, newRecord, vinylPhotos } from './records.js';
+import { applyDraft, canSave, genresText, isYearValid, newRecord, parseGenres, vinylPhotos } from './records.js';
 import { scanRecord } from './scan-flow.js';
 import { swipeBack } from './swipe.js';
 import { tracksText } from './tracks.js';
@@ -13,10 +15,10 @@ const FIELDS = [
   { name: 'artist', label: 'Artist', autocapitalize: 'words' },
   { name: 'title', label: 'Title', autocapitalize: 'words' },
   { name: 'year', label: 'Year', inputmode: 'numeric', maxlength: 4 },
+  { name: 'genres', label: 'Genre', autocapitalize: 'words', placeholder: 'Such as Rock, Jazz' },
   { name: 'label', label: 'Label', autocapitalize: 'words' },
   { name: 'catalogueNumber', label: 'Catalogue number', autocapitalize: 'characters', autocorrect: 'off', spellcheck: 'false' },
   { name: 'format', label: 'Format, such as LP or 7-inch' },
-  { name: 'genres', label: 'Genres, such as Rock, Jazz', autocapitalize: 'words' },
   { name: 'barcode', label: 'Barcode', inputmode: 'numeric' },
 ];
 const VINYL = { name: 'vinyl', label: 'What the vinyl looks like, such as red with black splatter' };
@@ -59,7 +61,7 @@ export function openEditor(existing, save, { details = {}, getCover, note, at, s
     [...new Set([...CURRENCIES, currency])].map((code) => h('option', { value: code }, code)));
   inputs.valueCurrency.value = currency;
   const draft = () => Object.fromEntries(Object.entries(inputs).map(([name, input]) => [name, input.value]));
-  const started = JSON.stringify(draft());
+  let started = JSON.stringify(draft());
 
   const problem = h('p', { class: 'problem', role: 'alert' });
   const yearProblem = h('p', { class: 'problem', id: 'year-problem' });
@@ -78,6 +80,43 @@ export function openEditor(existing, save, { details = {}, getCover, note, at, s
   const pictures = [cover, back, inside, vinyl];
   const scan = h('button', { class: 'wide outline', type: 'button', onclick: scanAll }, icon('camera'), 'Scan the whole record');
 
+  const hasGenre = (genre) => parseGenres(inputs.genres.value).some((each) => each.toLowerCase() === genre.toLowerCase());
+  const chips = genreChips(hasGenre, (genre) => {
+    const all = parseGenres(inputs.genres.value);
+    inputs.genres.value = genresText(hasGenre(genre) ? all.filter((each) => each.toLowerCase() !== genre.toLowerCase()) : [...all, genre]);
+    refresh();
+  });
+  const genreHint = h('p', { class: 'note', id: 'genres-note', role: 'status' });
+  inputs.genres.setAttribute('aria-describedby', 'genres-note');
+  /** What was looked up, and the artist and title it was looked up for. */
+  let found = null, asked = '', isLooking = false;
+  const looking = new AbortController();
+
+  /** Fills the genre in from MusicBrainz, if there's none and there's enough to go on. */
+  async function suggestGenres() {
+    const artist = inputs.artist.value.trim(), title = inputs.title.value.trim(), key = JSON.stringify([artist, title]);
+    if (!artist || !title || key === asked || inputs.genres.value.trim()) return;
+    asked = key;
+    isLooking = true;
+    refresh();
+    try {
+      // The album is only known while the names are still the ones it came with.
+      const albumID = artist === original.artist && title === original.title ? original.albumID : null;
+      const result = await lookUpGenres({ albumID, artist, title }, { signal: looking.signal });
+      if (result && !inputs.genres.value.trim()) {
+        found = result;
+        inputs.genres.value = genresText(result.genres);
+        // Filled in for the user, so it isn't a change of theirs to ask about.
+        started = JSON.stringify({ ...JSON.parse(started), genres: inputs.genres.value });
+      }
+    } catch {
+      // The user can pick one instead.
+    }
+    isLooking = false;
+    refresh();
+  }
+  for (const name of ['artist', 'title']) inputs[name].addEventListener('change', suggestGenres);
+
   /** Front, back, inside and vinyl, one after another, each filling its own place here. */
   async function scanAll() {
     const sides = sidesOf({ discs: inputs.discs.value });
@@ -95,7 +134,10 @@ export function openEditor(existing, save, { details = {}, getCover, note, at, s
     if (!dialog) return;
     // As many sides as there are discs for.
     vinyl.show(sidesOf({ discs: inputs.discs.value }));
-    saveButton.disabled = isSaving || pictures.some((p) => p.isBusy) || !canSave(draft());
+    const hasAny = parseGenres(inputs.genres.value).length > 0;
+    chips.draw();
+    genreHint.textContent = hasAny ? '' : isLooking ? 'Looking up the genre…' : 'Choose at least one genre to save.';
+    saveButton.disabled = isSaving || pictures.some((p) => p.isBusy) || !canSave(draft()) || !hasAny;
     yearProblem.textContent = isYearValid(inputs.year.value) ? '' : 'Enter the year as four digits, such as 1979.';
     valueProblem.textContent = Number.isNaN(parseAmount(inputs.value.value)) ? 'Enter the value as a number, such as 25 or 12.50.' : '';
     discogs.href = discogsSearch(draft());
@@ -109,6 +151,8 @@ export function openEditor(existing, save, { details = {}, getCover, note, at, s
     refresh();
     if (saveButton.disabled) return;
     const record = applyDraft(original, draft());
+    // The finer ones that came with the genres, unless the genres have been changed since.
+    if (found && !original.styles?.length && inputs.genres.value === genresText(found.genres)) record.styles = found.styles;
     if (cover.picture !== undefined) Object.assign(record, { coverID: cover.picture?.id ?? null, coverColor: cover.picture?.color ?? null });
     if (back.picture !== undefined) record.backID = back.picture?.id ?? null;
     record.insideIDs = inside.ids;
@@ -131,7 +175,7 @@ export function openEditor(existing, save, { details = {}, getCover, note, at, s
   }
 
   const field = ({ name, label }) => h('div', { class: 'field' }, h('label', { for: `field-${name}` }, label), inputs[name],
-    name === 'year' && yearProblem);
+    name === 'year' && yearProblem, name === 'genres' && [chips.element, genreHint]);
   const sleeveHeading = h('h3', {}, 'Back and inside'), vinylHeading = h('h3', {}, 'The vinyl');
   dialog = openDialog('screen editor', existing ? 'Edit record' : 'Add record', [
     h('header', { class: 'bar' },
@@ -155,13 +199,17 @@ export function openEditor(existing, save, { details = {}, getCover, note, at, s
         h('p', { class: 'note' }, 'The median is under Statistics on the record’s Discogs page.')),
       h('div', { class: 'row' }, discogs),
       field(NOTES),
-      h('p', {}, 'Only the artist and title are needed. You can add the rest later.')),
-  ], { canClose: canLeave, onClose: () => pictures.forEach((p) => p.stop()) });
+      h('p', {}, 'Only the artist, title and genre are needed. You can add the rest later.')),
+  ], { canClose: canLeave, onClose() {
+    looking.abort();
+    pictures.forEach((p) => p.stop());
+  } });
   swipeBack(dialog, () => {
     if (!canLeave()) return false;
     dialog.close();
   });
   refresh();
+  suggestGenres();
   if (getCover) cover.download(getCover);
   ({ sleeve: sleeveHeading, vinyl: vinylHeading })[at]?.scrollIntoView();
 }

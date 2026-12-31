@@ -6,8 +6,8 @@ import { h, openDialog } from './ui.js';
 const NOT_SAVED = 'The play couldn’t be saved. Try again.';
 const NOT_DELETED = 'The play couldn’t be deleted. Try again.';
 
-/** `history` is the library's: `of(record)`, `all()`, `record(id)`, `save(play)` and `remove(play)`. */
-export function playPanel(record, history) {
+/** `history` is the library's: `of(record)`, `all()`, `record(id)`, `save(play)` and `remove(play)`. `changed` follows each change. */
+export function playPanel(record, history, changed = () => {}) {
   /** The play noted since the record was opened. It may since have been deleted from the list. */
   let loggedID = null, isSaving = false;
   const find = () => history.of(record).find((play) => play.id === loggedID);
@@ -49,6 +49,7 @@ export function playPanel(record, history) {
   }
 
   function draw() {
+    changed();
     const plays = history.of(record), play = find();
     // Off once it's noted, so a second tap doesn't count twice.
     main.disabled = Boolean(play);

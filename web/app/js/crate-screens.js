@@ -1,10 +1,13 @@
 // Choosing what the library shows, and the screens for the user's crates.
 //
-// `shelves` is the library's: `all()` crates, `records()`, `add(name)`, `rename(crate, name)`,
-// `moveUp(crate)`, `remove(crate)` and `put(record, crate, wanted)`.
+// `shelves` is the library's: `all()` crates, `records()`, `totals()` of plays, `add(name, rule)`,
+// `change(crate, changes)`, `moveUp(crate)`, `remove(crate)` and `put(record, crate, wanted)`.
 import { byline, coverElement, loadCover, unloadCover } from './cover.js';
-import { isIn } from './crate-list.js';
-import { NO_FILTER, decadeName, filterChoices, filterWords, minimumName, RATINGS, searchRecords, sortRecords } from './records.js';
+import { isIn, recordsIn } from './crate-list.js';
+import { GENRES } from './genres.js';
+import {
+  NO_FILTER, RATINGS, cleanRule, decadeName, filterChoices, filterRecords, filterWords, formatKind, minimumName, searchRecords, sortRecords,
+} from './records.js';
 import { swipeBack } from './swipe.js';
 import { count, h, icon, openDialog } from './ui.js';
 
@@ -43,38 +46,102 @@ async function attempt(change) {
   }
 }
 
-/** A name from the user, or null if they think better of it. */
-export function askName(heading, { name = '', action = 'Add' } = {}) {
+const COMMON_FORMATS = ['LP', '12-inch', '10-inch', '7-inch'];
+const COMMON_DECADES = [1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020];
+
+/** A labelled list to pick one of `values` from, or none. */
+function choice(id, label, any, values, now, changed, words = String) {
+  const element = h('select', { id, onchange: () => changed(element.value) },
+    h('option', { value: '' }, any), values.map((value) => h('option', { value }, words(value))));
+  element.value = now || '';
+  return h('div', { class: 'field' }, h('label', { for: id }, label), element);
+}
+
+/** Everything there is, with what there could be, once each. */
+const together = (...lists) => [...new Map(lists.flat().filter((each) => each !== null).map((each) => [String(each).toLowerCase(), each])).values()];
+
+/**
+ * Asks what a crate is called and, unless it's only for filling by hand, what fills it by itself.
+ * Gives { name, rule }, or null if they think better of it. `rule` is null for a crate filled by hand.
+ */
+function askCrate(heading, { shelves, name = '', rule = null, action = 'Add', canFill = true }) {
   return new Promise((resolve) => {
-    let result = null;
+    let result = null, now = { ...NO_FILTER, ...rule };
+    const offered = filterChoices(shelves.records());
+    // Left empty, the name says what's in it.
+    const called = () => input.value.trim() || filterWords(now);
     const input = h('input', { id: 'crate-name', value: name, maxlength: 40, autocomplete: 'off', enterkeyhint: 'done' });
-    const save = h('button', { class: 'wide chosen-button', type: 'submit', disabled: !name.trim() }, action);
+    const save = h('button', { class: 'wide chosen-button', type: 'submit' }, action);
+    const matching = h('p', { class: 'note', role: 'status' });
+
+    function refresh() {
+      const made = cleanRule(now);
+      save.disabled = !called();
+      input.placeholder = filterWords(now);
+      if (!canFill) return;
+      never.setAttribute('aria-pressed', String(now.isNeverPlayed));
+      matching.textContent = made
+        ? `${count(filterRecords(shelves.records(), made, shelves.totals()).length, 'record')} now. Ones you add later join by themselves.`
+        : 'Leave these as they are to choose the records yourself.';
+    }
+    const set = (field) => (value) => {
+      const isNumber = field === 'decade' || field === 'rating';
+      now = { ...now, [field]: value === '' ? NO_FILTER[field] : isNumber ? Number(value) : value };
+      refresh();
+    };
+    const never = canFill && h('button', { class: 'outline pill never', type: 'button', onclick: () => {
+      now = { ...now, isNeverPlayed: !now.isNeverPlayed };
+      refresh();
+    } }, icon('check'), 'Never played');
+    const filling = canFill && h('fieldset', { class: 'filling' }, h('legend', {}, 'Fill it by itself with'),
+      h('div', { class: 'filters' },
+        choice('crate-genre', 'Genre', 'Any genre', together(GENRES, offered.genres, now.genre), now.genre, set('genre')),
+        choice('crate-decade', 'Decade', 'Any decade', together(COMMON_DECADES, offered.decades, now.decade).sort((a, b) => a - b),
+          now.decade, set('decade'), decadeName),
+        choice('crate-format', 'Format', 'Any format', together(offered.formats, COMMON_FORMATS.map(formatKind), now.format), now.format, set('format')),
+        choice('crate-rating', 'Rating', 'Any rating', [...RATINGS].reverse(), now.rating, set('rating'), minimumName)),
+      h('div', { class: 'row' }, never), matching);
+
     // At the top of the screen, clear of the keyboard.
     const dialog = openDialog('sheet naming', heading, h('form', {
       novalidate: true,
-      oninput: () => { save.disabled = !input.value.trim(); },
+      oninput: refresh,
       onsubmit: (event) => {
         event.preventDefault();
-        if (!input.value.trim()) return;
-        result = input.value.trim();
+        if (!called()) return;
+        result = { name: called().slice(0, 40), rule: cleanRule(now) };
         dialog.close();
       },
     },
-    h('div', { class: 'field' }, h('label', { for: 'crate-name' }, heading), input),
+    h('div', { class: 'field' }, h('label', { for: 'crate-name' }, canFill ? 'Name' : heading), input),
+    filling,
     h('div', { class: 'row' }, h('button', { class: 'wide outline', type: 'button', onclick: () => dialog.close() }, 'Cancel'), save)),
     { onClose: () => resolve(result) });
-    input.focus();
-    input.select();
+    refresh();
+    // Not when there are already choices to look over, which the keyboard would cover.
+    if (!canFill || !name && !rule) {
+      input.focus();
+      input.select();
+    }
   });
 }
 
-/** Asks for a name and makes the crate. Null if there's no new one. */
-async function addCrate(shelves) {
-  const name = await askName('New crate');
-  if (!name) return null;
+/** Asks about a new crate and makes it. Null if there's no new one. */
+async function addCrate(shelves, options = {}) {
+  const answer = await askCrate('New crate', { shelves, ...options });
+  if (!answer) return null;
   let crate = null;
-  await attempt(async () => { crate = await shelves.add(name); });
+  await attempt(async () => { crate = await shelves.add(answer.name, answer.rule); });
   return crate;
+}
+
+/** Changes the name of a crate and, for one that fills itself, what fills it. */
+export async function changeCrate(crate, shelves) {
+  const isSmart = Boolean(crate.rule);
+  const answer = await askCrate(isSmart ? 'Change crate' : 'Rename crate',
+    { shelves, name: crate.name, rule: crate.rule, action: isSmart ? 'Save' : 'Rename', canFill: isSmart });
+  if (!answer) return;
+  await attempt(() => shelves.change(crate, isSmart ? { name: answer.name, rule: answer.rule } : { name: answer.name }));
 }
 
 /**
@@ -93,6 +160,14 @@ export function openShow({ shelves, filter, hasPlays, apply, manage, choose }) {
       if (crate) change({ crate: crate.id });
     } }, icon('plus'), 'New crate'),
   ], (id) => now.crate === id);
+  const keep = h('button', { class: 'wide outline', onclick: async () => {
+    const { crate: _, ...rule } = now;
+    const crate = await addCrate(shelves, { rule, name: filterWords(now).slice(0, 40) });
+    if (!crate) return;
+    // The crate holds these now, so the choices that made it are let go.
+    for (const field of selects) field.querySelector('select').value = '';
+    change({ ...NO_FILTER, crate: crate.id });
+  } }, icon('plus'), 'Make a crate of these');
   const pick = h('button', { class: 'quiet', onclick: () => {
     dialog.close();
     choose(shelves.all().find((crate) => crate.id === now.crate));
@@ -126,7 +201,10 @@ export function openShow({ shelves, filter, hasPlays, apply, manage, choose }) {
     const found = apply(now);
     done.textContent = found ? `Show ${count(found, 'record')}` : 'Done';
     if (never) never.setAttribute('aria-pressed', String(now.isNeverPlayed));
-    pick.hidden = !now.crate;
+    const chosen = shelves.all().find((crate) => crate.id === now.crate);
+    pick.hidden = !chosen || Boolean(chosen.rule);
+    // Only of the whole library, as a crate that fills itself looks through all of it.
+    keep.hidden = Boolean(now.crate) || !filterWords(now);
     edit.hidden = !shelves.all().length;
     clear.hidden = !filterWords(now);
     chips.draw();
@@ -136,6 +214,7 @@ export function openShow({ shelves, filter, hasPlays, apply, manage, choose }) {
     h('h2', {}, 'Show'), chips.row, h('div', { class: 'row' }, pick, edit),
     selects.length > 0 && h('div', { class: 'filters' }, selects),
     h('div', { class: 'row' }, never, clear),
+    keep,
     // Within reach of a thumb.
     done,
   ].filter(Boolean));
@@ -150,23 +229,23 @@ export function openCrates({ shelves, changed }) {
   function draw() {
     const crates = shelves.all(), records = shelves.records();
     list.replaceChildren(...crates.map((crate, i) => h('li', {},
-      h('span', {}, h('strong', {}, crate.name), count(records.filter((record) => isIn(record, crate.id)).length, 'record')),
+      h('span', {}, h('strong', {}, crate.name), crate.rule && h('em', {}, `Fills itself: ${filterWords(crate.rule)}`),
+        count(recordsIn(records, crate, shelves.totals()).length, 'record')),
       i > 0 && h('button', { class: 'round', 'aria-label': `Move ${crate.name} up`, onclick: async () => {
         await attempt(() => shelves.moveUp(crate));
         draw();
       } }, icon('up')),
-      h('button', { class: 'quiet', 'aria-label': `Rename ${crate.name}`, onclick: async () => {
-        const name = await askName('Rename crate', { name: crate.name, action: 'Rename' });
-        if (name) await attempt(() => shelves.rename(crate, name));
+      h('button', { class: 'quiet', 'aria-label': `${crate.rule ? 'Change' : 'Rename'} ${crate.name}`, onclick: async () => {
+        await changeCrate(crate, shelves);
         draw();
-      } }, 'Rename'),
+      } }, crate.rule ? 'Change' : 'Rename'),
       h('button', { class: 'quiet danger', 'aria-label': `Delete ${crate.name}`, onclick: async () => {
         if (!confirm(`Delete “${crate.name}”? Its records stay in your library.`)) return;
         await attempt(() => shelves.remove(crate));
         draw();
       } }, 'Delete'))));
     if (!crates.length) {
-      list.replaceChildren(h('li', {}, 'Use crates to group records, such as favourites or a set for a party. A record can be in several.'));
+      list.replaceChildren(h('li', {}, 'Use crates to group records, such as favourites or all your jazz. A crate can fill itself, and a record can be in several.'));
     }
   }
 
@@ -223,19 +302,28 @@ export function openCrateRecords({ crate, shelves, changed }) {
   covers.forEach((record, cover) => watcher.observe(cover));
 }
 
-/** On a record's screen: the crates it's in, with a tap to change that. */
+const listed = new Intl.ListFormat('en', { type: 'conjunction' });
+
+/** On a record's screen: the crates it's in, with a tap to change that. Call `draw` when the record changes. */
 export function cratePanel(record, shelves) {
   const chips = crateButtons('Crates', shelves, (crates) => [
-    ...crates.map((crate) => h('button', { class: 'outline pill', 'data-crate': crate.id, onclick: async () => {
+    ...crates.filter((crate) => !crate.rule).map((crate) => h('button', { class: 'outline pill', 'data-crate': crate.id, onclick: async () => {
       await attempt(() => shelves.put(record, crate, !isIn(record, crate.id)));
-      chips.draw();
+      draw();
     } }, icon('check'), crate.name)),
     h('button', { class: 'outline pill', onclick: async () => {
-      const crate = await addCrate(shelves);
+      const crate = await addCrate(shelves, { canFill: false });
       if (crate) await attempt(() => shelves.put(record, crate, true));
-      chips.draw();
+      draw();
     } }, icon('plus'), 'New crate'),
   ], (id) => isIn(record, id));
-  chips.draw();
-  return h('div', { class: 'crates-panel' }, h('h3', {}, 'Crates'), chips.row);
+  const also = h('p');
+  function draw() {
+    chips.draw();
+    const names = shelves.all().filter((crate) => crate.rule && recordsIn([record], crate, shelves.totals()).length).map((crate) => crate.name);
+    also.hidden = !names.length;
+    also.textContent = `Also in ${listed.format(names)}, which ${names.length === 1 ? 'fills itself' : 'fill themselves'}.`;
+  }
+  draw();
+  return { element: h('div', { class: 'crates-panel' }, h('h3', {}, 'Crates'), chips.row, also), draw };
 }

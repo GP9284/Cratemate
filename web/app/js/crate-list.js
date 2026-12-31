@@ -1,4 +1,6 @@
-// The user's own crates: named groups of records. Each record keeps the IDs of the crates it's in.
+// The user's own crates: named groups of records. A crate either has records put in it by hand, and each
+// of those keeps the IDs of the crates it's in, or it has a `rule` and fills itself with the records that match.
+import { cleanRule, filterRecords } from './records.js';
 
 /** A crate read from a file. Null if it isn't one. */
 export function cleanCrate(raw) {
@@ -9,14 +11,17 @@ export function cleanCrate(raw) {
   if (typeof link?.user === 'string' && Number.isInteger(link.folder) && typeof link.name === 'string') {
     crate.discogs = { user: link.user, folder: link.folder, name: link.name, made: link.made === true };
   }
+  const rule = cleanRule(raw.rule);
+  if (rule) crate.rule = rule;
   return crate;
 }
 
 export const inOrder = (crates) => [...crates].sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
 
 /** It goes at the end of the list. */
-export const newCrate = (name, crates) => ({
+export const newCrate = (name, crates, rule = null) => ({
   id: crypto.randomUUID(), name: name.trim(), order: Math.max(-1, ...crates.map((crate) => crate.order)) + 1,
+  ...(rule && { rule }),
 });
 
 /** Every crate, numbered again, with one of them a place higher. */
@@ -27,6 +32,10 @@ export function movedUp(crates, id) {
 }
 
 export const isIn = (record, crateID) => Boolean(record.crateIDs?.includes(crateID));
+
+/** The records in a crate. `totals` says which have been played, for a rule that asks. */
+export const recordsIn = (records, crate, totals) => (crate.rule
+  ? filterRecords(records, crate.rule, totals) : records.filter((record) => isIn(record, crate.id)));
 
 /** A record as it is once a crate is deleted. One that followed a Discogs folder into it can follow it back. */
 export function outOfCrate(record, crate) {

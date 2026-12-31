@@ -17,7 +17,7 @@ import { conditionText, formatAmount } from './value.js';
 import { discBackground, pictureSearch } from './vinyl.js';
 
 /** The user's own rating. Tapping a star rates the record, and tapping it again takes the rating away. */
-function ratingStars(record, keep) {
+function ratingStars(record, keep, changed) {
   const words = h('span', { role: 'status' });
   const stars = RATINGS.map((star) => h('button', { class: 'star', 'aria-label': ratingName(star), onclick: async () => {
     const before = record.rating ?? null;
@@ -32,6 +32,7 @@ function ratingStars(record, keep) {
     }
   } }, icon('star')));
   function draw() {
+    changed();
     stars.forEach((button, i) => {
       button.classList.toggle('filled', i < record.rating);
       button.setAttribute('aria-pressed', String(RATINGS[i] === record.rating));
@@ -186,14 +187,15 @@ export async function openRecord(record, source, { edit, chooseVersion, remove, 
     ['Barcode', record.barcode], ['Pressed in', record.country],
     ['Genre', [...(record.genres ?? []), ...(record.styles ?? [])].join(', ')], ['Notes', record.notes],
   ].filter(([, value]) => value);
+  const crateBox = cratePanel(record, shelves);
   const scroller = h('div', { class: 'scroller' }, album, sides.buttons, turner,
     h('div', { class: 'row vinyl-buttons' }, vinylButton, addPicture,
       h('a', { class: 'outline pill', href: pictureSearch(record), target: '_blank', rel: 'noopener noreferrer' }, 'Search images'),
       h('button', { class: 'outline pill', onclick: () => openShare(record) }, 'Share')),
     h('h2', {}, record.title), h('p', { class: 'byline' }, byline(record)),
-    ratingStars(record, keep),
-    playPanel(record, history),
-    cratePanel(record, shelves),
+    ratingStars(record, keep, crateBox.draw),
+    playPanel(record, history, crateBox.draw),
+    crateBox.element,
     trackList(record, keep),
     details.length > 0 && h('dl', {}, details.map(([name, value]) => h('div', { class: ['Median value', 'Genre', 'Notes', 'Vinyl'].includes(name) && 'across' }, h('dt', {}, name), h('dd', {}, value)))),
     discogsPanel(record),

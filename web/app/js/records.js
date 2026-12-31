@@ -55,6 +55,18 @@ export const minimumName = (rating) => (rating === 5 ? ratingName(5) : `${rating
 /** What narrows the library, apart from searching. Records with no rating are never as good as one star. */
 export const NO_FILTER = Object.freeze({ crate: null, genre: null, decade: null, format: null, rating: 0, isNeverPlayed: false });
 
+/** The choices a crate can fill itself by, which are the filter's apart from the crate. Null if none is made. */
+export function cleanRule(raw) {
+  const rule = {
+    genre: typeof raw?.genre === 'string' && raw.genre ? raw.genre : null,
+    decade: Number.isInteger(raw?.decade) ? raw.decade : null,
+    format: typeof raw?.format === 'string' && raw.format ? raw.format : null,
+    rating: RATINGS.includes(raw?.rating) ? raw.rating : 0,
+    isNeverPlayed: raw?.isNeverPlayed === true,
+  };
+  return filterWords(rule) ? rule : null;
+}
+
 export const decadeOf = (year) => year - year % 10;
 export const decadeName = (decade) => `${decade}s`;
 /** A double album on "2 × LP" is still on LP. */
