@@ -12,7 +12,9 @@ Open CrateMate from the Home Screen before adding records. Safari and the Home S
 
 ## Where records are kept
 
-Only on the device, in the browser's own database. Your library is never uploaded. Deleting the app from the Home Screen can delete the records, so save a backup from the **⋯** menu now and then. Restoring one also copies records to another device.
+Only on the device, in the browser's own database. Your library is never uploaded. Deleting the app from the Home Screen can delete the records, so save a backup from the **⋯** menu now and then, to iCloud Drive for instance. Restoring one also copies records to another device.
+
+A backup holds your records, photos, crates, plays and settings: the view, the sort order, the currency, whether values are hidden and your Discogs folder choices. The Discogs token is left out, as anyone with the file could use it, so connect again after restoring on a new device. Apple doesn't say that the iPhone's own iCloud Backup keeps a web app's data, so don't count on it.
 
 ## Looking records up
 
@@ -38,13 +40,13 @@ In the crate view the sleeves stand in a box, seen from a little above. Drag dow
 
 ## Crates and filters
 
-Tap the **Library** title to choose what's shown: all your records or one of your crates, narrowed by genre, decade, format, rating or never played. These combine, work in all three views and with search, and are forgotten when the app closes.
+Tap the **Library** title to choose what's shown: all your records or one of your crates, narrowed by artist, genre, decade, format, rating or never played. These combine, work in all three views and with search, and are forgotten when the app closes.
 
 Swipe sideways in the library to turn to the next crate and back: all your records come first, then your crates in their order, and each keeps your place. In Cover flow, where sideways moves through the covers, swipe across the top of the screen.
 
 A crate is a group you name, such as favourites or a set for a party, and a record can be in several. Make one there, then tick records into it with **Choose records**, or from the **Crates** buttons on a record's screen. **Edit crates** renames, reorders and deletes them; deleting a crate keeps its records. Backups include crates.
 
-A crate can also fill itself. Give **New crate** a genre, decade, format, rating or **Never played**, or choose those under **Show** and tap **Make a crate of these**. It holds every record that matches, including ones added or rated later, and **Edit crates** changes what goes in. A record's screen names the self-filling crates it's in.
+A crate can also fill itself. Name a new crate after an artist in your library and it holds all their records, including ones made with others, such as "Nick Cave & The Bad Seeds" in a Nick Cave crate. Capitals, accents and a leading "The" don't matter. Or give **New crate** an artist, genre, decade, format, rating or **Never played**, or choose those under **Show** and tap **Make a crate of these**. It holds every record that matches, including ones added or rated later, and **Edit crates** changes what goes in. A record's screen names the self-filling crates it's in.
 
 ## Genres
 
@@ -142,6 +144,7 @@ There's nothing to install or build. In this folder, `npm start` serves the app 
 - `app/js/plays.js` and `app/js/play-log.js`: the rules for plays, and the screens for noting them
 - `app/js/tracks.js` and `app/js/track-list.js`: the songs on each side, and showing them
 - `app/js/swipe.js`: swiping right to go back, and sideways to the next crate
+- `app/js/backup.js` and `settings.js`: the backup file, and the settings that go in it
 - `app/js/share-card.js` and `share-screen.js`: drawing a record's card, and choosing what goes on it
 - `app/js/year.js`, `year-card.js` and `year-screen.js`: what's in the year in review, drawing its cards, and showing them
 - `app/js/discogs.js`, `discogs-map.js` and `discogs-import.js`: asking Discogs, reading what it says, and importing and syncing

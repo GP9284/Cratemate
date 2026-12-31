@@ -1,7 +1,7 @@
 // The library screen, and what ties the others together.
 import { artworkFor } from './artwork.js';
 import { fill, isDue, lacksCover, lacksGenre } from './backfill.js';
-import { BackupError, makeBackup, readBackup } from './backup.js';
+import { BackupError, makeBackup, readBackup, settingsLine } from './backup.js';
 import { coverFlowView } from './cover-flow.js';
 import { crateBeside, crateIDsWith, inOrder, isIn, movedUp, newCrate, outOfCrate, recordsIn } from './crate-list.js';
 import { changeCrate, openCrateRecords, openCrates, openShow } from './crate-screens.js';
@@ -19,6 +19,7 @@ import { playTotals } from './plays.js';
 import { openRecord } from './record-view.js';
 import { NO_FILTER, SORTS, filterChoices, filterRecords, filterWords, searchRecords, sortRecords } from './records.js';
 import { addSamples } from './samples.js';
+import { applySettings, readSettings } from './settings.js';
 import {
   allCrates, allPlays, allRecords, deleteCrate, deletePlay, deleteRecords, loadPhoto, loadRecord, loadThumb, saveCrates, savePlay, saveRecord, setCover, setDiscogsCover, setGenres, setInCrate,
 } from './store.js';
@@ -41,8 +42,14 @@ const remembered = (key, choices, usual) => {
   return Object.hasOwn(choices, value) ? value : usual;
 };
 let records = [], plays = [], crates = [], view = null, frontID = null;
-let sort = remembered('sort', SORTS, 'color'), mode = remembered('mode', MODES, 'crate');
-let columns = Number(remembered('wallColumns', { 2: 1, 3: 1, 4: 1 }, '3'));
+let sort, mode, columns;
+/** How the library was last looked at, which restoring a backup can change. */
+function readChoices() {
+  sort = remembered('sort', SORTS, 'color');
+  mode = remembered('mode', MODES, 'crate');
+  columns = Number(remembered('wallColumns', { 2: 1, 3: 1, 4: 1 }, '3'));
+}
+readChoices();
 /** What's being searched for, or null when the search field is closed. */
 let search = null;
 /** Which records show, as `filterRecords` takes it. Never remembered, so none seem to be lost. */
@@ -94,6 +101,7 @@ function show() {
 function stillThere(chosen) {
   const offered = filterChoices(records), next = { ...chosen };
   if (!crates.some((crate) => crate.id === next.crate)) next.crate = null;
+  if (!offered.artists.includes(next.artist)) next.artist = null;
   if (!offered.genres.includes(next.genre)) next.genre = null;
   if (!offered.decades.includes(next.decade)) next.decade = null;
   if (!offered.formats.includes(next.format)) next.format = null;
@@ -372,7 +380,7 @@ function showRecords() {
         main.querySelector('.search').focus();
       } }, 'Clear search'));
   } else if (chosen?.rule && !words) {
-    nothing(h('h2', {}, 'Nothing fits this crate yet'), h('p', {}, `Records that are ${filterWords(chosen.rule)} are added by themselves.`),
+    nothing(h('h2', {}, 'Nothing fits this crate yet'), h('p', {}, `Records that match ${filterWords(chosen.rule)} are added by themselves.`),
       h('button', { class: 'wide chosen-button', onclick: async () => {
         await changeCrate(chosen, shelves);
         show();
@@ -635,30 +643,40 @@ function openMenu() {
     }
   }
   async function saveFile() {
-    if (isApple && navigator.canShare?.({ files: [file] })) {
+    // The settings go in now, as they can be changed while this is open.
+    const whole = new File([file, settingsLine(readSettings())], file.name, { type: file.type });
+    if (isApple && navigator.canShare?.({ files: [whole] })) {
       try {
-        await navigator.share({ files: [file] });
+        await navigator.share({ files: [whole] });
       } catch (error) {
         if (error.name !== 'AbortError') status.textContent = 'The backup couldn’t be saved. Try again.';
       }
       return;
     }
-    const url = URL.createObjectURL(file);
-    h('a', { href: url, download: file.name }).click();
+    const url = URL.createObjectURL(whole);
+    h('a', { href: url, download: whole.name }).click();
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
   }
   async function restore(event) {
     const [chosen] = event.target.files;
     event.target.value = '';
-    if (!chosen || !confirm('Restore this backup? Records in it replace the same ones here. Your other records stay.')) return;
+    if (!chosen || !confirm('Restore this backup? Its records and settings replace the same ones here. Your other records stay.')) return;
     status.textContent = 'Restoring…';
     try {
-      const { restored, missing } = await readBackup(chosen, saveRecord, savePlay, (crate) => saveCrates([crate]));
-      status.textContent = `${count(restored, 'record')} restored.`
+      let hasSettings = false;
+      const { restored, missing } = await readBackup(chosen, saveRecord, savePlay, (crate) => saveCrates([crate]), (settings) => {
+        applySettings(settings);
+        hasSettings = true;
+      });
+      status.textContent = `${count(restored, 'record')} restored${hasSettings ? ', with your settings' : ''}.`
         + (missing ? ` ${count(missing, 'record')} couldn’t be read from the file.` : '');
     } catch (error) {
       status.textContent = error instanceof BackupError ? error.message : 'The backup couldn’t be restored. Some records may be missing.';
     }
+    readChoices();
+    currency.value = chosenCurrency();
+    hide.setAttribute('aria-pressed', String(areValuesHidden()));
+    sorting.value = sort;
     await reload();
   }
 
@@ -683,7 +701,7 @@ function openMenu() {
     h('div', { class: 'field' }, h('div', { class: 'row' }, hide),
       h('p', { class: 'note', id: 'hide-note' }, 'Leaves out what records are worth, here and on the cards you share. Nothing is deleted.')),
     records.length > 0 && h('div', { class: 'field' }, h('label', { for: 'sort' }, 'Sort by'), sorting),
-    h('p', {}, 'Your records are only kept on this device. Save a backup now and then, somewhere like iCloud Drive.'),
+    h('p', {}, 'Your records and settings are kept on this device. Save a backup now and then, somewhere like iCloud Drive. It leaves out your Discogs token.'),
     backup,
     h('label', { class: 'wide outline file-button' }, 'Restore a backup',
       h('input', { type: 'file', accept: '.json,application/json', class: 'file', onchange: restore })),

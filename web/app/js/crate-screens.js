@@ -6,7 +6,7 @@ import { byline, coverElement, loadCover, unloadCover } from './cover.js';
 import { isIn, recordsIn } from './crate-list.js';
 import { GENRES } from './genres.js';
 import {
-  NO_FILTER, RATINGS, cleanRule, decadeName, filterChoices, filterRecords, filterWords, formatKind, minimumName, searchRecords, sortRecords,
+  NO_FILTER, RATINGS, artistNamed, cleanRule, decadeName, filterChoices, filterRecords, filterWords, formatKind, isBy, minimumName, searchRecords, sortRecords,
 } from './records.js';
 import { swipeBack } from './swipe.js';
 import { count, h, icon, openDialog } from './ui.js';
@@ -61,10 +61,11 @@ function choice(id, label, any, values, now, changed, words = String) {
 const together = (...lists) => [...new Map(lists.flat().filter((each) => each !== null).map((each) => [String(each).toLowerCase(), each])).values()];
 
 /**
- * Asks what a crate is called and, unless it's only for filling by hand, what fills it by itself.
+ * Asks what a crate is called and, if `canFill`, what fills it by itself. A new one named after an artist fills
+ * with theirs. Made from a `record`'s screen, only that record's artist does, as the record goes in it.
  * Gives { name, rule }, or null if they think better of it. `rule` is null for a crate filled by hand.
  */
-function askCrate(heading, { shelves, name = '', rule = null, action = 'Add', canFill = true }) {
+function askCrate(heading, { shelves, name = '', rule = null, action = 'Add', canFill = true, record = null }) {
   return new Promise((resolve) => {
     let result = null, now = { ...NO_FILTER, ...rule };
     const offered = filterChoices(shelves.records());
@@ -72,17 +73,28 @@ function askCrate(heading, { shelves, name = '', rule = null, action = 'Add', ca
     const called = () => input.value.trim() || filterWords(now);
     const input = h('input', { id: 'crate-name', value: name, maxlength: 40, autocomplete: 'off', enterkeyhint: 'done' });
     const save = h('button', { class: 'wide chosen-button', type: 'submit' }, action);
+    // A new crate named after an artist in the library is taken to be of theirs, until the artist is chosen here.
+    let isArtistChosen = action !== 'Add' || rule !== null;
+    input.addEventListener('input', () => {
+      if (isArtistChosen) return;
+      const artist = artistNamed(shelves.records(), input.value);
+      now = { ...now, artist: artist && (!record || isBy(record, artist)) ? artist : null };
+      if (!canFill) return;
+      const list = byArtist.querySelector('select');
+      // One who's only on records with others isn't in the list yet.
+      if (now.artist && ![...list.options].some((option) => option.value === now.artist)) list.append(h('option', {}, now.artist));
+      list.value = now.artist ?? '';
+    });
     const matching = h('p', { class: 'note', role: 'status' });
 
     function refresh() {
       const made = cleanRule(now);
       save.disabled = !called();
       input.placeholder = filterWords(now);
-      if (!canFill) return;
-      never.setAttribute('aria-pressed', String(now.isNeverPlayed));
+      if (canFill) never.setAttribute('aria-pressed', String(now.isNeverPlayed));
       matching.textContent = made
         ? `${count(filterRecords(shelves.records(), made, shelves.totals()).length, 'record')} now. Ones you add later join by themselves.`
-        : 'Leave these as they are to choose the records yourself.';
+        : canFill ? 'Leave these as they are to choose the records yourself.' : '';
     }
     const set = (field) => (value) => {
       const isNumber = field === 'decade' || field === 'rating';
@@ -93,8 +105,12 @@ function askCrate(heading, { shelves, name = '', rule = null, action = 'Add', ca
       now = { ...now, isNeverPlayed: !now.isNeverPlayed };
       refresh();
     } }, icon('check'), 'Never played');
+    const byArtist = canFill && choice('crate-artist', 'Artist', 'Any artist', together(offered.artists, now.artist), now.artist, (value) => {
+      isArtistChosen = true;
+      set('artist')(value);
+    });
     const filling = canFill && h('fieldset', { class: 'filling' }, h('legend', {}, 'Fill it by itself with'),
-      h('div', { class: 'filters' },
+      h('div', { class: 'filters' }, byArtist,
         choice('crate-genre', 'Genre', 'Any genre', together(GENRES, offered.genres, now.genre), now.genre, set('genre')),
         choice('crate-decade', 'Decade', 'Any decade', together(COMMON_DECADES, offered.decades, now.decade).sort((a, b) => a - b),
           now.decade, set('decade'), decadeName),
@@ -114,7 +130,7 @@ function askCrate(heading, { shelves, name = '', rule = null, action = 'Add', ca
       },
     },
     h('div', { class: 'field' }, h('label', { for: 'crate-name' }, canFill ? 'Name' : heading), input),
-    filling,
+    filling || matching,
     h('div', { class: 'row' }, h('button', { class: 'wide outline', type: 'button', onclick: () => dialog.close() }, 'Cancel'), save)),
     { onClose: () => resolve(result) });
     refresh();
@@ -184,6 +200,7 @@ export function openShow({ shelves, filter, hasPlays, apply, manage, choose }) {
     return h('div', { class: 'field' }, h('label', { for: `show-${name}` }, label), element);
   };
   const selects = [
+    select('artist', 'Artist', 'Any artist', offered.artists),
     select('genre', 'Genre', 'Any genre', offered.genres),
     select('decade', 'Decade', 'Any decade', offered.decades, decadeName),
     select('format', 'Format', 'Any format', offered.formats),
@@ -312,8 +329,8 @@ export function cratePanel(record, shelves) {
       draw();
     } }, icon('check'), crate.name)),
     h('button', { class: 'outline pill', onclick: async () => {
-      const crate = await addCrate(shelves, { canFill: false });
-      if (crate) await attempt(() => shelves.put(record, crate, true));
+      const crate = await addCrate(shelves, { canFill: false, record });
+      if (crate && !crate.rule) await attempt(() => shelves.put(record, crate, true));
       draw();
     } }, icon('plus'), 'New crate'),
   ], (id) => isIn(record, id));
