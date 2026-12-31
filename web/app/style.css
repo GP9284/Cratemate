@@ -210,11 +210,11 @@ dialog::backdrop { background: rgb(0 0 0 / 45%); }
 .sheet > h2:first-child, .sheet-head:first-child h2, .editor .bar h2, .finder .bar h2 { color: var(--cream); text-shadow: var(--sticker); word-spacing: 4px; }
 .sheet > .sheet-head:first-child .text-button { color: var(--navy); }
 .sheet > :first-child :focus-visible { outline-color: var(--navy); }
-.screen:is(.editor, .finder, .crates, .choosing, .share) { padding-top: 0; }
-.screen:is(.editor, .finder, .crates, .choosing, .share) > header.bar { padding-top: calc(env(safe-area-inset-top) + 10px); background: var(--sun); border-bottom: 5px solid var(--navy); color: var(--navy); }
-.screen:is(.editor, .finder, .crates, .choosing, .share) > header.bar :focus-visible { outline-color: var(--navy); }
-.screen:is(.editor, .finder, .crates, .choosing, .share) > header.bar .outline { background: var(--cream); color: var(--navy); border-color: var(--navy); }
-.screen:is(.editor, .finder, .crates, .choosing, .share) > .scroller { padding-top: 16px; }
+.screen:is(.editor, .finder, .crates, .choosing, .share, .slots) { padding-top: 0; }
+.screen:is(.editor, .finder, .crates, .choosing, .share, .slots) > header.bar { padding-top: calc(env(safe-area-inset-top) + 10px); background: var(--sun); border-bottom: 5px solid var(--navy); color: var(--navy); }
+.screen:is(.editor, .finder, .crates, .choosing, .share, .slots) > header.bar :focus-visible { outline-color: var(--navy); }
+.screen:is(.editor, .finder, .crates, .choosing, .share, .slots) > header.bar .outline { background: var(--cream); color: var(--navy); border-color: var(--navy); }
+.screen:is(.editor, .finder, .crates, .choosing, .share, .slots) > .scroller { padding-top: 16px; }
 
 /* Record */
 /* The cover travels from the library, so only what's around it fades in. */
@@ -548,3 +548,48 @@ a.pill { color: inherit; text-decoration: none; }
 .artwork img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 6px; border: 2px solid var(--ink); background: var(--control); }
 .artwork span { font-size: 0.875rem; line-height: 1.3; }
 .artwork .credit { grid-column: 1 / -1; font-size: 0.875rem; text-align: center; }
+
+/* What to play? A wooden slot machine, in the crate's colours. */
+.masthead .round.play { background: var(--navy); color: var(--sunshine); }
+.play svg { stroke-width: 2.2; }
+.slots > .scroller { overflow-x: hidden; }
+.machine { display: flex; align-items: center; gap: 4px; margin-top: 4px; }
+.cabinet { flex: 1; min-width: 0; padding: 0 10px 12px; border: 4px solid var(--wood-line); border-radius: 30px 30px 18px 18px; background: linear-gradient(180deg, var(--wood-light), var(--wood)); box-shadow: 0 8px 0 rgb(0 0 0 / 20%); }
+.marquee { margin: 10px 0 12px; padding: 8px 6px 10px; border: 3px solid var(--cream); border-radius: 20px; background: var(--navy); text-align: center; }
+.marquee h2 { color: var(--cream); font-size: 32px; }
+.lamps { display: flex; justify-content: center; gap: 9px; margin-top: 6px; }
+.lamps i { width: 9px; height: 9px; border-radius: 50%; background: var(--sunshine); box-shadow: 0 0 6px var(--sunshine); }
+.spinning .lamps i { animation: lamp 0.4s steps(1) infinite; }
+.spinning .lamps i:nth-child(even) { animation-delay: -0.2s; }
+.won .lamps i { animation: lamp 0.35s steps(1) 6; }
+@keyframes lamp { 50% { opacity: 0.2; box-shadow: none; } }
+.reels { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 6px; border-radius: 14px; background: var(--navy); cursor: pointer; }
+/* Arrows marking the line to read along. */
+.reels::before, .reels::after { content: ''; position: absolute; top: 50%; z-index: 1; border-block: 11px solid transparent; translate: 0 -50%; }
+.reels::before { left: -5px; border-left: 15px solid var(--coral); }
+.reels::after { right: -5px; border-right: 15px solid var(--coral); }
+.reel { container-type: inline-size; position: relative; aspect-ratio: 1 / 1.6; overflow: hidden; border-radius: 8px; background: var(--cream); }
+/* Shaded top and bottom, like a drum. */
+.reel::after { content: ''; position: absolute; inset: 0; background: linear-gradient(rgb(20 30 45 / 70%), transparent 24%, transparent 76%, rgb(20 30 45 / 70%)); }
+.strip { display: flex; flex-direction: column; translate: 0 calc((0.3 - var(--at, 1)) * 100cqw); }
+.strip .cover { position: relative; flex: none; width: 100cqw; height: 100cqw; }
+.reel-name { position: absolute; inset: auto 4px 4px; z-index: 1; overflow: hidden; color: #fff; font: 800 14px/1.1 var(--title); text-align: center; text-shadow: 0 1px 3px #000; white-space: nowrap; text-overflow: ellipsis; }
+.lever { position: relative; flex: none; width: 40px; height: 170px; touch-action: none; }
+.lever::before { content: ''; position: absolute; bottom: 14px; left: 0; width: 34px; height: 34px; border-radius: 4px 14px 14px 4px; background: var(--wood-line); }
+.lever .rod { position: absolute; bottom: 30px; left: 13px; width: 10px; height: calc(110px - var(--pull, 0px)); border: 2px solid var(--navy); border-radius: 5px; background: linear-gradient(90deg, #8a96a3, #eef2f5, #8a96a3); }
+.lever .knob { position: absolute; bottom: calc(124px - var(--pull, 0px)); left: 1px; width: 34px; height: 34px; border: 3px solid var(--navy); border-radius: 50%; background: var(--coral); box-shadow: inset -5px -5px 0 rgb(0 0 0 / 22%), inset 5px 5px 0 rgb(255 255 255 / 25%); }
+.lever:not(.held) :is(.rod, .knob) { transition: height 0.22s, bottom 0.22s; }
+.winner { min-height: 66px; text-align: center; font-weight: 700; }
+.winner strong { display: block; font: 800 32px/1.1 var(--title); overflow-wrap: anywhere; }
+.winner span { display: block; }
+.slots .from { flex: none; align-self: center; display: flex; align-items: center; justify-content: center; gap: 4px; width: auto; max-width: 100%; }
+.slots .from svg { width: 20px; }
+.slots > footer.bar { justify-content: center; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+.slots > footer .wide { max-width: 275px; }
+.pull-button { background: var(--coral); color: #fbf4e2; box-shadow: 0 5px 0 rgb(0 0 0 / 28%); font-size: 21px; }
+.pull-button.again { background: none; color: inherit; border: 2px solid currentColor; box-shadow: none; }
+@media (prefers-reduced-motion: reduce) {
+  .spinning .lamps i, .won .lamps i { animation: none; }
+  .lever :is(.rod, .knob) { transition: none !important; }
+}
+

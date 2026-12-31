@@ -20,6 +20,7 @@ import { openRecord } from './record-view.js';
 import { NO_FILTER, SORTS, filterChoices, filterRecords, filterWords, searchRecords, sortRecords } from './records.js';
 import { addSamples } from './samples.js';
 import { applySettings, readSettings } from './settings.js';
+import { openSlots } from './slot-screen.js';
 import {
   allCrates, allPlays, allRecords, deleteCrate, deletePlay, deleteRecords, loadPhoto, loadRecord, saveCrates, savePlay, saveRecord, setCover, setDiscogsCover, setGenres, setInCrate,
 } from './store.js';
@@ -62,7 +63,7 @@ let crateChanges = 0;
 const isOnHomeScreen = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const isApple = /iPhone|iPad/.test(navigator.userAgent) || (navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1);
 
-const roundButton = (label, name, onclick) => h('button', { class: 'round', 'aria-label': label, onclick }, icon(name));
+const roundButton = (label, name, onclick, kind) => h('button', { class: kind ? `round ${kind}` : 'round', 'aria-label': label, onclick }, icon(name));
 /** Which record was in front of each crate that's been swiped away from. */
 const places = new Map();
 const pill = (name, isChosen, onclick) => h('button', { class: 'choice', 'aria-pressed': String(isChosen), onclick }, name);
@@ -300,6 +301,7 @@ const titleBar = (crate, here) => h('header', { class: 'top' },
         h('span', {}, crate?.name ?? 'Library'), icon('down'))
       : 'Library'),
     records.length > 0 && h('p', {}, count(here.length, 'record'), crateDots())),
+  records.length > 1 && roundButton('What to play?', 'slots', playSomething, 'play'),
   records.length > 0 && roundButton('Search', 'search', () => {
     search = '';
     show();
@@ -353,8 +355,7 @@ function showRecords() {
   }
   const totals = playTotals(plays);
   const chosen = crates.find((each) => each.id === filter.crate);
-  const inCrate = chosen ? recordsIn(records, chosen, totals) : records;
-  const shown = sortRecords(searchRecords(filterRecords(inCrate, { ...filter, crate: null }, totals), search ?? ''), sort, totals);
+  const shown = sortRecords(searchRecords(chosenRecords(), search ?? ''), sort, totals);
   found = shown.length;
   const words = filterWords(filter);
   const showAll = () => choose({ ...NO_FILTER, crate: filter.crate });
@@ -394,6 +395,38 @@ function showRecords() {
       h('button', { class: 'wide chosen-button', onclick: showAll }, 'Show all'));
   }
 }
+
+/** The records in the crate that's showing, as narrowed by what's been chosen. */
+function chosenRecords() {
+  const totals = playTotals(plays), crate = crates.find((each) => each.id === filter.crate);
+  return filterRecords(crate ? recordsIn(records, crate, totals) : records, { ...filter, crate: null }, totals);
+}
+
+/** Picks a record from those, for when it's hard to. */
+const playSomething = () => openSlots({
+  pool: chosenRecords,
+  words() {
+    const number = chosenRecords().length, words = filterWords(filter);
+    const crate = crates.find((each) => each.id === filter.crate);
+    if (crate) return `From ${crate.name}, ${count(number, 'record')}${words ? `: ${words}` : ''}`;
+    return words ? `From ${count(number, 'record')}: ${words}` : `From all ${count(number, 'record')}`;
+  },
+  change: (changed) => openShow({
+    shelves, filter, hasPlays: plays.length > 0,
+    apply(next) {
+      const number = choose(next);
+      changed();
+      return number;
+    },
+    manage: () => openCrates({ shelves, changed: () => { show(); changed(); } }),
+    choose: (crate) => openCrateRecords({ crate, shelves, changed: () => { show(); changed(); } }),
+  }),
+  open(record, source) {
+    const now = records.find((each) => each.id === record.id);
+    if (now) pullOut(now, source);
+    return Boolean(now);
+  },
+});
 
 /** Shows what's been chosen, from the start. Returns how many records that is. */
 function choose(next) {
