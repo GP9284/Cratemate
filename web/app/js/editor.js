@@ -8,7 +8,7 @@ import { scanRecord } from './scan-flow.js';
 import { swipeBack } from './swipe.js';
 import { tracksText } from './tracks.js';
 import { h, icon, openDialog } from './ui.js';
-import { CURRENCIES, GRADES, chosenCurrency, discogsSearch, parseAmount } from './value.js';
+import { CURRENCIES, GRADES, areValuesHidden, chosenCurrency, discogsSearch, parseAmount } from './value.js';
 import { pictureSearch } from './vinyl.js';
 
 const FIELDS = [
@@ -177,6 +177,8 @@ export function openEditor(existing, save, { details = {}, getCover, note, at, s
   const field = ({ name, label }) => h('div', { class: 'field' }, h('label', { for: `field-${name}` }, label), inputs[name],
     name === 'year' && yearProblem, name === 'genres' && [chips.element, genreHint]);
   const sleeveHeading = h('h3', {}, 'Back and inside'), vinylHeading = h('h3', {}, 'The vinyl');
+  // Left off the screen when hidden. What's already there is saved again as it was.
+  const isValueHidden = areValuesHidden();
   dialog = openDialog('screen editor', existing ? 'Edit record' : 'Add record', [
     h('header', { class: 'bar' },
       h('button', { class: 'text-button', type: 'button', onclick: () => { if (canLeave()) dialog.close(); } }, 'Cancel'),
@@ -192,12 +194,14 @@ export function openEditor(existing, save, { details = {}, getCover, note, at, s
       h('h3', {}, 'Tracks'),
       h('div', { class: 'field' }, h('label', { for: 'field-tracks' }, 'Songs, one to a line'), inputs.tracks,
         h('p', { class: 'note', id: 'tracks-note' }, 'Such as A1. Dreams, where the letter is the side.')),
-      h('h3', {}, 'Condition and value'),
+      h('h3', {}, isValueHidden ? 'Condition' : 'Condition and value'),
       field({ name: 'vinylCondition', label: 'Vinyl condition' }), field({ name: 'sleeveCondition', label: 'Sleeve condition' }),
-      h('div', { class: 'field' }, h('label', { for: 'field-value' }, 'Median value'),
-        h('div', { class: 'money' }, inputs.value, inputs.valueCurrency), valueProblem,
-        h('p', { class: 'note' }, 'The median is under Statistics on the record’s Discogs page.')),
-      h('div', { class: 'row' }, discogs),
+      !isValueHidden && [
+        h('div', { class: 'field' }, h('label', { for: 'field-value' }, 'Median value'),
+          h('div', { class: 'money' }, inputs.value, inputs.valueCurrency), valueProblem,
+          h('p', { class: 'note' }, 'The median is under Statistics on the record’s Discogs page.')),
+        h('div', { class: 'row' }, discogs),
+      ],
       field(NOTES),
       h('p', {}, 'Only the artist, title and genre are needed. You can add the rest later.')),
   ], { canClose: canLeave, onClose() {

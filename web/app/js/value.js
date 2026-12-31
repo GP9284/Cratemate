@@ -31,6 +31,10 @@ export function chosenCurrency() {
 
 export const chooseCurrency = (code) => localStorage.setItem('currency', code);
 
+/** For when others can see the screen. Values are only left out of sight, and nothing is deleted. */
+export const areValuesHidden = () => localStorage.getItem('hideValues') === 'yes';
+export const hideValues = (isHidden) => (isHidden ? localStorage.setItem('hideValues', 'yes') : localStorage.removeItem('hideValues'));
+
 /** Such as "GBP, British Pound". */
 export const currencyName = (code) => `${code}, ${new Intl.DisplayNames(undefined, { type: 'currency' }).of(code)}`;
 

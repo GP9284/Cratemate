@@ -5,6 +5,7 @@ import { loadPhoto } from './store.js';
 import { swipeBack } from './swipe.js';
 import { h, icon, openDialog, sendPicture } from './ui.js';
 import { drawShareCard, shareChoices, shareContent, shareText } from './share-card.js';
+import { areValuesHidden } from './value.js';
 import { loadFonts } from './year-card.js';
 
 export function openShare(record) {
@@ -29,7 +30,7 @@ export function openShare(record) {
     }));
     which.append(...buttons);
   }
-  const choices = shareChoices(record);
+  const choices = shareChoices(record).filter(([name]) => name !== 'value' || !areValuesHidden());
 
   const dialog = openDialog('screen share', 'Share record', [
     h('header', { class: 'bar' }, h('button', { class: 'outline pill', onclick: () => dialog.close() }, icon('back'), 'Back to record')),

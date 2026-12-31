@@ -477,7 +477,9 @@ a.pill { color: inherit; text-decoration: none; }
 .show [data-crate='']:nth-child(n) { --own: var(--sunshine); }
 .show .pill[data-crate][aria-pressed=true] { background: var(--own); color: #fbf4e2; border-color: var(--ink); box-shadow: none; }
 .show .pill[data-crate=''][aria-pressed=true] { color: var(--navy); }
-.never[aria-pressed=false] svg, .crates-panel [aria-pressed=false] svg { display: none; }
+.never[aria-pressed=false] svg, .toggle[aria-pressed=false] svg, .crates-panel [aria-pressed=false] svg { display: none; }
+.toggle[aria-pressed=true] { background: var(--chosen); color: var(--chosen-ink); border-color: var(--chosen); }
+.on-discogs p:empty { display: none; }
 /* At the top of the screen, clear of the keyboard. */
 .genre-chips { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 4px; }
 .genre-chips .pill { min-height: 40px; padding: 0 14px; font-size: 15px; }

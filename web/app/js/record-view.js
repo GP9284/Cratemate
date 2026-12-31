@@ -13,7 +13,7 @@ import { loadPhoto } from './store.js';
 import { swipeBack } from './swipe.js';
 import { trackList } from './track-list.js';
 import { h, icon, openDialog } from './ui.js';
-import { conditionText, formatAmount } from './value.js';
+import { areValuesHidden, conditionText, formatAmount } from './value.js';
 import { discBackground, pictureSearch } from './vinyl.js';
 
 /** The user's own rating. Tapping a star rates the record, and tapping it again takes the rating away. */
@@ -178,7 +178,7 @@ export async function openRecord(record, source, { edit, chooseVersion, remove, 
 
   const checked = record.valueDate
     && new Date(record.valueDate).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
-  const worth = Number.isFinite(record.value)
+  const worth = !areValuesHidden() && Number.isFinite(record.value)
     && [formatAmount(record.value, record.valueCurrency), checked && `as of ${checked}`].filter(Boolean).join(', ');
 
   const details = [

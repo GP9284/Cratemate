@@ -102,6 +102,8 @@ Each record can have a grade for its vinyl and sleeve, and a median value. The v
 
 The total for the collection shows under **Library**, with how many records have no value. Different currencies are added up apart.
 
+**Hide values**, under the **⋯** button, leaves out the total, each record's value and Discogs prices, including on the cards you share. Nothing is deleted, and backups still have them.
+
 ## Run it on a computer
 
 There's nothing to install or build. In this folder, `npm start` serves the app at http://localhost:8000, and `npm test` runs the tests. They need Python 3 and Node 22.
