@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { makeBackup, readBackup } from '../app/js/backup.js';
-import { cleanCrate, crateIDsWith, inOrder, isIn, movedUp, newCrate, recordsIn } from '../app/js/crate-list.js';
+import { cleanCrate, crateBeside, crateIDsWith, inOrder, isIn, movedUp, newCrate, recordsIn } from '../app/js/crate-list.js';
 import { newRecord } from '../app/js/records.js';
 
 const names = (crates) => inOrder(crates).map((crate) => crate.name);
@@ -79,3 +79,13 @@ test('a rule is kept in a backup, and only the parts that make sense', async () 
   assert.equal('rule' in cleanCrate({ id: 'a', name: 'A', rule: { genre: 7, decade: 'seventies', rating: 9 } }), false);
   assert.equal('rule' in newCrate('By hand', [], null), false);
 });
+
+test('swiping goes from all the records through the crates in their order, and stops at the ends', () => {
+  const crates = [{ id: 'b', name: 'Party', order: 1 }, { id: 'a', name: 'Favourites', order: 0 }];
+  assert.equal(crateBeside(crates, null, 1), 'a');
+  assert.equal(crateBeside(crates, 'a', 1), 'b');
+  assert.equal(crateBeside(crates, 'a', -1), null);
+  assert.equal(crateBeside(crates, 'b', 1), undefined);
+  assert.equal(crateBeside(crates, null, -1), undefined);
+});
+

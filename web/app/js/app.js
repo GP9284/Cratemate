@@ -3,7 +3,7 @@ import { artworkFor } from './artwork.js';
 import { fill, isDue, lacksCover, lacksGenre } from './backfill.js';
 import { BackupError, makeBackup, readBackup } from './backup.js';
 import { coverFlowView } from './cover-flow.js';
-import { crateIDsWith, inOrder, isIn, movedUp, newCrate, outOfCrate, recordsIn } from './crate-list.js';
+import { crateBeside, crateIDsWith, inOrder, isIn, movedUp, newCrate, outOfCrate, recordsIn } from './crate-list.js';
 import { changeCrate, openCrateRecords, openCrates, openShow } from './crate-screens.js';
 import { crateView } from './crate.js';
 import { importState, watchImport } from './discogs-import.js';
@@ -22,6 +22,7 @@ import { addSamples } from './samples.js';
 import {
   allCrates, allPlays, allRecords, deleteCrate, deletePlay, deleteRecords, loadPhoto, loadRecord, loadThumb, saveCrates, savePlay, saveRecord, setCover, setDiscogsCover, setGenres, setInCrate,
 } from './store.js';
+import { swipeAcross } from './swipe.js';
 import { count, h, icon, openDialog } from './ui.js';
 import { CURRENCIES, areValuesHidden, chooseCurrency, chosenCurrency, currencyName, hideValues, totalText } from './value.js';
 import { openVersions } from './versions.js';
@@ -55,6 +56,8 @@ const isOnHomeScreen = matchMedia('(display-mode: standalone)').matches || navig
 const isApple = /iPhone|iPad/.test(navigator.userAgent) || (navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1);
 
 const roundButton = (label, name, onclick) => h('button', { class: 'round', 'aria-label': label, onclick }, icon(name));
+/** Which record was in front of each crate that's been swiped away from. */
+const places = new Map();
 const pill = (name, isChosen, onclick) => h('button', { class: 'choice', 'aria-pressed': String(isChosen), onclick }, name);
 
 function show() {
@@ -288,7 +291,7 @@ const titleBar = (crate, here) => h('header', { class: 'top' },
       ? h('button', { class: crate?.name.length > 10 ? 'shelf long' : 'shelf', 'aria-haspopup': 'dialog', onclick: showChoices },
         h('span', {}, crate?.name ?? 'Library'), icon('down'))
       : 'Library'),
-    records.length > 0 && h('p', {}, count(here.length, 'record'))),
+    records.length > 0 && h('p', {}, count(here.length, 'record'), crateDots())),
   records.length > 0 && roundButton('Search', 'search', () => {
     search = '';
     show();
@@ -390,6 +393,31 @@ function choose(next) {
   filter = next;
   show();
   return found;
+}
+
+// Swiping sideways goes through all the records and then each crate.
+swipeAcross(main, {
+  // Not under the covers in Cover flow, where a sideways drag is for moving through them.
+  from: '.masthead, .results:not(:has(.flow-title))',
+  panel: () => main.querySelector('.results'),
+  isOn: () => search === null && crates.length > 0 && records.length > 0,
+  has: (by) => crateBeside(crates, filter.crate, by) !== undefined,
+  go(by) {
+    const crate = crateBeside(crates, filter.crate, by);
+    places.set(filter.crate, frontID);
+    filter = { ...filter, crate };
+    // Each is found as it was left.
+    frontID = places.get(crate) ?? null;
+    show();
+  },
+});
+
+/** Where the showing crate comes among them, as dots. A count, if there are too many for that. */
+function crateDots() {
+  if (!crates.length) return null;
+  const ids = [null, ...crates.map((crate) => crate.id)], at = ids.indexOf(filter.crate);
+  return h('span', { class: 'crate-dots', 'aria-hidden': 'true' },
+    ids.length > 10 ? `${at + 1} of ${ids.length}` : ids.map((_, i) => h('i', { class: i === at && 'on' })));
 }
 
 const showChoices = () => openShow({

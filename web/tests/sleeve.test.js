@@ -1,20 +1,34 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { WHOLE, contains, flatten, isUsable, middleSquare } from '../app/js/corners.js';
+import { WHOLE, flatten, inset, isUsable, middleSquare } from '../app/js/corners.js';
 import { findSleeve } from '../app/js/find-sleeve.js';
 
 const width = 320, height = 240;
 
+/** Like `contains`, for a shape with any number of corners, given clockwise. */
+const covers = (corners, point) => corners.every((from, i) => {
+  const to = corners[(i + 1) % corners.length];
+  return (to.x - from.x) * (point.y - from.y) - (to.y - from.y) * (point.x - from.x) >= 0;
+});
+
 /** Draws shapes on a floor, with the grain a camera adds. Later shapes go on top. */
-function photo(floor, shapes, grain = 6) {
+function photo(floor, shapes, grain = 6, { isSoft = false } = {}) {
   let seed = 1;
   const random = () => (seed = seed * 16807 % 2147483647) / 2147483647 - 0.5;
   const data = new Uint8ClampedArray(width * height * 4);
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
-      const point = { x: (x + 0.5) / width, y: (y + 0.5) / height };
-      const color = shapes.findLast((shape) => contains(shape.corners, point))?.color ?? floor;
-      const [r, g, b] = typeof color === 'function' ? color(x, y) : color;
+      // A camera softens edges: each pixel is then a mix of four points inside it.
+      let r = 0, g = 0, b = 0;
+      const spots = isSoft ? [[0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]] : [[0.5, 0.5]];
+      for (const [dx, dy] of spots) {
+        const point = { x: (x + dx) / width, y: (y + dy) / height };
+        const color = shapes.findLast((shape) => covers(shape.corners, point))?.color ?? floor;
+        const [red, green, blue] = typeof color === 'function' ? color(x, y) : color;
+        r += red / spots.length;
+        g += green / spots.length;
+        b += blue / spots.length;
+      }
       data.set([r + random() * grain, g + random() * grain, b + random() * grain, 255], (y * width + x) * 4);
     }
   }
@@ -103,3 +117,36 @@ test('crossed or squashed corners are refused', () => {
   assert.ok(!isUsable(quad([0.8, 0.1], [0.2, 0.1], [0.8, 0.9], [0.2, 0.9])));
   assert.ok(!isUsable(quad([0.1, 0.1], [0.9, 0.1], [0.3, 0.3], [0.1, 0.9])));
 });
+
+test('finds a sleeve whose corners are worn round', () => {
+  // Each corner is cut across, a little way along both of its sides.
+  const worn = (corners, by) => corners.flatMap((corner, i) => [corners[(i + 3) % 4], corners[(i + 1) % 4]]
+    .map((next) => ({ x: corner.x + (next.x - corner.x) * by, y: corner.y + (next.y - corner.y) * by })));
+  for (const corners of [straight, tilted, leaning]) {
+    for (const by of [0.04, 0.08]) assertFinds(corners, photo([190, 170, 140], [{ corners: worn(corners, by), color: [40, 60, 120] }], 6, { isSoft: true }));
+  }
+});
+
+test('finds a sleeve with glare on it', () => {
+  const corners = tilted, shine = (x, y) => {
+    const lit = Math.max(0, 1 - Math.hypot(x - 130, y - 90) / 50) * 0.9;
+    return [40, 60, 120].map((c) => c + (255 - c) * lit);
+  };
+  assertFinds(corners, photo([190, 170, 140], [{ corners, color: shine }]));
+});
+
+test('cutting a hair inside a found outline leaves none of the floor round the edge', () => {
+  const floor = [200, 180, 150], color = [40, 60, 120];
+  for (const corners of [straight, tilted, leaning]) {
+    const image = photo(floor, [{ corners, color }], 0);
+    const flat = flatten(image, inset(findSleeve(image), 0.008), 200);
+    const side = flat.width;
+    for (let i = 0; i < side; i++) {
+      for (const [x, y] of [[i, 0], [i, side - 1], [0, i], [side - 1, i]]) {
+        const [r, , b] = flat.data.slice((y * side + x) * 4);
+        assert.ok(b > r, `floor at ${x}, ${y}`);
+      }
+    }
+  }
+});
+

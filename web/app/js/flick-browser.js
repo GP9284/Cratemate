@@ -15,6 +15,7 @@ export function flickBrowser({ records, startID, perRecord, open, moved, visible
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const items = new Map();
   const along = (event) => (perRecord === DOWN ? event.clientY : event.clientX);
+  const aside = (event) => (perRecord === DOWN ? event.clientX : event.clientY);
   let position = Math.max(0, records.findIndex((r) => r.id === startID));
   let index = -1, frame = 0, size = { width: 0, height: 0 }, drag = null;
   const stage = h('div', { class: 'stage', role: 'button', tabindex: 0 });
@@ -77,15 +78,26 @@ export function flickBrowser({ records, startID, perRecord, open, moved, visible
     // The keyboard covers half of the records.
     document.activeElement?.blur();
     const start = along(event);
-    drag = { start, from: position, isMoving: false, target: event.target, trail: [{ along: start, at: event.timeStamp }] };
+    drag = { start, aside: aside(event), from: position, isMoving: false, target: event.target, trail: [{ along: start, at: event.timeStamp }] };
     cancelAnimationFrame(frame);
     stage.setPointerCapture(event.pointerId);
   });
   stage.addEventListener('pointermove', (event) => {
     if (!drag || !event.isPrimary) return;
     const pixels = along(event) - drag.start;
-    if (Math.abs(pixels) > 7) drag.isMoving = true;
-    if (!drag.isMoving) return;
+    if (!drag.isMoving) {
+      const across = Math.abs(aside(event) - drag.aside);
+      // A drag the other way is neither a flick nor a tap. It's left for whatever else reads it.
+      if (across > 7 && across > Math.abs(pixels)) {
+        drag = null;
+        glide(Math.round(position));
+        return;
+      }
+      if (Math.abs(pixels) <= 7) return;
+      drag.isMoving = true;
+    }
+    // So that nothing further out takes it for a swipe as well.
+    event.stopPropagation();
     drag.trail = [...drag.trail.filter((p) => event.timeStamp - p.at < 80), { along: along(event), at: event.timeStamp }];
     skim(dragged(drag.from, pixels, records.length, perRecord));
   });

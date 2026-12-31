@@ -18,6 +18,15 @@ export function cleanCrate(raw) {
 
 export const inOrder = (crates) => [...crates].sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
 
+/**
+ * The crate a step along from `id`, `by` 1 or -1: all the records (null) come first, then each crate in order.
+ * Undefined past either end.
+ */
+export function crateBeside(crates, id, by) {
+  const ids = [null, ...inOrder(crates).map((crate) => crate.id)];
+  return ids[ids.indexOf(id ?? null) + by];
+}
+
 /** It goes at the end of the list. */
 export const newCrate = (name, crates, rule = null) => ({
   id: crypto.randomUUID(), name: name.trim(), order: Math.max(-1, ...crates.map((crate) => crate.order)) + 1,

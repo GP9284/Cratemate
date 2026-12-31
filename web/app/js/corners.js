@@ -10,6 +10,12 @@ export function middleSquare(fraction, width, height) {
   return [{ x, y }, { x: 1 - x, y }, { x: 1 - x, y: 1 - y }, { x, y: 1 - y }];
 }
 
+/** Each corner drawn `by` of the way to the middle, so a cut there leaves none of what's round the outside. */
+export function inset(corners, by) {
+  const middle = { x: corners.reduce((sum, c) => sum + c.x, 0) / 4, y: corners.reduce((sum, c) => sum + c.y, 0) / 4 };
+  return corners.map(({ x, y }) => ({ x: x + (middle.x - x) * by, y: y + (middle.y - y) * by }));
+}
+
 /** The square around a circle. `x` and `r` are fractions of the width, and `y` of the height. */
 export function around({ x, y, r }, width, height) {
   const down = r * width / height;

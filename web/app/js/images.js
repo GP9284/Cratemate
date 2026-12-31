@@ -1,5 +1,5 @@
 // Reading, shrinking and saving photos.
-import { WHOLE, around, flatten, middleSquare } from './corners.js';
+import { WHOLE, around, flatten, inset, middleSquare } from './corners.js';
 import { findDisc } from './find-disc.js';
 import { findSleeve } from './find-sleeve.js';
 import { mainColor } from './records.js';
@@ -49,8 +49,11 @@ export function grab(video, { x, y, width, height }) {
   return canvas;
 }
 
-/** The sleeve's corners, or null if its edges can't be made out. */
-export const findCorners = (photo) => findSleeve(pixels(draw(photo, photo.width, photo.height, FINDING_PIXELS)));
+/** The sleeve's corners, a hair inside its edges, or null if they can't be made out. */
+export function findCorners(photo) {
+  const found = findSleeve(pixels(draw(photo, photo.width, photo.height, FINDING_PIXELS)));
+  return found && inset(found, 0.008);
+}
 
 /** Where the sleeve is. When its edges can't be made out, a guess for the user to put right. */
 export function guessCorners(photo) {

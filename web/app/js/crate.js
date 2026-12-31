@@ -1,15 +1,31 @@
-// Sleeves stacked front to back in a wooden crate, flicked through with a thumb.
+// Sleeves standing in a wooden crate, seen from a little above and flipped through with a thumb.
 import { coverElement, loadCover } from './cover.js';
 import { flickBrowser } from './flick-browser.js';
-import { DOWN } from './flick.js';
+import { CRATE_DEPTH, CRATE_PILE, DOWN, cratePose } from './flick.js';
 import { pullFrom } from './pull-out.js';
 import { h, icon } from './ui.js';
 
-/** How many sleeves show behind the front one. */
-const DEPTH = 5;
+/**
+ * The inside of the box the sleeves stand in: its back, and sides that fall away towards the front.
+ * `width` and `height` are the space it's drawn in, `side` a sleeve's, and `hinge` where the front one rests.
+ */
+function boxDrawing(width, height, side, hinge) {
+  const middle = width / 2;
+  // Where the inside of a side starts at the back, and at the front, where it has spread a little.
+  const back = Math.max(0, middle - side / 2 - 6), front = Math.max(0, middle - side / 2 - 50);
+  const backTop = hinge - side * 0.64, frontTop = height - side * 0.2;
+  const edge = Math.max(0, front - 24);
+  const wall = `<path class="inner" d="M${front} ${frontTop}L${back} ${backTop}V${height}H${front}Z"/>`
+    + `<path class="edge" d="M${edge} ${frontTop}H${front}V${height}H${edge}Z"/>`
+    + `<path class="rim" d="M${edge} ${frontTop}H${front}L${back} ${backTop}"/>`;
+  return `<svg viewBox="0 0 ${width} ${height}">`
+    + `<path class="back" d="M${back} ${backTop}H${width - back}V${height}H${back}Z"/><path class="rim" d="M${back} ${backTop}H${width - back}"/>`
+    + `${wall}<g transform="matrix(-1 0 0 1 ${width} 0)">${wall}</g></svg>`;
+}
 
 export function crateView({ records, startID, open, moved }) {
-  let index = 0;
+  let index = 0, drawn = '';
+  const box = h('div', { class: 'crate-box', 'aria-hidden': 'true' });
   const previous = h('button', { class: 'round wood-button', 'aria-label': 'Previous record', onclick: () => browser.glide(index - 1) }, icon('up'));
   const next = h('button', { class: 'round wood-button', 'aria-label': 'Next record', onclick: () => browser.glide(index + 1) }, icon('down'));
 
@@ -19,26 +35,33 @@ export function crateView({ records, startID, open, moved }) {
   const browser = flickBrowser({
     records, startID, perRecord: DOWN, moved,
     open: (record, item) => open(record, pullFrom(item.firstChild, { lifts: true, crate: front })),
-    visible: (position) => [Math.floor(position), Math.floor(position) + DEPTH + 2],
+    visible: (position) => [Math.floor(position) - CRATE_PILE, Math.floor(position) + CRATE_DEPTH + 2],
     make(i) {
       const cover = coverElement(records[i]);
       loadCover(cover, records[i]);
       return h('div', { class: 'item sleeve' }, cover);
     },
-    arrange({ width, height: visibleHeight }, isCalm) {
-      // The sleeves stand a little way down in the crate.
-      const side = Math.max(0, Math.min(width * 0.8, visibleHeight * 0.74));
-      const height = visibleHeight + side * 0.1;
-      const step = Math.max(0, Math.min(52, (height - side - 12) / DEPTH));
+    arrange({ width, height: visibleHeight }) {
+      // The sleeves stand a little way down in the crate, with room above for the ones behind.
+      const side = Math.max(0, Math.min(width * 0.78, visibleHeight * 0.72));
+      const hinge = visibleHeight + side * 0.06;
+      const step = Math.max(0, Math.min(44, (hinge - side - 14) / CRATE_DEPTH));
+      // Only redrawn when the space changes, not as the sleeves move.
+      if (drawn !== `${width} ${visibleHeight}`) {
+        drawn = `${width} ${visibleHeight}`;
+        box.innerHTML = boxDrawing(width, visibleHeight, side, hinge);
+      }
       return ({ style, firstChild: cover }, i, distance) => {
-        // 0 is the front, 1 is the one behind it, and below 0 is falling forward.
-        const behind = Math.max(distance, 0), fallen = Math.max(-distance, 0);
+        const { lean, rise, drop, scale, shade, opacity } = cratePose(distance);
         cover.style.width = cover.style.height = `${side}px`;
         style.left = `${(width - side) / 2}px`;
-        style.transform = `translateY(${height - side + fallen * side * 1.1 - behind * step}px) perspective(1100px)`
-          + ` rotateX(${isCalm ? 0 : -fallen * 55}deg) scale(${1 - behind * 0.045})`;
-        // The furthest one fades in, so it doesn't pop up from nowhere.
-        style.opacity = Math.min(1, Math.max(0, (DEPTH + 1 - distance) * 2));
+        // Further back, the tops stay a step apart however small they get.
+        const bottom = hinge - side * (1 - scale) - rise * step + drop * side;
+        // Read from the right: hinged on its bottom edge, set down, and seen from the top of the space, so one
+        // tipping forward comes towards you and down. The distance to the eye goes with the size of a sleeve.
+        style.transform = `perspective(${side * 5.5}px) translateY(${bottom}px) rotateX(${lean}deg) scale(${scale}) translateY(${-side}px)`;
+        style.setProperty('--shade', shade);
+        style.opacity = opacity;
         style.zIndex = records.length - i;
       };
     },
@@ -49,5 +72,6 @@ export function crateView({ records, startID, open, moved }) {
     },
   });
 
+  browser.stage.prepend(box);
   return { stop: browser.stop, element: h('div', { class: 'browser' }, browser.stage, front) };
 }
