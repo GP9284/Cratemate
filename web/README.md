@@ -86,7 +86,7 @@ Each side can have its own photo, cut to the circle of the disc: A and B, and mo
 
 ## Back and inside
 
-**Front**, **Back** and **Inside**, under the sleeve on a record's screen, turn it over. A side with no photo offers to add one, which can also be done under **Back and inside** in **Edit**. The front and back are cropped square. Inside can be a gatefold, inner sleeves, inserts or the labels, so it takes as many photos as you like, in your order, and each keeps its shape until you crop it.
+**Front**, **Back** and **Inside**, under the sleeve on a record's screen, turn it over. A side with no photo offers to add one, which can also be done under **Back and inside** in **Edit**. The front and back are cropped square. Inside can be a gatefold, liner notes, inner sleeves, inserts or the labels, so it takes as many photos as you like, in your order. Each is cropped and straightened to its own shape when all its edges are in the photo and it's on a plain surface. Otherwise, as on a patterned rug or in a close-up of some print, the whole photo is kept, and **Crop or straighten** crops it by hand. A picture printed on a page with little else round it can be taken for the page itself, so check the preview.
 
 Tap the corner button on a photo to see it full screen, swipe between the photos, and pinch or tap twice to read the small print. Backups include them all.
 

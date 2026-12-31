@@ -34,7 +34,7 @@ export const scanSteps = (sides) => [
   { key: 'back', kind: 'back', name: 'Back', title: 'Back of the sleeve', hint: 'Turn it over, and fit the sleeve in the square.' },
   {
     key: 'inside', kind: 'inside', name: 'Inside', title: 'Inside', many: true,
-    hint: 'A gatefold, inner sleeve, insert or label. Take as many as you like.',
+    hint: 'A gatefold, liner notes, insert or label, on a plain surface. Take as many as you like.',
   },
   ...sides.map((side) => ({
     key: side, kind: 'disc', name: `Side ${side}`, title: `Side ${side} of the vinyl`,

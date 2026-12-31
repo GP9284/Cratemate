@@ -205,7 +205,7 @@ export function openEditor(existing, save, { details = {}, getCover, note, at, s
       cover.element, h('div', { class: 'row' }, artwork),
       FIELDS.flatMap((each) => [field(each), each.name === 'format' && field({ name: 'discs', label: 'Number of discs' })]),
       sleeveHeading, back.element,
-      h('p', { class: 'note' }, 'Inside can be a gatefold, inner sleeves, inserts or the labels.'), inside.element,
+      h('p', { class: 'note' }, 'Inside can be a gatefold, liner notes, inner sleeves, inserts or the labels. Lay it on a plain surface and it’s cropped for you.'), inside.element,
       vinylHeading, vinyl.element, h('div', { class: 'row' }, images), field(VINYL),
       h('h3', {}, 'Tracks'),
       h('div', { class: 'field' }, h('label', { for: 'field-tracks' }, 'Songs, one to a line'), inputs.tracks,

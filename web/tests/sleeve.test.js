@@ -150,3 +150,31 @@ test('cutting a hair inside a found outline leaves none of the floor round the e
   }
 });
 
+// A gatefold, inserts and liner notes aren't square.
+const gatefold = quad([0.06, 0.25], [0.94, 0.25], [0.94, 0.75], [0.06, 0.75]);
+const insert = quad([0.32, 0.06], [0.72, 0.09], [0.68, 0.94], [0.28, 0.91]);
+const lines = (x, y) => (y % 14 < 3 && x % 17 < 13 ? [40, 40, 40] : [236, 232, 220]);
+
+for (const [name, corners] of Object.entries({ gatefold, insert })) {
+  test(`finds the whole of a ${name}, whatever its shape`, () => {
+    const image = photo([110, 80, 55], [{ corners, color: [236, 232, 220] }]);
+    const found = findSleeve(image, { anyShape: true });
+    assert.ok(found, 'nothing found');
+    found.forEach((c, i) => assert.ok(Math.hypot(c.x - corners[i].x, c.y - corners[i].y) < 0.012, JSON.stringify(found)));
+  });
+}
+
+test('leaves a close-up of liner notes alone, though there is a picture printed on them', () => {
+  // No edges of the page in sight: the print runs out of the photo.
+  const picture = quad([0.25, 0.12], [0.75, 0.12], [0.75, 0.72], [0.25, 0.72]);
+  const image = photo(lines, [{ corners: picture, color: [40, 90, 120] }]);
+  assert.ok(findSleeve(image), 'the picture is a clear enough rectangle');
+  assert.equal(findSleeve(image, { anyShape: true }), null);
+});
+
+test('leaves a close-up alone, though there is a box drawn on the page', () => {
+  const box = quad([0.12, 0.1], [0.88, 0.1], [0.88, 0.9], [0.12, 0.9]);
+  const image = photo([236, 232, 220], [{ corners: box, color: [30, 30, 30] }, { corners: inside(box, 0.02), color: [236, 232, 220] }]);
+  assert.equal(findSleeve(image, { anyShape: true }), null);
+});
+

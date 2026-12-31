@@ -2,7 +2,7 @@
 import { startCamera, stopCamera } from './camera.js';
 import { WHOLE } from './corners.js';
 import { GUIDE, firstMissing, framing, isNearCircle, isNearSquare, scanSteps } from './framing.js';
-import { findCorners, grab, guessDisc, imageURL, readPhoto } from './images.js';
+import { findCorners, findSheet, grab, guessDisc, imageURL, readPhoto } from './images.js';
 import { KINDS } from './picture-field.js';
 import { swipeBack } from './swipe.js';
 import { count, h, icon, openDialog } from './ui.js';
@@ -18,8 +18,8 @@ const SIZE = { width: 3840, height: 2160 };
 
 /** The outline to cut a shot from the camera by. The guide is trusted over edges found well away from it. */
 async function shapeOf(kind, photo, { square, circle }) {
-  // Inside can be any shape, so it's kept as it was taken.
-  if (kind === 'inside') return WHOLE;
+  // Inside can be any shape, and there's no guide to fit it to.
+  if (kind === 'inside') return await findSheet(photo) ?? WHOLE;
   if (kind === 'disc') {
     const { shape, isGuess } = await guessDisc(photo);
     return !isGuess && isNearCircle(shape, circle) ? shape : circle;

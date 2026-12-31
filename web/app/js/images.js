@@ -67,6 +67,18 @@ export async function guessCorners(photo) {
   return { corners: middleSquare(0.85, width, height), isGuess: true };
 }
 
+/** The corners of a gatefold, an insert or a page of liner notes, or null if it can't be told apart from what's around it. */
+export async function findSheet(photo) {
+  const small = pixels(draw(photo, photo.width, photo.height, FINDING_PIXELS));
+  const found = await inBackground('findSleeve', small, { anyShape: true });
+  return found && inset(found, 0.008);
+}
+
+/** Where the sheet is. All of the photo when that can't be told, which is no worse than not looking. */
+export async function guessSheet(photo) {
+  return { shape: await findSheet(photo) ?? WHOLE, isGuess: false };
+}
+
 /** Cuts out the sleeve, ready to save. */
 export async function makeCover(photo, corners) {
   return coverFrom(await flattened(photo, corners, SLEEVE_PIXELS));
