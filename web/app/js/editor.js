@@ -1,6 +1,7 @@
 // Adds a record, or edits one that's already in the library.
+import { openArtwork } from './art-picker.js';
 import { genreChips } from './genre-picker.js';
-import { lookUpGenres } from './lookup.js';
+import { lookUpGenres, pictureAt } from './lookup.js';
 import { pictureField, pictureList, vinylFields } from './picture-field.js';
 import { MOST_DISCS, cleanDiscs, sidesOf } from './plays.js';
 import { applyDraft, canSave, genresText, isYearValid, newRecord, parseGenres, vinylPhotos } from './records.js';
@@ -71,13 +72,14 @@ export function openEditor(existing, save, { details = {}, getCover, note, at, s
   const discogs = h('a', { class: 'outline pill', target: '_blank', rel: 'noopener noreferrer' }, 'Look it up on Discogs');
   const images = h('a', { class: 'outline pill', target: '_blank', rel: 'noopener noreferrer' }, 'Search images of it');
   const saveButton = h('button', { class: 'text-button', type: 'submit', form: 'record-form' }, 'Save');
-  const cover = pictureField('sleeve', original.coverID, () => refresh());
+  const cover = pictureField('sleeve', original.coverID, () => refresh(), {}, original.isCoverRemoved ? '' : original.discogsCover ?? '');
   const vinyl = vinylFields(Object.fromEntries(vinylPhotos(original).map((photo) => [photo.side, photo.id])), () => refresh());
   vinyl.show(sidesOf(original));
   if (side) vinyl.choose(side);
   const back = pictureField('back', original.backID, () => refresh());
   const inside = pictureList('inside', original.insideIDs ?? [], () => refresh());
   const pictures = [cover, back, inside, vinyl];
+  const artwork = h('button', { class: 'outline pill', type: 'button', onclick: findArtwork }, 'Find artwork');
   const scan = h('button', { class: 'wide outline', type: 'button', onclick: scanAll }, icon('camera'), 'Scan the whole record');
 
   const hasGenre = (genre) => parseGenres(inputs.genres.value).some((each) => each.toLowerCase() === genre.toLowerCase());
@@ -117,6 +119,16 @@ export function openEditor(existing, save, { details = {}, getCover, note, at, s
   }
   for (const name of ['artist', 'title']) inputs[name].addEventListener('change', suggestGenres);
 
+  function findArtwork() {
+    const sought = applyDraft(original, draft());
+    // The pressing and album are only known while the names are still the ones they came with.
+    if (sought.artist !== original.artist || sought.title !== original.title) {
+      Object.assign(sought, { albumID: null, musicBrainzID: null });
+      if (!sought.discogsInstanceID) sought.discogsCover = null;
+    }
+    openArtwork(sought, { choose: (choice) => cover.download(() => choice.address ?? pictureAt(choice.addresses), { isChosen: true }) });
+  }
+
   /** Front, back, inside and vinyl, one after another, each filling its own place here. */
   async function scanAll() {
     const sides = sidesOf({ discs: inputs.discs.value });
@@ -142,6 +154,7 @@ export function openEditor(existing, save, { details = {}, getCover, note, at, s
     valueProblem.textContent = Number.isNaN(parseAmount(inputs.value.value)) ? 'Enter the value as a number, such as 25 or 12.50.' : '';
     discogs.href = discogsSearch(draft());
     discogs.hidden = !['artist', 'title', 'barcode'].some((name) => inputs[name].value.trim());
+    artwork.hidden = !['artist', 'title'].every((name) => inputs[name].value.trim());
     images.href = pictureSearch(draft());
     images.hidden = !['artist', 'title'].some((name) => inputs[name].value.trim());
   }
@@ -154,6 +167,9 @@ export function openEditor(existing, save, { details = {}, getCover, note, at, s
     // The finer ones that came with the genres, unless the genres have been changed since.
     if (found && !original.styles?.length && inputs.genres.value === genresText(found.genres)) record.styles = found.styles;
     if (cover.picture !== undefined) Object.assign(record, { coverID: cover.picture?.id ?? null, coverColor: cover.picture?.color ?? null });
+    if (cover.link) Object.assign(record, { discogsCover: cover.link, isCoverRemoved: false });
+    else if (cover.isRemoved) record.isCoverRemoved = true;
+    else if (record.coverID) record.isCoverRemoved = false;
     if (back.picture !== undefined) record.backID = back.picture?.id ?? null;
     record.insideIDs = inside.ids;
     const { A: sideA = null, ...laterSides } = vinyl.ids;
@@ -186,7 +202,7 @@ export function openEditor(existing, save, { details = {}, getCover, note, at, s
     h('form', { id: 'record-form', class: 'scroller', novalidate: true, onsubmit: submit, oninput: refresh },
       note && h('p', { class: 'status' }, note), problem,
       h('div', { class: 'scan-start' }, scan, h('p', { class: 'note' }, 'Front, back, inside and vinyl, one after another.')),
-      cover.element,
+      cover.element, h('div', { class: 'row' }, artwork),
       FIELDS.flatMap((each) => [field(each), each.name === 'format' && field({ name: 'discs', label: 'Number of discs' })]),
       sleeveHeading, back.element,
       h('p', { class: 'note' }, 'Inside can be a gatefold, inner sleeves, inserts or the labels.'), inside.element,

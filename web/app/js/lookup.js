@@ -161,6 +161,54 @@ function placeName(code) {
   }
 }
 
+/** Editions add words to a title, and the sleeve is nearly always the same. */
+const EDITION = /\s*(?:[([][^()[\]]*\b(?:remaster(?:ed)?|deluxe|edition|anniversary|reissue|expanded|version|mono|stereo|lp|vinyl|bonus)\b[^()[\]]*[)\]]|\s-\s+(?:\d{4}\s+)?remaster(?:ed)?(?:\s+\d{4})?)\s*$/i;
+
+export function albumName(title) {
+  let name = String(title);
+  while (EDITION.test(name) && name.replace(EDITION, '')) name = name.replace(EDITION, '');
+  return name;
+}
+
+/** Without the marks Discogs adds to tell acts of the same name apart. */
+export const actName = (artist) => String(artist).replace(/\*|\s\(\d+\)/g, '').trim();
+
+/** For comparing names that are written differently in different places: "&" and "and", with and without "The". */
+function loosely(text) {
+  const words = plainWords(text.replace(/&/g, ' and '));
+  const telling = words.filter((word) => word !== 'the' && word !== 'and');
+  // Names made of symbols, such as "÷", have no words to compare.
+  return (telling.length ? telling : words).join('') || text.trim().toLowerCase();
+}
+
+/** Whether a MusicBrainz album is the one a record names. */
+export function isSameAlbum({ artist, title }, found) {
+  if (loosely(albumName(title)) !== loosely(albumName(found.title))) return false;
+  const names = [creditName(found), ...(found['artist-credit'] ?? []).flatMap((credit) => [credit.name, credit.artist?.name])];
+  return names.some((name) => name && loosely(name) === loosely(actName(artist)));
+}
+
+/** Albums of this name by this act, in any format, as their IDs, the likeliest first. */
+export async function lookUpAlbums({ artist, title, format = '' }, options) {
+  // Only the first name is asked for, as the words between several are written many ways.
+  const [first] = actName(artist).split(/\s*(?:,|&|\/|\sand\s|\swith\s|\sfeat\.?\s)\s*/i);
+  const query = `releasegroup:${quote(albumName(title))} AND artist:${quote(first || actName(artist))}`;
+  const found = await request(`${ALBUMS}?${new URLSearchParams({ query, fmt: 'json', limit: 25 })}`, options);
+  const wanted = /7|single/i.test(format) ? 'Single' : 'Album';
+  // Live albums and collections often share the name, so they come after.
+  const rank = (each) => (each['secondary-types']?.length ? 2 : 0) + (each['primary-type'] === wanted ? 0 : 1);
+  return (found['release-groups'] ?? []).filter((each) => isSameAlbum({ artist, title }, each))
+    .sort((a, b) => rank(a) - rank(b)).map((each) => each.id);
+}
+
+/** The pressings of an album that have a picture of the front of the sleeve, in any format. */
+export async function lookUpPressings(albumID, options) {
+  const query = new URLSearchParams({ 'release-group': albumID, inc: 'media+labels', fmt: 'json', limit: 100 });
+  const found = await request(`${RELEASES}?${query}`, options);
+  return found.releases.filter((release) => release['cover-art-archive']?.front)
+    .map((release) => matchFrom({ ...release, 'release-group': { id: albumID } }));
+}
+
 /** One pressing, in the app's own words. */
 export function matchFrom(release) {
   const known = (text) => (text && text !== '[none]' && text !== '[no label]' ? text : '');
@@ -208,15 +256,25 @@ export function coverAddresses({ id, groupID }, size) {
   return [...(id ? [`${COVERS}/release/${id}/front-${size}`] : []), ...(groupID ? [`${COVERS}/release-group/${groupID}/front-${size}`] : [])];
 }
 
-/** The cover as a file, or null if there isn't one. */
-export async function downloadCover(match) {
-  for (const address of coverAddresses(match, 1200)) {
+/** The same in full, and then smaller, as some older pictures were never made at the larger size. */
+export const fullCovers = (match) => coverAddresses(match, 1200).flatMap((address) => [address, address.replace(/1200$/, '500')]);
+
+/** The first picture there is at these addresses, as a file. Null if there's none, and throws if it couldn't be asked. */
+export async function pictureAt(addresses, { signal, fetch = globalThis.fetch } = {}) {
+  let failure = null;
+  for (const address of addresses) {
     try {
-      const response = await fetch(address, { signal: AbortSignal.timeout(12_000) });
+      const response = await fetch(address, { signal: AbortSignal.any([AbortSignal.timeout(15_000), ...(signal ? [signal] : [])]) });
       if (response.ok) return await response.blob();
-    } catch {
-      // Tries the next one.
+      if (response.status !== 404) failure = new Error('The picture couldn’t be fetched.');
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      failure = error;
     }
   }
+  if (failure) throw failure;
   return null;
 }
+
+/** The cover as a file, or null if there isn't one to be had. */
+export const downloadCover = (match) => pictureAt(fullCovers(match)).catch(() => null);

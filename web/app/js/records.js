@@ -127,7 +127,7 @@ export function newRecord() {
     id: crypto.randomUUID(), artist: '', title: '', year: null, label: '', catalogueNumber: '',
     format: '', discs: 1, tracks: null, tracksGuessed: false, barcode: '', vinyl: '', notes: '', dateAdded: Date.now(),
     vinylCondition: '', sleeveCondition: '', value: null, valueCurrency: null, valueDate: null, rating: null,
-    musicBrainzID: null, albumID: null, coverID: null, coverColor: null, backID: null, insideIDs: [], vinylID: null, sideIDs: {}, isSample: false,
+    musicBrainzID: null, albumID: null, coverID: null, coverColor: null, isCoverRemoved: false, discogsCover: null, backID: null, insideIDs: [], vinylID: null, sideIDs: {}, isSample: false,
     genres: [], styles: [], crateIDs: [], country: '', discogsID: null, discogsInstanceID: null, discogsFolder: null, fromDiscogs: false,
   };
 }
@@ -142,12 +142,23 @@ export function vinylPhotos({ vinylID, sideIDs = {} }) {
 }
 
 /** The photos of a record in the order they're looked through, each with its side and name. */
+/** Whether an address is of a picture on Discogs' image server. */
+export const isDiscogsPicture = (address) => typeof address === 'string' && address.startsWith('https://i.discogs.com/');
+
+/**
+ * The address of the Discogs picture a record shows, or ''. Discogs lets it be shown but not downloaded, so
+ * it isn't kept here, and a picture that is kept here comes before it.
+ */
+export const shownDiscogsCover = (record) => (!record.coverID && !record.isCoverRemoved && record.discogsCover) || '';
+
 export function photoPages(record) {
   const { coverID, backID, insideIDs = [] } = record, vinyl = vinylPhotos(record);
   // One photo of one side is just the vinyl.
   const isOnlyOne = vinyl.length === 1 && vinyl[0].side === 'A';
   return [
     coverID && { id: coverID, side: 'front', title: 'Front' },
+    // One that's only linked to has its address in place of an ID.
+    shownDiscogsCover(record) && { id: record.discogsCover, address: record.discogsCover, side: 'front', title: 'Front' },
     backID && { id: backID, side: 'back', title: 'Back' },
     ...insideIDs.map((id, i) => ({ id, side: 'inside', title: insideIDs.length > 1 ? `Inside, ${i + 1} of ${insideIDs.length}` : 'Inside' })),
     ...vinyl.map(({ side, id }) => ({ id, side: 'vinyl', title: isOnlyOne ? 'Vinyl' : `Side ${side}` })),
@@ -178,6 +189,8 @@ export function cleanRecord(raw) {
   if (typeof raw.country === 'string') record.country = raw.country;
   for (const id of ['discogsID', 'discogsInstanceID', 'discogsFolder']) if (Number.isInteger(raw[id])) record[id] = raw[id];
   record.fromDiscogs = raw.fromDiscogs === true;
+  record.isCoverRemoved = raw.isCoverRemoved === true;
+  if (raw.discogsCover === '' || isDiscogsPicture(raw.discogsCover)) record.discogsCover = raw.discogsCover;
   const saw = raw.discogsSaw;
   if (typeof saw === 'object' && saw !== null) {
     record.discogsSaw = Object.fromEntries(SYNCED.filter((field) => Object.hasOwn(saw, field) && isPlain(saw[field])).map((field) => [field, saw[field]]));

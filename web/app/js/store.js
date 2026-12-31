@@ -100,6 +100,32 @@ export function setGenres(recordID, { genres, styles }, { isReplacing = false } 
   });
 }
 
+/** Gives a record the picture found for it, unless it has one by now or has had one taken off. Says whether it did. */
+export async function setCover(recordID, { id, photo, thumb, color }) {
+  let isSaved = false;
+  await change((store) => {
+    const old = store('records').get(recordID);
+    old.onsuccess = () => {
+      if (!old.result || old.result.coverID || old.result.discogsCover || old.result.isCoverRemoved) return;
+      store('photos').put(photo, id);
+      store('thumbs').put(thumb, id);
+      store('records').put({ ...old.result, coverID: id, coverColor: color });
+      isSaved = true;
+    };
+  });
+  return isSaved;
+}
+
+/** Notes where a record's picture is on Discogs, or with '' that it has none there. */
+export function setDiscogsCover(recordID, address) {
+  return change((store) => {
+    const old = store('records').get(recordID);
+    old.onsuccess = () => {
+      if (old.result) store('records').put({ ...old.result, discogsCover: address });
+    };
+  });
+}
+
 /** `pictures` are new ones, as { id, photo, thumb }. Any the record no longer uses are deleted. */
 export function saveRecord(record, pictures = []) {
   return change((store) => {
@@ -130,7 +156,7 @@ export function deleteRecords(records, { withPlays = false } = {}) {
   });
 }
 
-const picturesOf = (record) => photoPages(record).map((page) => page.id);
+const picturesOf = (record) => photoPages(record).filter((page) => !page.address).map((page) => page.id);
 
 function forget(store, id) {
   store('photos').delete(id);

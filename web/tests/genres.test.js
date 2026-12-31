@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { fillGenres } from '../app/js/genre-fill.js';
+import { fill, lacksGenre } from '../app/js/backfill.js';
 import { broadGenre, genresFrom } from '../app/js/genres.js';
 import { lookUpGenres } from '../app/js/lookup.js';
 
@@ -63,7 +63,7 @@ test('only records with no genre are looked up, and one with none found is left 
     asked.push(id);
     return id === 'b' ? { genres: ['Rock'], styles: [] } : null;
   };
-  const filled = await fillGenres({ records, tried, lookUp, save: async (record) => saved.push(record.id), wait: async () => {}, now: 2000 });
+  const filled = await fill({ records, lacks: lacksGenre, tried, lookUp, save: async (record) => saved.push(record.id), wait: async () => {}, now: 2000 });
   assert.equal(filled, 1);
   assert.deepEqual(asked, ['b', 'c']);
   assert.deepEqual(saved, ['b']);
@@ -77,7 +77,7 @@ test('it stops after three records in a row that couldn’t be asked about, and 
     asked += 1;
     throw new Error('offline');
   };
-  assert.equal(await fillGenres({ records, tried, lookUp, save: async () => {}, wait: async () => {} }), 0);
+  assert.equal(await fill({ records, lacks: lacksGenre, tried, lookUp, save: async () => {}, wait: async () => {} }), 0);
   assert.equal(asked, 3);
   assert.deepEqual(tried, {});
 });
