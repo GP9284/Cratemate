@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import { chooseWords } from '../app/js/choose-words.js';
 import { around } from '../app/js/corners.js';
 import { findDisc } from '../app/js/find-disc.js';
-import { colorsIn, discBackground } from '../app/js/vinyl.js';
+import { pressingFrom } from '../app/js/discogs-map.js';
+import { colorsIn, discBackground, saysColor } from '../app/js/vinyl.js';
 
 function photo(width, height, color) {
   let seed = 5;
@@ -95,4 +96,21 @@ test('catalogue numbers are spotted, with or without a space', () => {
   ]);
   assert.deepEqual(numbers, ['SHVL 804', 'FACT10']);
   assert.ok(!words.includes('SHVL') && words.includes('Harvest'));
+});
+
+test('a description says what the vinyl looks like, or only other things about it', () => {
+  for (const text of ['Purple', 'Clear With Black Splatter', 'Coloured', 'Picture Disc', 'Smoke']) assert.equal(saysColor(text), true, text);
+  for (const text of ['180 Gram', 'Gatefold', 'White Label', '', undefined]) assert.equal(saysColor(text), false, String(text));
+});
+
+test('a search result gives the colour written beside its format, once', () => {
+  const found = (more) => {
+    const { vinyl, format } = pressingFrom({ id: 1, title: 'A - T', ...more });
+    return [vinyl, format];
+  };
+  const formats = (...texts) => texts.map((text) => ({ name: 'Vinyl', qty: '1', text }));
+  assert.deepEqual(found({ format: ['Vinyl', 'LP', 'Purple'], formats: formats('Purple') }), ['Purple', 'LP']);
+  assert.deepEqual(found({ format: ['Vinyl', 'LP'], formats: [...formats('Red', ' Blue '), { name: 'CD', text: 'Silver' }] }), ['Red, Blue', 'LP']);
+  assert.deepEqual(found({ format: ['Vinyl', 'LP', 'Red Translucent'] }), ['Red Translucent', 'LP']);
+  assert.deepEqual(found({ format: ['Vinyl', 'LP', 'Album'], formats: formats(undefined) }), ['', 'LP, Album']);
 });
