@@ -16,10 +16,18 @@ export function inset(corners, by) {
   return corners.map(({ x, y }) => ({ x: x + (middle.x - x) * by, y: y + (middle.y - y) * by }));
 }
 
-/** The square around a circle. `x` and `r` are fractions of the width, and `y` of the height. */
-export function around({ x, y, r }, width, height) {
-  const down = r * width / height;
-  return [{ x: x - r, y: y - down }, { x: x + r, y: y - down }, { x: x + r, y: y + down }, { x: x - r, y: y + down }];
+/**
+ * The square around a circle. `x` and `r` are fractions of the width, and `y` of the height. An oval, with `r2`
+ * across and `r` along `angle`, gets the slanted box that flattens to a square with the disc round in it, and
+ * the same way up.
+ */
+export function around({ x, y, r, r2 = r, angle = 0 }, width, height) {
+  const cos = Math.cos(angle), sin = Math.sin(angle);
+  // How far a step across, and a step down, on the disc go on the photo, in fractions of its width.
+  const across = r * cos * cos + r2 * sin * sin, down = r * sin * sin + r2 * cos * cos, slant = (r - r2) * sin * cos;
+  return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => ({
+    x: x + u * across + v * slant, y: y + (u * slant + v * down) * width / height,
+  }));
 }
 
 /** Positive on the inside of a side that runs clockwise. */

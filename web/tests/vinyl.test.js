@@ -30,6 +30,37 @@ for (const [name, disc, floor] of [
   });
 }
 
+for (const [name, narrow, turn, floor] of [
+  ['a little', 0.9, 0, () => [190, 170, 140]], ['side to side', 0.8, 90, () => [200, 200, 205]],
+  ['at a slant', 0.8, 30, () => [190, 170, 140]], ['on floorboards', 0.82, 135, (x) => (x % 24 < 2 ? [90, 60, 35] : [170, 125, 80])],
+]) {
+  test(`finds a disc photographed at a tilt, ${name}, as an oval`, () => {
+    const [cx, cy, r] = [61, 82, 46], r2 = r * narrow, angle = turn * Math.PI / 180;
+    const found = findDisc(photo(120, 160, (x, y) => {
+      const along = (x - cx) * Math.cos(angle) + (y - cy) * Math.sin(angle);
+      const over = (y - cy) * Math.cos(angle) - (x - cx) * Math.sin(angle);
+      const far = Math.hypot(along / r, over / r2);
+      return far > 1 || far < 2 / r ? floor(x, y) : far < 16 / r ? [235, 225, 60] : [25, 25, 28];
+    }));
+    assert.ok(found?.r2, JSON.stringify(found));
+    const off = Math.abs(found.angle * 180 / Math.PI - turn) % 180;
+    assert.ok(Math.hypot(found.x * 120 - cx, found.y * 160 - cy) < 2.5 && Math.abs(found.r * 120 - r) < 2.5
+      && Math.abs(found.r2 * 120 - r2) < 2.5 && Math.min(off, 180 - off) < 8, JSON.stringify(found));
+  });
+}
+
+test('the box around an oval flattens it to a round disc, the same way up', () => {
+  const near = (corners) => corners.map(({ x, y }) => [Math.round(x * 400), Math.round(y * 200)]);
+  // Wider than tall, then taller than wide.
+  assert.deepEqual(near(around({ x: 0.5, y: 0.5, r: 0.25, r2: 0.2, angle: 0 }, 400, 200)),
+    [[100, 20], [300, 20], [300, 180], [100, 180]]);
+  assert.deepEqual(near(around({ x: 0.5, y: 0.5, r: 0.25, r2: 0.2, angle: Math.PI / 2 }, 400, 200)),
+    [[120, 0], [280, 0], [280, 200], [120, 200]]);
+  // At a slant, the top stays at the top.
+  const [a, b, , d] = around({ x: 0.5, y: 0.5, r: 0.25, r2: 0.2, angle: Math.PI / 4 }, 400, 200);
+  assert.ok(a.y < d.y && a.x < b.x);
+});
+
 test('finds no disc in an empty photo', () => {
   assert.equal(findDisc(photo(120, 160, () => [120, 120, 120])), null);
 });

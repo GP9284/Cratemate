@@ -75,16 +75,17 @@ export async function makeWhole(photo, corners) {
   return coverFrom(canvasFrom(flatten(pixels(photo), corners, PHOTO_PIXELS, { keepShape: true })));
 }
 
-/** Where the disc is, as { x, y, r }: fractions of the photo's width, height and width. */
+/** Where the disc is, as `findDisc` gives it: a circle, or an oval if it was taken at a tilt. */
 export function guessDisc(photo) {
   const { width, height } = photo;
   const found = findDisc(pixels(draw(photo, width, height, 160)));
   const r = Math.min(width, height) * 0.45 / width;
   // Slightly inside the edge, so none of the table shows.
-  return found ? { shape: { ...found, r: found.r * 0.98 }, isGuess: false } : { shape: { x: 0.5, y: 0.5, r }, isGuess: true };
+  if (!found) return { shape: { x: 0.5, y: 0.5, r }, isGuess: true };
+  return { shape: { ...found, r: found.r * 0.98, ...(found.r2 && { r2: found.r2 * 0.98 }) }, isGuess: false };
 }
 
-/** Cuts out the square around the disc. It's shown as a circle. */
+/** Cuts out the square around the disc, rounding it if it's an oval. It's shown as a circle. */
 export const makeDisc = (photo, circle) => makeCover(photo, around(circle, photo.width, photo.height));
 
 /** Ways to look at a photo for reading its words, likeliest first: the sleeve, the middle of a disc, then all of it. */
@@ -94,7 +95,8 @@ export function* viewsForReading(photo) {
   const disc = guessDisc(photo);
   if (!disc.isGuess) {
     // The label is about a third of the way across a disc.
-    const label = around({ ...disc.shape, r: disc.shape.r * 0.42 }, photo.width, photo.height);
+    const { r, r2 = r } = disc.shape;
+    const label = around({ ...disc.shape, r: r * 0.42, r2: r2 * 0.42 }, photo.width, photo.height);
     const flat = canvasFrom(flatten(pixels(photo), label, 1200));
     // Small words are read better when they're bigger.
     yield enlarge(flat, 1200);
