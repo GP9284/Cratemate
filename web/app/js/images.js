@@ -1,9 +1,8 @@
 // Reading, shrinking and saving photos.
-import { WHOLE, around, flatten, inset, middleSquare } from './corners.js';
-import { findDisc } from './find-disc.js';
-import { findSleeve } from './find-sleeve.js';
+import { inBackground } from './background.js';
+import { WHOLE, around, inset, middleSquare } from './corners.js';
 import { mainColor } from './records.js';
-import { loadThumb } from './store.js';
+import { loadPhoto, loadThumb, saveThumb } from './store.js';
 
 /** Plenty for a sleeve, and safely inside what iPhones let a web page draw. */
 const PHOTO_PIXELS = 2400, SLEEVE_PIXELS = 1800, THUMB_PIXELS = 600, FINDING_PIXELS = 320;
@@ -49,16 +48,19 @@ export function grab(video, { x, y, width, height }) {
   return canvas;
 }
 
+/** The part of a photo between four corners, made square-on. */
+const flattened = async (photo, ...how) => canvasFrom(await inBackground('flatten', pixels(photo), ...how));
+
 /** The sleeve's corners, a hair inside its edges, or null if they can't be made out. */
-export function findCorners(photo) {
-  const found = findSleeve(pixels(draw(photo, photo.width, photo.height, FINDING_PIXELS)));
+export async function findCorners(photo) {
+  const found = await inBackground('findSleeve', pixels(draw(photo, photo.width, photo.height, FINDING_PIXELS)));
   return found && inset(found, 0.008);
 }
 
 /** Where the sleeve is. When its edges can't be made out, a guess for the user to put right. */
-export function guessCorners(photo) {
+export async function guessCorners(photo) {
   const { width, height } = photo;
-  const found = findCorners(photo);
+  const found = await findCorners(photo);
   if (found) return { corners: found, isGuess: false };
   // A square picture is most likely a cover that's been cropped already.
   if (Math.abs(width / height - 1) < 0.02) return { corners: WHOLE, isGuess: false };
@@ -67,18 +69,18 @@ export function guessCorners(photo) {
 
 /** Cuts out the sleeve, ready to save. */
 export async function makeCover(photo, corners) {
-  return coverFrom(canvasFrom(flatten(pixels(photo), corners, SLEEVE_PIXELS)));
+  return coverFrom(await flattened(photo, corners, SLEEVE_PIXELS));
 }
 
 /** Cuts out something that needn't be square, such as a gatefold. */
 export async function makeWhole(photo, corners) {
-  return coverFrom(canvasFrom(flatten(pixels(photo), corners, PHOTO_PIXELS, { keepShape: true })));
+  return coverFrom(await flattened(photo, corners, PHOTO_PIXELS, { keepShape: true }));
 }
 
 /** Where the disc is, as `findDisc` gives it: a circle, or an oval if it was taken at a tilt. */
-export function guessDisc(photo) {
+export async function guessDisc(photo) {
   const { width, height } = photo;
-  const found = findDisc(pixels(draw(photo, width, height, 160)));
+  const found = await inBackground('findDisc', pixels(draw(photo, width, height, 160)));
   const r = Math.min(width, height) * 0.45 / width;
   // Slightly inside the edge, so none of the table shows.
   if (!found) return { shape: { x: 0.5, y: 0.5, r }, isGuess: true };
@@ -89,15 +91,15 @@ export function guessDisc(photo) {
 export const makeDisc = (photo, circle) => makeCover(photo, around(circle, photo.width, photo.height));
 
 /** Ways to look at a photo for reading its words, likeliest first: the sleeve, the middle of a disc, then all of it. */
-export function* viewsForReading(photo) {
-  const { corners, isGuess } = guessCorners(photo);
-  if (!isGuess) yield canvasFrom(flatten(pixels(photo), corners, 1500));
-  const disc = guessDisc(photo);
+export async function* viewsForReading(photo) {
+  const { corners, isGuess } = await guessCorners(photo);
+  if (!isGuess) yield await flattened(photo, corners, 1500);
+  const disc = await guessDisc(photo);
   if (!disc.isGuess) {
     // The label is about a third of the way across a disc.
     const { r, r2 = r } = disc.shape;
     const label = around({ ...disc.shape, r: r * 0.42, r2: r2 * 0.42 }, photo.width, photo.height);
-    const flat = canvasFrom(flatten(pixels(photo), label, 1200));
+    const flat = await flattened(photo, label, 1200);
     // Small words are read better when they're bigger.
     yield enlarge(flat, 1200);
   }
@@ -142,9 +144,22 @@ export const imageURL = (buffer) => URL.createObjectURL(new Blob([buffer], { typ
 const thumbs = new Map();
 const MOST_THUMBS = 300;
 
+/** A picture's small copy, made again from the full one if it has been lost. Null if there's neither. */
+export async function thumbFor(id) {
+  const kept = await loadThumb(id);
+  if (kept) return kept;
+  const photo = await loadPhoto(id);
+  if (!photo) return null;
+  const full = await readPhoto(new Blob([photo], { type: 'image/jpeg' }));
+  const thumb = await encode(draw(full, full.width, full.height, THUMB_PIXELS), 0.75);
+  // It's still of use if it can't be kept.
+  await saveThumb(id, thumb).catch(() => {});
+  return thumb;
+}
+
 /** The address of a small cover. The ones used longest ago are let go. */
 export function thumbURL(id) {
-  const found = thumbs.get(id) ?? loadThumb(id).then((buffer) => (buffer ? imageURL(buffer) : null));
+  const found = thumbs.get(id) ?? thumbFor(id).then((buffer) => (buffer ? imageURL(buffer) : null));
   thumbs.delete(id);
   thumbs.set(id, found);
   found.catch(() => thumbs.delete(id));

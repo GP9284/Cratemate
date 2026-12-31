@@ -12,7 +12,7 @@ import { collectionPictures, discogsAccount, leaveOut, skipFolder } from './disc
 import { openEditor } from './editor.js';
 import { openFinder } from './finder.js';
 import { openNeedGenre } from './genre-picker.js';
-import { coverFrom, readPhoto } from './images.js';
+import { coverFrom, readPhoto, thumbFor } from './images.js';
 import { detailsFrom, lookUpGenres } from './lookup.js';
 import { openHistory } from './play-log.js';
 import { playTotals } from './plays.js';
@@ -21,7 +21,7 @@ import { NO_FILTER, SORTS, filterChoices, filterRecords, filterWords, searchReco
 import { addSamples } from './samples.js';
 import { applySettings, readSettings } from './settings.js';
 import {
-  allCrates, allPlays, allRecords, deleteCrate, deletePlay, deleteRecords, loadPhoto, loadRecord, loadThumb, saveCrates, savePlay, saveRecord, setCover, setDiscogsCover, setGenres, setInCrate,
+  allCrates, allPlays, allRecords, deleteCrate, deletePlay, deleteRecords, loadPhoto, loadRecord, saveCrates, savePlay, saveRecord, setCover, setDiscogsCover, setGenres, setInCrate,
 } from './store.js';
 import { swipeAcross } from './swipe.js';
 import { count, h, icon, openDialog } from './ui.js';
@@ -631,7 +631,7 @@ function openMenu() {
       // Plays of the albums added to try it out are left out with them.
       const tried = new Set(samples.map((record) => record.id));
       const blob = await makeBackup(own, async (id) => {
-        const [photo, thumb] = await Promise.all([loadPhoto(id), loadThumb(id)]);
+        const [photo, thumb] = await Promise.all([loadPhoto(id), thumbFor(id)]);
         return photo && thumb ? { photo, thumb } : null;
       }, plays.filter((play) => !tried.has(play.recordID)), crates);
       const day = new Date().toLocaleDateString('sv');

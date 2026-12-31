@@ -56,6 +56,13 @@ export const allRecords = () => get('records', 'getAll');
 export const loadRecord = (id) => get('records', 'get', id);
 export const loadPhoto = (id) => get('photos', 'get', id);
 export const loadThumb = (id) => get('thumbs', 'get', id);
+/** Keeps a small copy made again, unless its picture has gone meanwhile. */
+export const saveThumb = (id, thumb) => change((store) => {
+  const photo = store('photos').getKey(id);
+  photo.onsuccess = () => {
+    if (photo.result !== undefined) store('thumbs').put(thumb, id);
+  };
+});
 export const allPlays = () => get('plays', 'getAll');
 export const savePlay = (play) => change((store) => { store('plays').put(play); });
 export const deletePlay = (id) => change((store) => { store('plays').delete(id); });

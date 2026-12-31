@@ -131,6 +131,7 @@ There's nothing to install or build. In this folder, `npm start` serves the app 
 - `app/`: everything that's published
 - `artwork/app-icon.jpg`: the picture the icons in `app/icons/` were cut from, with its corners filled in
 - `app/js/find-sleeve.js` and `app/js/corners.js`: finding and flattening a sleeve
+- `app/js/background.js` and `picture-worker.js`: doing that, and finding a disc, away from the screen so it doesn't freeze
 - `app/js/scanner.js`, `app/js/lookup.js` and `app/js/finder.js`: reading a barcode, looking it up and choosing a match
 - `app/js/read-words.js` and `app/js/choose-words.js`: reading a photo and picking what to search for
 - `app/js/pull-out.js` and `app/js/record-view.js`: pulling a record out and sliding out its vinyl

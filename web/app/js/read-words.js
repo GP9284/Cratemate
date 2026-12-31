@@ -24,7 +24,7 @@ function start() {
 export async function readWords(views) {
   const worker = await start();
   let best = { words: [], numbers: [] };
-  for (const canvas of views) {
+  for await (const canvas of views) {
     const { data } = await worker.recognize(canvas, {}, { blocks: true });
     const found = chooseWords((data.blocks ?? []).flatMap((b) => b.paragraphs).flatMap((p) => p.lines).flatMap((line) => line.words
       .map((word) => ({ text: word.text, confidence: word.confidence, height: word.bbox.y1 - word.bbox.y0, line: line.text }))));
