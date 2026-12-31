@@ -270,3 +270,31 @@ export function aboutRelease({ label, catno, year, country }) {
   // Discogs writes "none" where there's no catalogue number.
   return [plainName(label?.[0]), catno?.toLowerCase() !== 'none' && catno, year, country].filter(Boolean).join(', ');
 }
+
+/** A search result, as a pressing to choose from. */
+export function pressingFrom(result) {
+  // Written "Artist - Title", with a star or a number after some names.
+  const [artist, ...title] = String(result.title ?? '').split(' - ');
+  return {
+    id: result.id,
+    artist: actName(artist),
+    title: title.join(' - ') || artist,
+    year: Number(result.year) || null,
+    country: result.country ?? '',
+    label: plainName(result.label?.[0]),
+    catalogueNumber: result.catno?.toLowerCase() === 'none' ? '' : result.catno ?? '',
+    format: (result.format ?? []).filter((word) => word !== 'Vinyl').join(', '),
+    picture: coverAddress({ basic_information: result }),
+  };
+}
+
+/** A release's own page, as what to fill in for a new record of it. */
+export function detailsForNew(release) {
+  const { title, artist, year, label, catalogueNumber, format, discs, vinyl, genres, styles } = recordFrom({ id: release.id, basic_information: release });
+  const { tracks, barcode, country } = detailsFromRelease(release);
+  const front = release.images?.find((image) => image.type === 'primary') ?? release.images?.[0];
+  return {
+    title, artist, year, label, catalogueNumber, format, discs, vinyl, genres, styles, barcode, country,
+    tracks: tracks.length ? tracks : null, discogsID: release.id, discogsCover: coverAddress({ basic_information: { cover_image: front?.uri } }),
+  };
+}

@@ -1,5 +1,6 @@
 // Talks to Discogs with the user's own access token. It only ever reads.
-import { aboutRelease, bestRelease, coverAddress, detailsFromRelease, gradeFrom } from './discogs-map.js';
+import { barcodeForms } from './barcode.js';
+import { aboutRelease, bestRelease, coverAddress, detailsForNew, detailsFromRelease, gradeFrom, pressingFrom } from './discogs-map.js';
 import { actName, albumName } from './lookup.js';
 
 const API = 'https://api.discogs.com';
@@ -149,6 +150,20 @@ export async function findRelease(record, options) {
   }
   return null;
 }
+
+/** The vinyl pressings Discogs has under a barcode, as `pressingFrom` gives them. None unless it's connected. */
+export async function barcodeReleases(barcode, options) {
+  if (!discogsAccount()) return [];
+  // The same code is written as 12 digits or as 13 with a zero in front, and pressings are entered either way.
+  const found = new Map();
+  for (const form of barcodeForms(barcode).filter((each) => each.length === 8 || each.length >= 12)) {
+    for (const result of await search({ barcode: form }, options)) found.set(result.id, pressingFrom(result));
+  }
+  return [...found.values()];
+}
+
+/** Everything to fill in for a new record of a release. */
+export const releaseForNew = async (id, options) => detailsForNew(await get(`/releases/${id}`, { tries: 1, ...options }));
 
 /** Up to 12 pictures of the pressings Discogs has under a record's barcode or name, as { address, about }. */
 export async function searchPictures(record, options) {

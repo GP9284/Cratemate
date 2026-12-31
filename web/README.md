@@ -20,6 +20,8 @@ Barcodes, searches, the words read from a photo and, to find genres and artwork,
 
 Searching by photo reads the words on the sleeve or label. It doesn't recognise artwork, so a cover with no words on it won't be found.
 
+With Discogs connected, a barcode is sent there first, as it knows more vinyl pressings. Picking one fills in its details, songs and picture from that release, and its price can then be looked up. **Search MusicBrainz** is there if yours isn't among them, and it's asked anyway when Discogs has none.
+
 ## Artwork
 
 Records from your Discogs collection show your copy's picture, straight from Discogs' image server. With Discogs connected, other records use the picture of the pressing that matches them there. Discogs lets these be shown but not downloaded, so they aren't kept in the app or its backups, may not show without a connection, can't go on the cards you share and aren't counted when sorting by colour.
