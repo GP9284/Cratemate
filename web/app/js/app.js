@@ -6,9 +6,10 @@ import { coverFlowView } from './cover-flow.js';
 import { crateBeside, crateIDsWith, inOrder, isIn, movedUp, newCrate, outOfCrate, recordsIn } from './crate-list.js';
 import { changeCrate, openCrateRecords, openCrates, openShow } from './crate-screens.js';
 import { crateView } from './crate.js';
-import { importState, watchImport } from './discogs-import.js';
+import { openOnlyHere, openPressings } from './discogs-add-screen.js';
+import { importState, sendToDiscogs, watchImport } from './discogs-import.js';
 import { openDiscogs } from './discogs-screen.js';
-import { collectionPictures, discogsAccount, leaveOut, skipFolder } from './discogs.js';
+import { collectionPictures, discogsAccount, isAddingNew, leaveOut, skipFolder } from './discogs.js';
 import { openEditor } from './editor.js';
 import { openFinder } from './finder.js';
 import { openNeedGenre } from './genre-picker.js';
@@ -17,7 +18,9 @@ import { detailsFrom, lookUpGenres } from './lookup.js';
 import { openHistory } from './play-log.js';
 import { playTotals } from './plays.js';
 import { openRecord } from './record-view.js';
-import { NO_FILTER, SORTS, filterChoices, filterRecords, filterWords, searchRecords, sortRecords } from './records.js';
+import {
+  NO_FILTER, SORTS, filterChoices, filterRecords, filterWords, isOnlyHere, isWaitingForDiscogs, searchRecords, sortRecords,
+} from './records.js';
 import { addSamples } from './samples.js';
 import { applySettings, readSettings } from './settings.js';
 import { openSlots } from './slot-screen.js';
@@ -90,6 +93,7 @@ function show() {
     search === null && yearOffer(),
     search === null && importLine(),
     search === null && needGenreLine(),
+    search === null && discogsLine(),
     records.length > 0 && mode === 'wall' && wallControls(),
     hint,
     h('div', { class: 'results' }),
@@ -179,6 +183,85 @@ async function fillMissingGenres() {
   }
   // Draws the library again, to show what's now in its crates and what still needs a genre.
   await refresh();
+}
+
+/** Records being added to the collection on Discogs, so they aren't listed as waiting meanwhile. */
+const sending = new Set();
+/** Those that have been sent by themselves since the app was opened. */
+const sentUnasked = new Set();
+
+/** A line over the foot of the screen, for something that's happened by itself. */
+const notice = h('p', { class: 'toast', role: 'status' });
+document.body.append(notice);
+let noticeTimer = null;
+function announce(message) {
+  notice.textContent = message;
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => { notice.textContent = ''; }, 6000);
+}
+
+/** Changes a record as it's held here too, so that saving it later doesn't undo what's been noted. */
+function changeHeld(record, changes) {
+  Object.assign(record, changes);
+  const held = records.find((each) => each.id === record.id);
+  if (held) Object.assign(held, changes);
+}
+
+async function addToDiscogs(record, releaseID) {
+  sending.add(record.id);
+  try {
+    const added = await sendToDiscogs(record, releaseID, discogsLibrary);
+    if (!added) return;
+    changeHeld(record, added.changes);
+    announce(added.isNew ? `Added “${record.title}” to your Discogs collection.` : `“${record.title}” was already in your Discogs collection.`);
+  } finally {
+    sending.delete(record.id);
+    // Drawing under an open screen would lose its place.
+    if (document.querySelector('dialog.screen')) isStale = true;
+    else show();
+  }
+}
+
+/** Records added here whose pressing is known go to Discogs by themselves. */
+async function sendWaiting() {
+  if (!discogsAccount() || !isAddingNew() || !navigator.onLine) return;
+  const due = records.filter((record) => isWaitingForDiscogs(record) && record.discogsID && !sentUnasked.has(record.id));
+  // All noted before the first is sent, so none is listed as waiting.
+  for (const record of due) {
+    sentUnasked.add(record.id);
+    sending.add(record.id);
+  }
+  for (const record of due) {
+    await addToDiscogs(record, record.discogsID).catch(() => announce(`“${record.title}” couldn’t be added to Discogs yet.`));
+  }
+}
+
+/** Stops asking about one that was waiting. */
+async function skipDiscogs(record) {
+  const saved = await loadRecord(record.id);
+  if (saved) await saveRecord({ ...saved, discogsPending: false });
+  changeHeld(record, { discogsPending: false });
+}
+
+/** Adds one from its own screen, first asking which pressing it is where that isn't known. */
+const offerToDiscogs = (record) => (record.discogsID ? addToDiscogs(record, record.discogsID) : new Promise((done) => {
+  openPressings(record, { add: addToDiscogs, skip: skipDiscogs, closed: done });
+}));
+
+/** Offers to add these, going straight to the question where there's only one to ask about. */
+function offerOnlyHere(list, closed) {
+  const options = { add: addToDiscogs, skip: skipDiscogs, closed: () => { show(); closed?.(); } };
+  if (list.length === 1 && !list[0].discogsID) openPressings(list[0], options);
+  else openOnlyHere(list, options);
+}
+
+/** Records added here that haven't got to Discogs, for the user to say which pressing, or to try again. */
+function discogsLine() {
+  if (!discogsAccount() || !isAddingNew()) return null;
+  const waiting = records.filter((record) => isWaitingForDiscogs(record) && !sending.has(record.id));
+  if (!waiting.length) return null;
+  const words = waiting.length === 1 ? `Add “${waiting[0].title}” to Discogs` : `${waiting.length} records to add to Discogs`;
+  return h('button', { class: 'total to-discogs', onclick: () => offerOnlyHere(waiting) }, words);
 }
 
 /** A record from the collection on Discogs whose picture there hasn't been asked about yet. */
@@ -290,7 +373,7 @@ const discogsLibrary = {
   },
 };
 
-const showDiscogs = () => openDiscogs({ library: discogsLibrary });
+const showDiscogs = () => openDiscogs({ library: discogsLibrary, addOnlyHere: offerOnlyHere });
 
 /** The title chooses what to look at: a crate, or records of one kind. */
 const titleBar = (crate, here) => h('header', { class: 'top' },
@@ -507,6 +590,8 @@ const shelves = {
 async function reload() {
   [records, plays, crates] = await Promise.all([allRecords(), allPlays(), allCrates()]);
   crates = inOrder(crates);
+  // Before drawing, so what's on its way to Discogs isn't also listed as waiting.
+  sendWaiting();
   show();
   // Not waited for, as it takes a second or so for each.
   fillGaps().catch(() => {});
@@ -532,6 +617,8 @@ async function save(record, pictures) {
   const isRenamed = before && (before.artist !== record.artist || before.title !== record.title);
   // A Discogs picture that was matched by name may not be the right one for a new name.
   if (isRenamed && !record.discogsInstanceID && record.discogsCover === before.discogsCover) record.discogsCover = null;
+  // A new one is to go to Discogs too. It's noted on the record, so it still goes if there's no connection now.
+  if (!before && discogsAccount() && isAddingNew() && isOnlyHere(record)) record.discogsPending = true;
   await saveRecord(record, pictures);
   // With new names there may be something to find where there wasn't.
   if (isRenamed) {
@@ -562,7 +649,7 @@ async function pullOut(record, source) {
   const rating = record.rating ?? null, before = plays, cratesBefore = crateChanges;
   try {
     await openRecord(record, source, {
-      edit: (chosen, options) => openEditor(chosen, save, options), chooseVersion, remove, history, shelves,
+      edit: (chosen, options) => openEditor(chosen, save, options), chooseVersion, remove, history, shelves, addToDiscogs: offerToDiscogs,
       // Songs can arrive after the record has been changed or deleted, which this mustn't undo.
       async keep(chosen) {
         if (!records.includes(chosen)) return;
@@ -761,5 +848,10 @@ function openMenu() {
 reload().catch(() => {
   main.replaceChildren(h('div', { class: 'empty' }, h('h2', {}, 'Your library couldn’t be opened'),
     h('p', {}, 'If you’re browsing privately, try a normal tab. Otherwise, close CrateMate and open it again.')));
+});
+// What couldn't be sent without a connection is tried again once there is one.
+addEventListener('online', () => {
+  sentUnasked.clear();
+  sendWaiting();
 });
 navigator.serviceWorker?.register('sw.js').catch(() => {});

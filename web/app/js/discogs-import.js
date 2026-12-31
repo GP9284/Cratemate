@@ -1,5 +1,5 @@
-// Brings the library up to date with a Discogs collection. It carries on while the library is used.
-import { collectionFolders, collectionPage, folderChoice, leftOut, rememberSync } from './discogs.js';
+// Keeps the library and a Discogs collection in step. It carries on while the library is used.
+import { addToCollection, collectionFolders, collectionPage, folderChoice, leaveOut, leftOut, rememberSync } from './discogs.js';
 import { isChanged, planFolders, planImport, syncRecord } from './discogs-map.js';
 import { count } from './ui.js';
 
@@ -27,6 +27,57 @@ export const settleGone = (ids) => tell({ gone: state.gone.filter((record) => !i
 export const resetImport = () => tell(IDLE);
 
 export const stopImport = () => stopper?.abort();
+
+/** Records waiting their turn to be added to the collection, and the one being added now. */
+let queue = Promise.resolve(), inFlight = Promise.resolve();
+
+/** Resolves once no sync is running. */
+const idle = () => new Promise((done) => {
+  if (!state.isRunning) {
+    done();
+    return;
+  }
+  const stopWatching = watchImport(({ isRunning }) => {
+    if (isRunning) return;
+    stopWatching();
+    done();
+  });
+});
+
+async function send(id, releaseID, library, options) {
+  const before = await library.load(id);
+  if (!before || before.discogsInstanceID) return null;
+  const claimed = new Set((await library.all()).map((record) => record.discogsInstanceID).filter(Boolean));
+  const { instanceID, isNew } = await addToCollection(releaseID, claimed, options);
+  // As it is now, in case it's been edited or deleted meanwhile.
+  const now = await library.load(id);
+  if (!now) {
+    // So that a sync doesn't bring back what's just been deleted.
+    leaveOut(instanceID);
+    return null;
+  }
+  const changes = { discogsID: releaseID, discogsInstanceID: instanceID, discogsPending: false };
+  await library.save({ ...now, ...changes }, []);
+  return { changes, isNew };
+}
+
+/**
+ * Makes this release the record's copy in the collection on Discogs. `library` is as `startImport` takes it.
+ * Returns the `changes` made to the record and whether it `isNew` there, or null if the record has gone or
+ * has a copy already.
+ */
+export function sendToDiscogs(record, releaseID, library, options) {
+  // One at a time, so two of the same can't take the same copy there. And not while a sync is reading the
+  // collection, which would take the new copy to have been removed from it.
+  const result = queue.then(async () => {
+    await idle();
+    const sending = send(record.id, releaseID, library, options);
+    inFlight = sending.catch(() => {});
+    return sending;
+  });
+  queue = result.catch(() => {});
+  return result;
+}
 
 /** Puts records in crates named after their folders. Returns how many changed crate. */
 async function sortIntoCrates({ username, library, items, skipped, options, signal }) {
@@ -61,6 +112,8 @@ export async function startImport({ username, library, changed, options }) {
   try {
     tell(IDLE);
     say('Reading your collection…');
+    // One being added just now is noted before the library is compared with the collection.
+    await inFlight;
     const items = [], totals = new Set();
     for (let page = 1, pages = 1; page <= pages; page++) {
       const found = await collectionPage(username, page, { ...options, signal });

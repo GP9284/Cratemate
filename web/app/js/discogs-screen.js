@@ -2,8 +2,10 @@
 import { importState, resetImport, settleGone, startImport, stopImport, watchImport } from './discogs-import.js';
 import { isIn } from './crate-list.js';
 import {
-  bringBack, chooseFolders, collectionCount, collectionFolders, collectionValue, connect, discogsAccount, folderChoice, forgetDiscogs, lastSync,
+  bringBack, chooseAddingNew, chooseFolders, collectionCount, collectionFolders, collectionValue, connect, discogsAccount, folderChoice, forgetDiscogs,
+  isAddingNew, lastSync,
 } from './discogs.js';
+import { isOnlyHere } from './records.js';
 import { count, h, icon, openDialog } from './ui.js';
 import { areValuesHidden } from './value.js';
 
@@ -12,8 +14,9 @@ const outside = { target: '_blank', rel: 'noopener noreferrer' };
 
 /**
  * `library` is as `startImport` takes it, with `records()` for what's there now and `remove(records)`.
+ * `addOnlyHere(records, closed)` offers to add records to the collection.
  */
-export function openDiscogs({ library }) {
+export function openDiscogs({ library, addOnlyHere }) {
   const body = h('div', { class: 'sheet-body' });
   let unwatch = () => {};
   const dialog = openDialog('sheet discogs', 'Discogs', [
@@ -69,7 +72,7 @@ export function openDiscogs({ library }) {
     });
     const button = h('button', { class: 'wide chosen-button', type: 'submit' }, 'Connect');
     fill(
-      h('p', {}, 'Connect your Discogs account to bring your collection into CrateMate. Nothing on Discogs is changed.'),
+      h('p', {}, 'Connect your Discogs account to bring your collection into CrateMate, and to add new records to it. Nothing that’s on Discogs already is changed or removed.'),
       h('ol', { class: 'steps' },
         h('li', {}, 'Open ', h('a', { href: DEVELOPERS, ...outside }, 'your developer settings on Discogs'), ' and sign in.'),
         h('li', {}, 'Choose Generate new token.'),
@@ -86,7 +89,7 @@ export function openDiscogs({ library }) {
           button.disabled = false;
         }
       } }, h('div', { class: 'field' }, h('label', { for: 'discogs-token' }, 'Personal access token'), input), button),
-      h('p', { class: 'note' }, 'A token lets an app into your Discogs account. CrateMate only reads from it, and keeps the token on this device. You can revoke it on the same Discogs page at any time.'),
+      h('p', { class: 'note' }, 'A token lets an app into your Discogs account. CrateMate uses it to read your collection and add to it, and keeps the token on this device. You can revoke it on the same Discogs page at any time.'),
       status,
       removeButton(status, () => askForToken('Removed.')),
     );
@@ -116,6 +119,18 @@ export function openDiscogs({ library }) {
         folders.setAttribute('aria-pressed', String(isOn));
       },
     }, h('span', {}, h('strong', {}, 'Make crates from my folders'), folderCount), icon('check'));
+    const addsNew = h('button', {
+      class: 'tick', 'aria-pressed': String(isAddingNew()),
+      onclick: () => {
+        const isOn = !isAddingNew();
+        chooseAddingNew(isOn);
+        addsNew.setAttribute('aria-pressed', String(isOn));
+        library.changed();
+      },
+    }, h('span', {}, h('strong', {}, 'Add new records there too'), h('small', {}, 'Records you add in CrateMate go into your collection.')), icon('check'));
+    const onlyHere = h('button', { class: 'wide outline', hidden: true, onclick: () => {
+      addOnlyHere(library.records().filter(isOnlyHere), () => follow(importState()));
+    } });
     const start = h('button', { class: 'wide chosen-button', onclick: sync });
     const when = h('p', { class: 'note' });
     const gone = h('div', { class: 'gone' });
@@ -132,7 +147,8 @@ export function openDiscogs({ library }) {
     async function keep(ids) {
       try {
         for (const { discogsSaw, ...record } of await loaded(ids)) {
-          await library.save({ ...record, discogsInstanceID: null, discogsFolder: null, fromDiscogs: false }, []);
+          // Taken out over there, so it isn't to be sent back.
+          await library.save({ ...record, discogsInstanceID: null, discogsFolder: null, fromDiscogs: false, discogsPending: false }, []);
         }
         await library.changed();
         settleGone(ids);
@@ -210,11 +226,15 @@ export function openDiscogs({ library }) {
       status.textContent = message;
       remove.update(isChoosing);
       tell();
+      // Only once a sync has matched up what's in both.
+      const here = at && !isRunning ? library.records().filter(isOnlyHere).length : 0;
+      onlyHere.hidden = !here;
+      onlyHere.textContent = here === 1 ? '1 record is only in CrateMate' : `${here} records are only in CrateMate`;
     }
 
     fill(
       h('p', {}, `Connected as ${username}.`),
-      holds, folders, start, when, stop, status, back, gone, worth,
+      holds, folders, addsNew, start, when, stop, status, back, gone, onlyHere, worth,
       disconnect, leaving, remove,
     );
     follow(importState());
