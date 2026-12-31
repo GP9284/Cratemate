@@ -127,7 +127,7 @@ export function newRecord() {
     id: crypto.randomUUID(), artist: '', title: '', year: null, label: '', catalogueNumber: '',
     format: '', discs: 1, tracks: null, tracksGuessed: false, barcode: '', vinyl: '', notes: '', dateAdded: Date.now(),
     vinylCondition: '', sleeveCondition: '', value: null, valueCurrency: null, valueDate: null, rating: null,
-    musicBrainzID: null, albumID: null, coverID: null, coverColor: null, backID: null, insideIDs: [], vinylID: null, sideIDs: {}, isSample: false,
+    musicBrainzID: null, albumID: null, coverID: null, coverColor: null, isCoverRemoved: false, backID: null, insideIDs: [], vinylID: null, sideIDs: {}, isSample: false,
     genres: [], styles: [], crateIDs: [], country: '', discogsID: null, discogsInstanceID: null, discogsFolder: null, fromDiscogs: false,
   };
 }
@@ -178,6 +178,7 @@ export function cleanRecord(raw) {
   if (typeof raw.country === 'string') record.country = raw.country;
   for (const id of ['discogsID', 'discogsInstanceID', 'discogsFolder']) if (Number.isInteger(raw[id])) record[id] = raw[id];
   record.fromDiscogs = raw.fromDiscogs === true;
+  record.isCoverRemoved = raw.isCoverRemoved === true;
   const saw = raw.discogsSaw;
   if (typeof saw === 'object' && saw !== null) {
     record.discogsSaw = Object.fromEntries(SYNCED.filter((field) => Object.hasOwn(saw, field) && isPlain(saw[field])).map((field) => [field, saw[field]]));

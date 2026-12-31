@@ -35,6 +35,8 @@ export function pictureField(kind, currentID, changed, words = {}) {
   let picture, photo = null, shape = null, isBusy = false, preview = null;
   /** One that was downloaded. Losing it isn't losing the user's work. */
   let downloaded, isFetching = false;
+  /** Taken off on purpose, so another isn't to be found for it. */
+  let isRemoved = false;
 
   const box = h('div', { class: `cover-preview for-${kind}` });
   const status = h('p', { class: 'status', role: 'status' }), problem = h('p', { class: 'problem', role: 'alert' });
@@ -50,6 +52,7 @@ export function pictureField(kind, currentID, changed, words = {}) {
   const adjust = h('button', { class: 'quiet', type: 'button', onclick: () => adjustShape(text.hint) }, text.adjust);
   const remove = h('button', { class: 'quiet danger', type: 'button', onclick: () => {
     picture = currentID ? null : undefined;
+    isRemoved = true;
     photo = null;
     status.textContent = '';
     refresh();
@@ -113,6 +116,7 @@ export function pictureField(kind, currentID, changed, words = {}) {
         photo = read;
         shape = guessed.shape;
         if (made) picture = made;
+        isRemoved = false;
       });
       status.textContent = guessed.isGuess ? '' : text.found;
     } catch {
@@ -143,6 +147,7 @@ export function pictureField(kind, currentID, changed, words = {}) {
   return {
     element,
     get picture() { return picture; },
+    get isRemoved() { return isRemoved; },
     get isBusy() { return isBusy || isFetching; },
     get hasChanges() { return picture !== downloaded || isBusy; },
     /** Whether there's a picture, saved already or not. */
@@ -150,14 +155,15 @@ export function pictureField(kind, currentID, changed, words = {}) {
     /** Uses a picture made elsewhere. `from` is { photo, shape }, so it can still be adjusted. */
     set(made, from) {
       isFetching = false;
+      isRemoved = false;
       picture = made;
       ({ photo, shape } = from);
       problem.textContent = '';
       status.textContent = '';
       refresh();
     },
-    /** Uses a picture from the internet. */
-    async download(getBlob) {
+    /** Uses a picture from the internet. One the user picked out themselves counts as a change of theirs. */
+    async download(getBlob, { isChosen = false } = {}) {
       isFetching = true;
       status.textContent = `Getting the ${name}…`;
       refresh();
@@ -170,7 +176,13 @@ export function pictureField(kind, currentID, changed, words = {}) {
       }
       if (!isFetching) return;
       isFetching = false;
-      if (made) picture = downloaded = made;
+      if (made) {
+        picture = made;
+        downloaded = isChosen ? downloaded : made;
+        isRemoved = false;
+        // There's nothing of the old photo to adjust.
+        photo = null;
+      }
       status.textContent = made ? '' : 'No cover was found. You can photograph the sleeve.';
       refresh();
     },

@@ -16,9 +16,15 @@ Only on the device, in the browser's own database. Your library is never uploade
 
 ## Looking records up
 
-Barcodes, searches, the words read from a photo and, to find genres, artists and titles are sent to [MusicBrainz](https://musicbrainz.org), and covers come from the [Cover Art Archive](https://coverartarchive.org). Both are free and need no account. Pictures stay on the device.
+Barcodes, searches, the words read from a photo and, to find genres and artwork, artists and titles are sent to [MusicBrainz](https://musicbrainz.org), and covers come from the [Cover Art Archive](https://coverartarchive.org). Both are free and need no account. Pictures stay on the device.
 
 Searching by photo reads the words on the sleeve or label. It doesn't recognise artwork, so a cover with no words on it won't be found.
+
+## Artwork
+
+A record with no picture of its sleeve is given one when the app is open and online. It tries the pressing the record is known to be, then its barcode, then any album of the same name, so words such as "Remastered" and the numbers Discogs adds to artists don't get in the way. A record that nothing was found for is asked about again after a month, or once its artist or title changes. One whose picture you removed is left without.
+
+**Find artwork**, when adding or editing a record, shows the pictures there are, the pressings most like yours first. Tap the one that matches your sleeve. A photo of your own can always replace it.
 
 ## The look
 
@@ -118,7 +124,8 @@ There's nothing to install or build. In this folder, `npm start` serves the app 
 - `app/js/pull-out.js` and `app/js/record-view.js`: pulling a record out and sliding out its vinyl
 - `app/js/sleeve.js` and `app/js/photo-viewer.js`: turning the sleeve over, and its photos full screen
 - `app/js/crate-list.js` and `crate-screens.js`: the rules for your crates, and choosing what the library shows
-- `app/js/genres.js`, `genre-picker.js` and `genre-fill.js`: the genres there are, choosing them, and looking them up
+- `app/js/genres.js` and `genre-picker.js`: the genres there are, and choosing them
+- `app/js/artwork.js`, `art-picker.js` and `backfill.js`: finding pictures of sleeves, choosing one, and looking up what records are missing
 - `app/vendor/`: copied from npm. [zxing-wasm](https://github.com/Sec-ant/zxing-wasm) reads barcodes (MIT). [Tesseract.js](https://github.com/naptha/tesseract.js) reads words (Apache 2.0), with its English data. Only the source map links were removed
 - `app/js/scan-flow.js`, `framing.js` and `camera.js`: the guided scan and the camera it shares with the barcode reader
 - `app/js/value.js`: condition grades, currencies and the Discogs search

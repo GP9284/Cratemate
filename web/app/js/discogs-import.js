@@ -2,7 +2,8 @@
 import { collectionFolders, collectionPage, folderChoice, leftOut, rememberSync } from './discogs.js';
 import { coverAddress, isChanged, planFolders, planImport, syncRecord } from './discogs-map.js';
 import { coverFrom, readPhoto } from './images.js';
-import { downloadCover, lookUp } from './lookup.js';
+import { findCover } from './artwork.js';
+import { lacksCover } from './backfill.js';
 import { count } from './ui.js';
 
 const watchers = new Set();
@@ -110,7 +111,7 @@ export async function startImport({ username, library, changed, options, getCove
     const gone = isAll ? plan.gone.map(({ id, title, artist }) => ({ id, title, artist })) : [];
 
     const addresses = new Map(items.map((item) => [item.instance_id, coverAddress(item)]));
-    const bare = (await library.all()).filter((record) => addresses.has(record.discogsInstanceID) && !record.coverID);
+    const bare = (await library.all()).filter((record) => addresses.has(record.discogsInstanceID) && lacksCover(record));
     let missing = 0;
     for (const [i, record] of bare.entries()) {
       signal.throwIfAborted();
@@ -120,7 +121,7 @@ export async function startImport({ username, library, changed, options, getCove
       // It may have been deleted, or given a picture, while this one was on its way.
       const now = cover && await library.load(record.id);
       signal.throwIfAborted();
-      if (now && !now.coverID) await library.save({ ...now, coverID: cover.id, coverColor: cover.color }, [cover]);
+      if (now && lacksCover(now)) await library.save({ ...now, coverID: cover.id, coverColor: cover.color }, [cover]);
       if (!cover) missing += 1;
       if (i % 12 === 11) await changed();
     }
@@ -152,10 +153,9 @@ function summary({ linked, notVinyl, leftOut: skipped }, { added, updated, sorte
 }
 
 const pause = (time) => new Promise((done) => { setTimeout(done, time); });
-const isSameName = (a, b) => a.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '') === b.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 const pictureFrom = async (blob) => coverFrom(await readPhoto(blob));
 
-/** Discogs' picture, or if that can't be had, the Cover Art Archive's for an album of the same name. */
+/** Discogs' picture, or if that can't be had, one from the Cover Art Archive. */
 export function coverFinder({ fetch = globalThis.fetch, picture = pictureFrom, wait = pause } = {}) {
   let failures = 0;
   return async (record, address, signal) => {
@@ -174,10 +174,7 @@ export function coverFinder({ fetch = globalThis.fetch, picture = pictureFrom, w
     }
     // MusicBrainz asks for no more than a request a second.
     await wait(1100);
-    const matches = (await lookUp(`${record.artist} ${record.title}`, { signal, fetch }))
-      .filter((match) => isSameName(match.title, record.title) && isSameName(match.artist, record.artist));
-    const match = matches.find((each) => record.catalogueNumber && isSameName(each.catalogueNumber, record.catalogueNumber)) ?? matches[0];
-    const blob = match && await downloadCover(match);
+    const blob = await findCover(record, { signal, fetch, wait });
     return blob ? picture(blob) : null;
   };
 }

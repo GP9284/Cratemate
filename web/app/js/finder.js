@@ -3,7 +3,8 @@ import { digitsOf, isBarcode, isSameBarcode } from './barcode.js';
 import { byline } from './cover.js';
 import { openEditor } from './editor.js';
 import { viewsForReading, readPhoto } from './images.js';
-import { LookupError, detailsFrom, downloadCover, groupByAlbum, lookUp, lookUpWords } from './lookup.js';
+import { findCover } from './artwork.js';
+import { LookupError, detailsFrom, groupByAlbum, lookUp, lookUpWords } from './lookup.js';
 import { readWords } from './read-words.js';
 import { scanBarcode } from './scanner.js';
 import { swipeBack } from './swipe.js';
@@ -42,7 +43,7 @@ export function openFinder({ records, save, open }) {
       note: (version) => (owned(version) ? 'In your library' : ''),
       choose: (version) => edit({
         details: version ? detailsFrom(version, barcode) : unsureDetails(album, barcode),
-        getCover: () => downloadCover(version ?? { id: null, groupID: album.albumID }),
+        getCover: () => findCover({ musicBrainzID: version?.id ?? null, albumID: album.albumID, artist: album.artist, title: album.title, barcode }),
         note: version && owned(version) ? 'You already have this record. Saving adds another copy.' : 'Check the details, then save.',
       }, versions),
     });
