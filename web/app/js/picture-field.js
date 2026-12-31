@@ -6,7 +6,7 @@ import { coverFrom, guessCorners, guessDisc, imageURL, makeCover, makeDisc, make
 import { h, icon } from './ui.js';
 
 const sleeve = {
-  name: 'cover', take: 'Photograph sleeve', guess: (photo) => { const { corners, isGuess } = guessCorners(photo); return { shape: corners, isGuess }; },
+  name: 'cover', take: 'Photograph sleeve', guess: async (photo) => { const { corners, isGuess } = await guessCorners(photo); return { shape: corners, isGuess }; },
   cut: makeCover, edit: editCorners, adjust: 'Adjust the corners', looking: 'Looking for the sleeve…', cutting: 'Straightening…',
   found: 'Straightened. If it isn’t right, adjust the corners.', hint: 'Drag the corners to the edges of the sleeve.',
   unclear: 'The edges weren’t clear. Drag the corners to the edges of the sleeve.',
@@ -117,7 +117,7 @@ export function pictureField(kind, currentID, changed, words = {}, address = '')
     try {
       await work(text.looking, async () => {
         const read = await readPhoto(file);
-        guessed = guess(read);
+        guessed = await guess(read);
         const made = guessed.isGuess ? null : await cut(read, guessed.shape);
         photo = read;
         shape = guessed.shape;

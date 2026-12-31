@@ -1,6 +1,6 @@
 // The year in review, as full-screen cards to swipe through.
+import { thumbFor } from './images.js';
 import { cssColor, inkOn } from './records.js';
-import { loadThumb } from './store.js';
 import { swipeBackFirst } from './swipe.js';
 import { h, icon, openDialog, sendPicture } from './ui.js';
 import { CARD, cardColor, drawCard, loadFonts } from './year-card.js';
@@ -13,7 +13,7 @@ async function coversFor(blocks, known) {
   const shown = blocks.flatMap((block) => [block.played, ...(block.records ?? [])]).filter((played) => played?.record?.coverID);
   await Promise.all(shown.filter((played) => !known.has(played.id)).map(async (played) => {
     try {
-      const buffer = await loadThumb(played.record.coverID);
+      const buffer = await thumbFor(played.record.coverID);
       if (buffer) known.set(played.id, await createImageBitmap(new Blob([buffer], { type: 'image/jpeg' })));
     } catch {
       // Its name is drawn instead.

@@ -17,14 +17,14 @@ const UNUSABLE = 'That photo couldn’t be used. Try another one.';
 const SIZE = { width: 3840, height: 2160 };
 
 /** The outline to cut a shot from the camera by. The guide is trusted over edges found well away from it. */
-function shapeOf(kind, photo, { square, circle }) {
+async function shapeOf(kind, photo, { square, circle }) {
   // Inside can be any shape, so it's kept as it was taken.
   if (kind === 'inside') return WHOLE;
   if (kind === 'disc') {
-    const { shape, isGuess } = guessDisc(photo);
+    const { shape, isGuess } = await guessDisc(photo);
     return !isGuess && isNearCircle(shape, circle) ? shape : circle;
   }
-  const found = findCorners(photo);
+  const found = await findCorners(photo);
   return found && isNearSquare(found, square) ? found : square;
 }
 
@@ -172,7 +172,7 @@ export function scanRecord({ sides, have = new Set() }) {
       const { kind } = steps[at];
       // Taken at once, before the camera moves. All of it for the inside.
       const photo = grab(video, kind === 'inside' ? { x: 0, y: 0, ...size } : frame.crop);
-      await work('Looking at it…', () => cut(photo, shapeOf(kind, photo, frame)));
+      await work('Looking at it…', async () => cut(photo, await shapeOf(kind, photo, frame)));
     }
 
     async function read(chosen) {
@@ -180,7 +180,7 @@ export function scanRecord({ sides, have = new Set() }) {
       let photo = null, guessed = null;
       await work('Looking at it…', async () => {
         photo = await readPhoto(chosen);
-        guessed = kind.guess(photo);
+        guessed = await kind.guess(photo);
         if (!guessed.isGuess) await cut(photo, guessed.shape);
       });
       if (!guessed?.isGuess || isClosed) return;
