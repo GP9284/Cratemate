@@ -195,7 +195,7 @@ export async function openRecord(record, source, { edit, chooseVersion, remove, 
   const crateBox = cratePanel(record, shelves);
   const plays = playPanel(record, history, crateBox.draw);
   const playNow = h('button', { class: 'pill solid', onclick: () => openNowPlaying(record, {
-    history, picture, playID: plays.playID, closed: (id) => plays.adopt(id),
+    history, keep, picture, playID: plays.playID, closed: (id) => plays.adopt(id),
   }) }, icon('play'), 'Playing now');
   const scroller = h('div', { class: 'scroller' }, album, sides.buttons, turner,
     h('div', { class: 'row vinyl-buttons' }, playNow, vinylButton, addPicture,

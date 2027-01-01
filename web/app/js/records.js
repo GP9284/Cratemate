@@ -1,4 +1,5 @@
 // The rules for records: what one holds, what can be saved, and how they're sorted.
+import { SPEEDS } from './needle.js';
 import { cleanDiscs } from './plays.js';
 import { cleanTracks, discsFor, parseTracks, tracksText } from './tracks.js';
 import { GRADES, parseAmount } from './value.js';
@@ -151,7 +152,7 @@ export function newRecord() {
   return {
     id: crypto.randomUUID(), artist: '', title: '', year: null, label: '', catalogueNumber: '',
     format: '', discs: 1, tracks: null, tracksGuessed: false, barcode: '', vinyl: '', notes: '', dateAdded: Date.now(),
-    vinylCondition: '', sleeveCondition: '', value: null, valueCurrency: null, valueDate: null, rating: null,
+    vinylCondition: '', sleeveCondition: '', value: null, valueCurrency: null, valueDate: null, rating: null, rpm: null,
     musicBrainzID: null, albumID: null, coverID: null, coverColor: null, isCoverRemoved: false, discogsCover: null, backID: null, insideIDs: [], vinylID: null, sideIDs: {}, isSample: false,
     genres: [], styles: [], crateIDs: [], country: '', discogsID: null, discogsInstanceID: null, discogsFolder: null, fromDiscogs: false,
   };
@@ -209,6 +210,7 @@ export function cleanRecord(raw) {
     if (Number.isFinite(raw.valueDate)) record.valueDate = raw.valueDate;
   }
   if (RATINGS.includes(raw.rating)) record.rating = raw.rating;
+  if (SPEEDS.includes(raw.rpm)) record.rpm = raw.rpm;
   record.discs = cleanDiscs(raw.discs);
   record.tracks = cleanTracks(raw.tracks);
   record.tracksGuessed = raw.tracksGuessed === true;
