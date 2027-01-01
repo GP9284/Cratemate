@@ -25,8 +25,15 @@ export const songAt = (times, elapsed) => times.findIndex(({ end }) => elapsed <
 
 export const armAngle = (progress) => ARM.first + (ARM.last - ARM.first) * Math.min(1, Math.max(0, progress));
 
-/** Milliseconds for one turn. Seven inch singles go round at 45, and the rest at 33⅓. */
-export const turnTime = (format) => (/(^|\D)7\s*["”″]/.test(format ?? '') ? 60_000 / 45 : 1800);
+/** Milliseconds for one turn at each speed, in revolutions a minute. */
+const TURNS = { 33: 1800, 45: 60_000 / 45, 78: 60_000 / 78 };
+/** As in "45 RPM" or "33 ⅓ RPM". */
+const SPEED = /(?<!\d)(33|45|78)(?:\s*(?:⅓|1\/3|\.\d+))?\s*rpm/i;
+/** Written 7-inch here, and 7" by Discogs. */
+const SEVEN_INCH = /(?<!\d)7(?:\s*["”″]|[\s-]*in(?:ch)?\b)/i;
+
+/** Milliseconds for one turn: the speed the format gives, or else 45 for a seven inch and 33⅓ for the rest. */
+export const turnTime = (format) => TURNS[SPEED.exec(format ?? '')?.[1] ?? (SEVEN_INCH.test(format ?? '') ? 45 : 33)];
 
 // A watch is when the needle went down, and when it was lifted if it's up.
 export const startWatch = (now, from = 0) => ({ startedAt: now - from, heldAt: null });

@@ -8,6 +8,7 @@ export const RELEASES = [
       'This What’s new page.',
       'Now playing: tap Playing now on a record to watch it turn on a turntable, follow the songs on each side and flip it over.',
       'A choice of turntables, drawn after Technics, Rega, Pro-Ject, Audio-Technica and Fluance models.',
+      'Fixed: 7-inch singles now turn at 45 on the turntable, as does any record whose format says 45 RPM.',
     ],
   },
   {

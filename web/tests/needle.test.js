@@ -37,9 +37,14 @@ test('time stops while the needle is lifted, and carries on after', () => {
 test('the arm works inwards, and singles turn faster', () => {
   assert.deepEqual([armAngle(-1), armAngle(0), armAngle(1), armAngle(2)], [ARM.first, ARM.first, ARM.last, ARM.last]);
   assert.ok(armAngle(0.5) > ARM.first && armAngle(0.5) < ARM.last);
-  assert.equal(turnTime('LP'), 1800);
-  assert.equal(turnTime(null), 1800);
-  assert.equal(Math.round(turnTime('7"')), 1333);
-  assert.equal(Math.round(turnTime('2 × 7" Vinyl')), 1333);
-  assert.equal(turnTime('17" display'), 1800);
+});
+
+test('the record turns at the speed its format gives, and a seven inch at 45 without one', () => {
+  const rpm = (format) => Math.round((60_000 / turnTime(format)) * 10) / 10;
+  // As the app writes them, then as Discogs does.
+  for (const format of ['7-inch', '2 × 7-inch', '7"', '2 × 7" Vinyl', '7 inch', '7in']) assert.equal(rpm(format), 45, format);
+  for (const format of ['12", 45 RPM, Single', 'LP, 45rpm', '2 × LP, 45 RPM']) assert.equal(rpm(format), 45, format);
+  for (const format of ['LP', '12-inch', '10-inch', '17" display', '17-inch', null]) assert.equal(rpm(format), 33.3, String(format));
+  for (const format of ['7", 33 ⅓ RPM, EP', '7-inch, 33 1/3 RPM', 'LP, 33.3 RPM']) assert.equal(rpm(format), 33.3, format);
+  assert.equal(rpm('10", 78 RPM'), 78);
 });
