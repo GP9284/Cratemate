@@ -38,6 +38,8 @@ The colours, the wooden crate, the lettered titles and the divider tabs that swi
 
 In the crate view the sleeves stand in a box, seen from a little above. Drag down or flick to tip them forward one after another, and drag up to stand them back.
 
+In Cover flow they stand upright along a wooden shelf. Drag or flick sideways, and each turns out to face you as you get to it. The others show their edges, in the colour of their covers.
+
 ## Crates and filters
 
 Tap the **Library** title to choose what's shown: all your records or one of your crates, narrowed by artist, genre, decade, format, rating or never played. These combine, work in all three views and with search, and are forgotten when the app closes.

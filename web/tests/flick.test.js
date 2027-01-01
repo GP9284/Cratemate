@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CRATE_DEPTH, CRATE_PILE, DOWN, LEFT, cratePose, dragged, glideTime, landing } from '../app/js/flick.js';
+import { CRATE_DEPTH, CRATE_PILE, DOWN, LEFT, cratePose, dragged, glideTime, landing, shelfPose, shelfReach } from '../app/js/flick.js';
 
 test('dragging down moves on, and stops at both ends', () => {
   assert.equal(dragged(2, 80, 10, DOWN), 3);
@@ -39,3 +39,22 @@ test('sleeves fade out at both ends of what’s drawn, so none pops up', () => {
   assert.equal(cratePose(CRATE_DEPTH + 1).opacity, 0);
 });
 
+test('the sleeve you are at faces you, and the rest stand in a row either side', () => {
+  const front = shelfPose(0);
+  assert.equal(Math.abs(front.x) + Math.abs(front.angle) + front.shade, 0);
+  assert.ok(front.z > 0);
+  for (const distance of [1, 2.5, 6]) {
+    const right = shelfPose(distance), left = shelfPose(-distance);
+    assert.deepEqual([right.x, right.angle, right.shade, right.z], [-left.x, -left.angle, left.shade, 0]);
+    assert.ok(Math.abs(right.angle) > 75);
+    assert.ok(right.x > shelfPose(distance - 0.5).x);
+  }
+});
+
+test('enough sleeves are drawn to fill the shelf, however wide', () => {
+  for (const [width, side] of [[320, 90], [390, 218], [1080, 290], [1366, 200]]) {
+    // The last one drawn stands beyond the edge.
+    assert.ok(shelfPose(shelfReach(width, side) - 1).x * side > width / 2);
+  }
+  assert.equal(shelfReach(0, 0), 0);
+});
