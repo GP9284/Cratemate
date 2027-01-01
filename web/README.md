@@ -1,6 +1,6 @@
 # CrateMate web app
 
-CrateMate as a web app. You can look through your records as a crate, a cover flow or a wall, group them into your own crates, search and filter them, add records by barcode, photo or search, choose which version you have, and photograph the sleeve, inside and out, and the vinyl. Each record can have a star rating, its condition and its median value, and you can note each time you play it. Pulling a record out lets you slide the vinyl out of its sleeve. Swiping right goes back.
+CrateMate as a web app. You can look through your records as a crate, a shelf or a wall, group them into your own crates, search and filter them, add records by barcode, photo or search, choose which version you have, and photograph the sleeve, inside and out, and the vinyl. Each record can have a star rating, its condition and its median value, and you can note each time you play it. Pulling a record out lets you slide the vinyl out of its sleeve. Swiping right goes back.
 
 ## Put it on your iPhone or iPad
 
@@ -38,13 +38,13 @@ The colours, the wooden crate, the lettered titles and the divider tabs that swi
 
 In the crate view the sleeves stand in a box, seen from a little above. Drag down or flick to tip them forward one after another, and drag up to stand them back.
 
-In Cover flow they stand upright along a wooden shelf. Drag or flick sideways, and each turns out to face you as you get to it. The others show their edges, in the colour of their covers.
+In the shelf view they stand upright along a wooden shelf. Drag or flick sideways, and each turns out to face you as you get to it. The others show their edges, in the colour of their covers.
 
 ## Crates and filters
 
 Tap the **Library** title to choose what's shown: all your records or one of your crates, narrowed by artist, genre, decade, format, rating or never played. These combine, work in all three views and with search, and are forgotten when the app closes.
 
-Swipe sideways in the library to turn to the next crate and back: all your records come first, then your crates in their order, and each keeps your place. In Cover flow, where sideways moves through the covers, swipe across the top of the screen.
+Swipe sideways in the library to turn to the next crate and back: all your records come first, then your crates in their order, and each keeps your place. In the shelf view, where sideways moves through the covers, swipe across the top of the screen.
 
 A crate is a group you name, such as favourites or a set for a party, and a record can be in several. Make one there, then tick records into it with **Choose records**, or from the **Crates** buttons on a record's screen. **Edit crates** renames, reorders and deletes them; deleting a crate keeps its records. Backups include crates.
 
@@ -57,6 +57,10 @@ Every record has a genre. A record found by barcode, photo or search has it fill
 Genres are the broad ones Discogs uses, such as Rock or Jazz, so crates treat records from anywhere alike. Finer ones, such as soft rock, are kept too and can be searched for.
 
 Genres come with records imported from Discogs, and can be typed in **Edit** for the others.
+
+## What's new
+
+**What's new**, under the **⋯** button, lists what each release added or changed. The list is in `app/js/releases.js`, and every new feature adds to it.
 
 ## Ratings
 

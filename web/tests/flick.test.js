@@ -8,7 +8,7 @@ test('dragging down moves on, and stops at both ends', () => {
   assert.equal(dragged(9, 500, 10, DOWN), 9);
 });
 
-test('dragging left moves on in Cover flow', () => {
+test('dragging left moves on along the shelf', () => {
   assert.equal(dragged(2, -75, 10, LEFT), 3);
   assert.equal(landing(2, 75, 0, 10, LEFT), 1);
 });

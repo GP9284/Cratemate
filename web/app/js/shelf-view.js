@@ -11,9 +11,9 @@ const BOARD = 26;
 
 const sleeveSide = ({ width, height }) => Math.max(0, Math.min(width * 0.56, (height - BOARD) * 0.78));
 
-export function coverFlowView({ records, startID, open, moved }) {
+export function shelfView({ records, startID, open, moved }) {
   let index = 0, drawn = '';
-  const title = h('div', { class: 'flow-title' }), artist = h('div', { class: 'flow-artist' });
+  const title = h('div', { class: 'rack-title' }), artist = h('div', { class: 'rack-artist' });
   const slider = records.length > 1 && h('input', {
     type: 'range', min: 0, max: records.length - 1, step: 'any', 'aria-label': 'Skim through the library',
     oninput: () => browser.skim(Number(slider.value)),
@@ -38,7 +38,7 @@ export function coverFlowView({ records, startID, open, moved }) {
     make(i) {
       const cover = coverElement(records[i]);
       loadCover(cover, records[i]);
-      return h('div', { class: 'item flow-cover' }, cover,
+      return h('div', { class: 'item rack-sleeve' }, cover,
         h('div', { class: 'spine', style: { 'background-color': cssColor(colorOf(records[i])) } }));
     },
     arrange({ width, height }) {
@@ -81,7 +81,7 @@ export function coverFlowView({ records, startID, open, moved }) {
 
   return {
     stop: browser.stop,
-    element: h('div', { class: 'browser' }, browser.stage, h('div', { class: 'flow-front' },
+    element: h('div', { class: 'browser' }, browser.stage, h('div', { class: 'rack-front' },
       // The cover above already reads this out.
       h('div', { 'aria-hidden': 'true' }, title, artist), slider,
       h('button', { class: 'wide chosen-button', onclick: () => browser.openFront() }, 'Open record'))),
