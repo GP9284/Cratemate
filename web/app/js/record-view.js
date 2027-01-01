@@ -3,6 +3,7 @@ import { byline, colorOf } from './cover.js';
 import { cratePanel } from './crate-screens.js';
 import { discogsPanel } from './discogs-panel.js';
 import { imageURL, thumbURL } from './images.js';
+import { openNowPlaying } from './now-playing.js';
 import { playPanel } from './play-log.js';
 import { sidesOf } from './plays.js';
 import { RATINGS, cssColor, inkOn, ratingName, isDiscogsPicture, vinylPhotos } from './records.js';
@@ -192,13 +193,17 @@ export async function openRecord(record, source, { edit, chooseVersion, remove, 
     ['Genre', [...(record.genres ?? []), ...(record.styles ?? [])].join(', ')], ['Notes', record.notes],
   ].filter(([, value]) => value);
   const crateBox = cratePanel(record, shelves);
+  const plays = playPanel(record, history, crateBox.draw);
+  const playNow = h('button', { class: 'pill solid', onclick: () => openNowPlaying(record, {
+    history, picture, playID: plays.playID, closed: (id) => plays.adopt(id),
+  }) }, icon('play'), 'Playing now');
   const scroller = h('div', { class: 'scroller' }, album, sides.buttons, turner,
-    h('div', { class: 'row vinyl-buttons' }, vinylButton, addPicture,
+    h('div', { class: 'row vinyl-buttons' }, playNow, vinylButton, addPicture,
       h('a', { class: 'outline pill', href: pictureSearch(record), target: '_blank', rel: 'noopener noreferrer' }, 'Search images'),
       h('button', { class: 'outline pill', onclick: () => openShare(record) }, 'Share')),
     h('h2', {}, record.title), h('p', { class: 'byline' }, byline(record)),
     ratingStars(record, keep, crateBox.draw),
-    playPanel(record, history, crateBox.draw),
+    plays.element,
     crateBox.element,
     trackList(record, keep),
     details.length > 0 && h('dl', {}, details.map(([name, value]) => h('div', { class: ['Median value', 'Genre', 'Notes', 'Vinyl'].includes(name) && 'across' }, h('dt', {}, name), h('dd', {}, value)))),

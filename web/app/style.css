@@ -122,6 +122,79 @@ main { height: 100dvh; display: flex; flex-direction: column; overflow-x: clip; 
 .no-matches > :first-child { margin-top: 0; }
 .filtered { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 0; }
 
+/* Now playing: the sleeve stands behind a turntable, seen from a little above. */
+.playing { background: var(--record); color: var(--on-record); }
+.playing .bar { justify-content: flex-start; gap: 14px; padding-block: 6px; }
+.playing .bar h2 { font-size: 26px; }
+.playing .scroller { overflow-x: hidden; gap: 10px; }
+.playing .scroller > .np-stage { width: min(100%, 47dvh, 520px); }
+.np-sleeve { width: 54%; aspect-ratio: 1; margin: 0 auto -3%; border-radius: 4px; overflow: hidden; box-shadow: 0 8px 28px rgb(0 0 0 / 50%); }
+.np-sleeve img, .np-sleeve .cover { width: 100%; height: 100%; object-fit: cover; display: block; }
+.np-deck { position: relative; aspect-ratio: 100 / 60; perspective: 1400px; }
+.np-plinth {
+  position: absolute; left: 6%; top: 50%; width: 88%; aspect-ratio: 100 / 86; margin-top: -40%; transform: rotateX(46deg);
+  border: 3px solid var(--wood-line); border-radius: 18px; background: linear-gradient(160deg, var(--wood-light), var(--wood) 60%);
+  box-shadow: 0 16px 0 var(--wood-line), 0 30px 36px rgb(0 0 0 / 45%);
+}
+.np-plinth > svg { position: absolute; inset: 0; width: 100%; height: 100%; stroke: none; overflow: visible; }
+.np-plinth > svg:last-child { z-index: 1; pointer-events: none; }
+.np-plinth .platter { fill: #101214; }
+.np-plinth .dots { fill: none; stroke: #b9bec3; stroke-width: 0.9; stroke-dasharray: 0.5 1.6; }
+.np-plinth .metal { fill: #d7dade; stroke: #6d737a; stroke-width: 0.6; }
+.np-plinth .rest { fill: #6d737a; }
+.np-plinth .arm { fill: #eef0f2; stroke: #6d737a; stroke-width: 0.5; transform-origin: 89px 14px; transform: rotate(var(--arm, 0deg)); transition: transform 0.9s cubic-bezier(0.4, 0, 0.2, 1); }
+.np-plinth .arm .tube { fill: none; stroke: #e4e7ea; stroke-width: 2.4; stroke-linecap: round; }
+.np-plinth .arm .head { fill: var(--navy); }
+.np-plinth .shadow { opacity: 0.35; transform: translate(0.8px, 1.4px); transition: transform 0.4s; }
+.np-plinth .shadow .arm, .np-plinth .shadow .arm * { fill: #000; stroke: none; }
+.np-plinth .shadow .tube { stroke: #000; }
+.np-plinth .lift { transition: transform 0.4s; }
+.playing.lifted .lift { transform: translate(0, -2.5px); }
+.playing.lifted .shadow { transform: translate(2.5px, 3px); }
+.np-record { position: absolute; left: 5%; top: 5.81%; width: 76%; aspect-ratio: 1; }
+.np-disc { width: 100%; height: 100%; border-radius: 50%; overflow: hidden; box-shadow: 0 2px 6px rgb(0 0 0 / 55%); }
+.np-disc img, .np-drawn { width: 100%; height: 100%; display: block; object-fit: cover; }
+.np-drawn { display: grid; place-items: center; border-radius: 50%; }
+/* The cover, as the label, with the spindle through it. */
+.np-label { position: relative; width: 40%; aspect-ratio: 1; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 2px rgb(0 0 0 / 30%); }
+.np-label .cover { width: 100%; height: 100%; }
+.np-label::after { content: ''; position: absolute; inset: calc(50% - 4px); border-radius: 50%; background: #d7dade; box-shadow: 0 0 0 1px rgb(0 0 0 / 50%); }
+.np-about { text-align: center; }
+.np-about h3 { font: 800 28px/1.1 var(--title); overflow-wrap: anywhere; }
+.np-about p { font-weight: 700; }
+.np-sides { justify-content: center; }
+.np-sides .choice { border: 2px solid currentColor; }
+.np-sides .choice[aria-pressed=true] { background: var(--on-record); color: var(--record); border-color: var(--on-record); }
+.np-song { min-height: 1.3em; font: 800 24px/1.2 var(--title); text-align: center; overflow-wrap: anywhere; }
+/* Three bars that bob while it plays. */
+.playing.sounding .np-song::before {
+  content: ''; display: inline-block; width: 16px; height: 16px; margin-right: 8px; background: currentColor;
+  clip-path: polygon(0 40%, 25% 40%, 25% 100%, 37% 100%, 37% 0, 62% 0, 62% 100%, 75% 100%, 75% 60%, 100% 60%, 100% 100%, 0 100%);
+  animation: np-bob 0.7s ease-in-out infinite alternate; transform-origin: bottom;
+}
+@keyframes np-bob { to { transform: scaleY(0.55); } }
+.np-progress > div { height: 6px; border-radius: 3px; overflow: hidden; background: color-mix(in srgb, currentColor 30%, transparent); }
+.np-progress i { display: block; height: 100%; background: currentColor; }
+.np-progress p { display: flex; justify-content: space-between; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.np-counted { min-height: 44px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; font-weight: 700; }
+.np-counted .text-button { text-decoration: underline; padding: 0; }
+.np-tracks { list-style: none; padding: 0; border-top: 2px solid; }
+.np-tracks li > * { display: flex; gap: 12px; align-items: baseline; width: 100%; min-height: 44px; padding: 10px 8px; text-align: left; border-radius: 10px; }
+.np-tracks .number { min-width: 2.4em; font-weight: 700; }
+.np-tracks .song { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.np-tracks li[data-now] > * { background: var(--on-record); color: var(--record); font-weight: 700; }
+.np-hint { font-size: 14px; text-align: center; }
+@media (prefers-reduced-motion: reduce) {
+  .np-plinth .arm, .np-plinth .shadow, .np-plinth .lift { transition: none; }
+  .playing.sounding .np-song::before { animation: none; }
+}
+/* Side by side on a screen that's wider than it's tall, such as an iPad on its side. */
+@media (orientation: landscape) and (min-width: 900px) {
+  .playing .scroller { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: min-content; column-gap: 32px; align-content: start; }
+  .playing .scroller > * { max-width: 520px; grid-column: 2; }
+  .playing .scroller > .np-stage { grid-column: 1; grid-row: 1 / span 20; width: min(100%, 72dvh); position: sticky; top: 0; align-self: start; }
+}
+
 /* Crate */
 /* A cover, or a record on a plain sleeve when there isn't one. */
 .cover { overflow: hidden; }

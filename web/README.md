@@ -78,6 +78,14 @@ It picks from the crate and filters that are showing. Tap the line under the ree
 
 **Play history**, on a record or in Settings, is where plays are changed or deleted. Deleting a record keeps its plays. Backups include them.
 
+## Now playing
+
+**Playing now**, on a record's screen, puts it on: the sleeve stands behind a turntable, the vinyl comes down out of it, turns, and the arm works its way in. A photo of the side is used if there is one, and otherwise the vinyl is drawn with the cover as its label.
+
+The app can't hear the music, so where it's got to is timed from when the needle went down. When the songs' lengths are known, the one playing is marked, tapping another moves the needle there, and the arm goes back to its rest at the end of the side. **Flip to side B** turns the record over.
+
+Putting a side on notes it as played. **Don't count side A** takes it off again, and a play already noted with **Played it** isn't counted twice. The screen stays awake while a side plays.
+
 ## Tracks
 
 A record's screen lists its songs under the side each is on. They come from MusicBrainz for the pressing chosen, the first time the record is opened, and are then kept. A record added by hand has **Find the track listing**, which uses a pressing of the same album and says so. The listing can be typed or put right in **Edit**, such as `A1. Dreams`.
