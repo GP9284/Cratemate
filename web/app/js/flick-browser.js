@@ -5,7 +5,7 @@ import { h } from './ui.js';
 
 /**
  * `records` are already sorted, and not empty. `perRecord` is DOWN or LEFT, the way to drag to move on.
- * - `visible(position)`: the first record to draw, and the one after the last
+ * - `visible(position, size)`: the first record to draw, and the one after the last
  * - `make(index)`: an element with the class "item"
  * - `arrange(size, isCalm)`: gives a function that places an item: (element, index, distance from the front)
  * - `changed(index, position)`: something moved
@@ -21,7 +21,7 @@ export function flickBrowser({ records, startID, perRecord, open, moved, visible
   const stage = h('div', { class: 'stage', role: 'button', tabindex: 0 });
 
   function render() {
-    const [from, to] = visible(position);
+    const [from, to] = visible(position, size);
     const first = Math.max(0, from), last = Math.min(records.length, to);
     for (const [i, old] of items) {
       if (i >= first && i < last) continue;

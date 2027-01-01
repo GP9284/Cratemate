@@ -46,3 +46,27 @@ export function cratePose(distance) {
 
 const clamp01 = (value) => Math.max(0, Math.min(1, value));
 
+/** On the shelf, how far along the gap either side of the front sleeve is, and each sleeve after that, in sleeve widths. */
+const GAP = 0.6, STACKED = 0.066;
+
+/**
+ * How a sleeve stands on the shelf. `distance` is 0 for the one turned out to face you, above 0 for those to
+ * its right and below 0 for those to its left, which stand upright in rows, nearly edge on. `x` and `z` are in
+ * sleeve widths, and `angle` in degrees.
+ */
+export function shelfPose(distance) {
+  const turn = Math.max(-1, Math.min(1, distance)), along = Math.abs(distance);
+  return {
+    x: turn * GAP + (distance - turn) * STACKED,
+    // The one you're looking at is drawn out a little.
+    z: (1 - Math.abs(turn)) * 0.14,
+    // Quick to turn away, so two passing don't cover each other.
+    angle: -Math.sign(turn) * Math.abs(turn) ** 0.75 * 82,
+    shade: Math.abs(turn) * 0.2 + Math.min(0.25, Math.max(0, along - 1) * 0.025),
+  };
+}
+
+/** How many sleeves to draw each side of the front one, to fill a shelf `width` pixels wide. */
+export function shelfReach(width, side) {
+  return side > 0 ? Math.ceil(Math.max(0, width / 2 / side - GAP) / STACKED) + 3 : 0;
+}
