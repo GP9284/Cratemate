@@ -62,7 +62,7 @@ export function openNowPlaying(record, { history, keep, picture, playID, closed 
 
   const front = photoPages(record).find((page) => page.side === 'front');
   const stage = h('div', { class: 'np-stage' },
-    h('div', { class: 'np-head' },
+    h('div', { class: speeds.length > 2 ? 'np-head three' : 'np-head' },
       h('div', { class: 'np-sleeve', 'aria-hidden': 'true' }, front ? picture(front.id, '') : cover()),
       h('div', { class: 'np-speed', role: 'group', 'aria-label': 'Speed' }, h('span', { 'aria-hidden': 'true' }, 'rpm'), speedButtons)),
     h('div', { class: 'np-deck', 'aria-hidden': 'true' }, deck));

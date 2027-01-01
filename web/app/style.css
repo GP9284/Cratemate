@@ -130,6 +130,8 @@ main { height: 100dvh; display: flex; flex-direction: column; overflow-x: clip; 
 .playing .scroller { overflow-x: hidden; gap: 10px; }
 .playing .scroller > .np-stage { width: min(100%, 47dvh, 520px); }
 .np-head { position: relative; margin-bottom: -3%; }
+/* Three speeds need more height than a small phone's sleeve gives. */
+.np-head.three { display: flex; align-items: flex-end; min-height: 204px; }
 .np-sleeve { width: 54%; aspect-ratio: 1; margin: 0 auto; border-radius: 4px; overflow: hidden; box-shadow: 0 8px 28px rgb(0 0 0 / 50%); }
 /* In the space beside the sleeve, by the corner of the deck. */
 .np-speed { position: absolute; right: 2px; bottom: 16px; display: flex; flex-direction: column; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; }
