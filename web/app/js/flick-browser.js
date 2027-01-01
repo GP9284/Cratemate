@@ -1,4 +1,4 @@
-// Moves through records one at a time by flicking. Shared by the Crate and Cover flow, which draw it differently.
+// Moves through records one at a time by flicking. Shared by the Crate and Shelf views, which draw it differently.
 import { byline } from './cover.js';
 import { DOWN, clamp, dragged, glideTime, landing } from './flick.js';
 import { h } from './ui.js';

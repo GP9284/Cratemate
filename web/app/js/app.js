@@ -2,7 +2,6 @@
 import { artworkFor } from './artwork.js';
 import { fill, isDue, lacksCover, lacksGenre } from './backfill.js';
 import { BackupError, makeBackup, readBackup, settingsLine } from './backup.js';
-import { coverFlowView } from './cover-flow.js';
 import { crateBeside, crateIDsWith, inOrder, isIn, movedUp, newCrate, outOfCrate, recordsIn } from './crate-list.js';
 import { changeCrate, openCrateRecords, openCrates, openShow } from './crate-screens.js';
 import { crateView } from './crate.js';
@@ -23,6 +22,7 @@ import {
 } from './records.js';
 import { addSamples } from './samples.js';
 import { applySettings, readSettings } from './settings.js';
+import { shelfView } from './shelf-view.js';
 import { openSlots } from './slot-screen.js';
 import {
   allCrates, allPlays, allRecords, deleteCrate, deletePlay, deleteRecords, loadPhoto, loadRecord, saveCrates, savePlay, saveRecord, setCover, setDiscogsCover, setGenres, setInCrate,
@@ -32,13 +32,15 @@ import { count, h, icon, openDialog } from './ui.js';
 import { CURRENCIES, areValuesHidden, chooseCurrency, chosenCurrency, currencyName, hideValues, totalText } from './value.js';
 import { openVersions } from './versions.js';
 import { wallView } from './wall.js';
+import { openWhatsNew } from './whats-new.js';
 import { openYearReview } from './year-screen.js';
 import { offeredYear, yearsOf } from './year.js';
 
 const main = document.querySelector('main');
 const MODES = {
   crate: { name: 'Crate', view: crateView },
-  coverFlow: { name: 'Cover flow', view: coverFlowView },
+  // Saved under its first name, so that those who chose it, and their backups, still get it.
+  coverFlow: { name: 'Shelf', view: shelfView },
   wall: { name: 'Wall', view: wallView },
 };
 const remembered = (key, choices, usual) => {
@@ -521,8 +523,8 @@ function choose(next) {
 
 // Swiping sideways goes through all the records and then each crate.
 swipeAcross(main, {
-  // Not under the covers in Cover flow, where a sideways drag is for moving through them.
-  from: '.masthead, .results:not(:has(.flow-title))',
+  // Not under the covers on the shelf, where a sideways drag is for moving through them.
+  from: '.masthead, .results:not(:has(.rack-title))',
   panel: () => main.querySelector('.results'),
   isOn: () => search === null && crates.length > 0 && records.length > 0,
   has: (by) => crateBeside(crates, filter.crate, by) !== undefined,
@@ -816,6 +818,10 @@ function openMenu() {
       dialog.close();
       showDiscogs();
     } }, discogsAccount() ? `Discogs: ${discogsAccount().username}` : 'Connect Discogs'),
+    h('button', { class: 'wide outline', onclick: () => {
+      dialog.close();
+      openWhatsNew();
+    } }, 'What’s new'),
     h('div', { class: 'field' }, h('label', { for: 'currency' }, 'Currency'), currency,
       h('p', { class: 'note', id: 'currency-note' }, 'Used for values you add from now on. Ones already saved keep their own currency.')),
     h('div', { class: 'field' }, h('div', { class: 'row' }, hide),
