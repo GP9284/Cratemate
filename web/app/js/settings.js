@@ -1,7 +1,7 @@
 // The choices kept in the browser rather than its database, which a backup takes along.
 
 /** The Discogs token isn't one of them, as anyone with the file could use it. Nor is when this device last synced. */
-const CHOICES = ['mode', 'sort', 'wallColumns', 'currency', 'hideValues', 'discogsFolders', 'discogsLeftOut', 'discogsAddNew'];
+const CHOICES = ['mode', 'sort', 'wallColumns', 'currency', 'hideValues', 'discogsFolders', 'discogsLeftOut', 'discogsAddNew', 'deck'];
 
 const parsed = (text) => {
   try {

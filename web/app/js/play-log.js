@@ -6,7 +6,10 @@ import { h, openDialog } from './ui.js';
 const NOT_SAVED = 'The play couldn’t be saved. Try again.';
 const NOT_DELETED = 'The play couldn’t be deleted. Try again.';
 
-/** `history` is the library's: `of(record)`, `all()`, `record(id)`, `save(play)` and `remove(play)`. `changed` follows each change. */
+/**
+ * `history` is the library's: `of(record)`, `all()`, `record(id)`, `save(play)` and `remove(play)`. `changed` follows
+ * each change. `playID` is the play noted here, and `adopt(id)` takes on one noted on the turntable.
+ */
 export function playPanel(record, history, changed = () => {}) {
   /** The play noted since the record was opened. It may since have been deleted from the list. */
   let loggedID = null, isSaving = false;
@@ -63,7 +66,14 @@ export function playPanel(record, history, changed = () => {}) {
     counts.textContent = sideCounts(plays, record).map(({ side, count }) => `Side ${side}: ${count}`).join(', ');
   }
   draw();
-  return h('div', { class: 'plays' }, h('div', { class: 'row' }, main, sides), logged, summary, counts, h('div', { class: 'row' }, list));
+  return {
+    element: h('div', { class: 'plays' }, h('div', { class: 'row' }, main, sides), logged, summary, counts, h('div', { class: 'row' }, list)),
+    get playID() { return find()?.id ?? null; },
+    adopt(id) {
+      loggedID = id;
+      draw();
+    },
+  };
 }
 
 /**
