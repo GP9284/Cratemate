@@ -25,15 +25,17 @@ export const songAt = (times, elapsed) => times.findIndex(({ end }) => elapsed <
 
 export const armAngle = (progress) => ARM.first + (ARM.last - ARM.first) * Math.min(1, Math.max(0, progress));
 
-/** Milliseconds for one turn at each speed, in revolutions a minute. */
+/** Milliseconds for one turn at each speed, in revolutions a minute, with 33⅓ as 33. */
 const TURNS = { 33: 1800, 45: 60_000 / 45, 78: 60_000 / 78 };
+export const SPEEDS = Object.keys(TURNS).map(Number);
 /** As in "45 RPM" or "33 ⅓ RPM". */
 const SPEED = /(?<!\d)(33|45|78)(?:\s*(?:⅓|1\/3|\.\d+))?\s*rpm/i;
 /** Written 7-inch here, and 7" by Discogs. */
 const SEVEN_INCH = /(?<!\d)7(?:\s*["”″]|[\s-]*in(?:ch)?\b)/i;
 
-/** Milliseconds for one turn: the speed the format gives, or else 45 for a seven inch and 33⅓ for the rest. */
-export const turnTime = (format) => TURNS[SPEED.exec(format ?? '')?.[1] ?? (SEVEN_INCH.test(format ?? '') ? 45 : 33)];
+/** What the record likely plays at: the speed the format gives, or else 45 for a seven inch and 33⅓ for the rest. */
+export const usualSpeed = (format) => Number(SPEED.exec(format ?? '')?.[1] ?? (SEVEN_INCH.test(format ?? '') ? 45 : 33));
+export const turnTime = (speed) => TURNS[speed];
 
 // A watch is when the needle went down, and when it was lifted if it's up.
 export const startWatch = (now, from = 0) => ({ startedAt: now - from, heldAt: null });

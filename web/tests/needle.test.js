@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  ARM, armAngle, elapsedOf, holdWatch, playingSides, releaseWatch, sideTracks, songAt, startWatch, timeline, turnTime,
+  ARM, armAngle, elapsedOf, holdWatch, playingSides, releaseWatch, sideTracks, songAt, startWatch, timeline, turnTime, usualSpeed,
 } from '../app/js/needle.js';
+import { cleanRecord, newRecord } from '../app/js/records.js';
 
 const tracks = [
   { number: 'A1', title: 'One', length: 1000 }, { number: 'A2', title: 'Two', length: 2000 }, { number: 'B1', title: 'Three', length: null },
@@ -40,11 +41,18 @@ test('the arm works inwards, and singles turn faster', () => {
 });
 
 test('the record turns at the speed its format gives, and a seven inch at 45 without one', () => {
-  const rpm = (format) => Math.round((60_000 / turnTime(format)) * 10) / 10;
+  const rpm = (format) => Math.round((60_000 / turnTime(usualSpeed(format))) * 10) / 10;
   // As the app writes them, then as Discogs does.
   for (const format of ['7-inch', '2 × 7-inch', '7"', '2 × 7" Vinyl', '7 inch', '7in']) assert.equal(rpm(format), 45, format);
   for (const format of ['12", 45 RPM, Single', 'LP, 45rpm', '2 × LP, 45 RPM']) assert.equal(rpm(format), 45, format);
   for (const format of ['LP', '12-inch', '10-inch', '17" display', '17-inch', null]) assert.equal(rpm(format), 33.3, String(format));
   for (const format of ['7", 33 ⅓ RPM, EP', '7-inch, 33 1/3 RPM', 'LP, 33.3 RPM']) assert.equal(rpm(format), 33.3, format);
   assert.equal(rpm('10", 78 RPM'), 78);
+});
+
+test('a speed chosen for a record comes back from a backup', () => {
+  const record = { ...newRecord(), id: 'a', artist: 'Someone', title: 'Something' };
+  assert.equal(record.rpm, null);
+  for (const speed of [33, 45, 78]) assert.equal(cleanRecord({ ...record, rpm: speed }).rpm, speed);
+  for (const other of [16, '45', null, undefined]) assert.equal(cleanRecord({ ...record, rpm: other }).rpm, null);
 });

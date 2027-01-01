@@ -4,7 +4,7 @@ import { byline, colorOf, coverElement, loadCover } from './cover.js';
 import { dress, openDecks } from './deck-picker.js';
 import { chooseDeck, chosenDeck } from './decks.js';
 import {
-  ABOUT_A_SIDE, ARM, armAngle, elapsedOf, holdWatch, playingSides, releaseWatch, sideTracks, songAt, startWatch, timeline, turnTime,
+  ABOUT_A_SIDE, ARM, armAngle, elapsedOf, holdWatch, playingSides, releaseWatch, sideTracks, songAt, startWatch, timeline, turnTime, usualSpeed,
 } from './needle.js';
 import { newPlay, sidesName } from './plays.js';
 import { cssColor, inkOn, photoPages, vinylPhotos } from './records.js';
@@ -21,10 +21,10 @@ const finished = (animation) => animation.finished.catch(() => {});
 let last = null;
 
 /**
- * `history` is the library's, `picture(id, alt)` shows a photo, and `playID` is a play already noted on the
- * record's screen, so it isn't counted twice. `closed(playID)` hears which play stands for this sitting.
+ * `history` and `keep(record)` are the library's, `picture(id, alt)` shows a photo, and `playID` is a play already
+ * noted on the record's screen, so it isn't counted twice. `closed(playID)` hears which play stands for this sitting.
  */
-export function openNowPlaying(record, { history, picture, playID, closed }) {
+export function openNowPlaying(record, { history, keep, picture, playID, closed }) {
   const sides = playingSides(record), color = colorOf(record);
   const lengthOf = (side) => timeline(sideTracks(record, side))?.at(-1).end ?? ABOUT_A_SIDE;
   // Not one left long ago, even with the needle lifted: putting it on again is another play.
@@ -52,30 +52,66 @@ export function openNowPlaying(record, { history, picture, playID, closed }) {
     chooseDeck(id);
     dress(deck, id);
   } });
-  const front = photoPages(record).find((page) => page.side === 'front');
-  const stage = h('div', { class: 'np-stage', 'aria-hidden': 'true' },
-    h('div', { class: 'np-sleeve' }, front ? picture(front.id, '') : cover()), h('div', { class: 'np-deck' }, deck));
+  // The speed switch, as on a real deck, starting at what the record likely plays at unless it's been chosen.
+  const usual = usualSpeed(record.format);
+  let speed = record.rpm ?? usual;
+  const speeds = [...new Set([33, 45, usual, speed])].sort((a, b) => a - b);
+  const speedButtons = speeds.map((each) => h('button', { 'aria-label': `${each === 33 ? '33⅓' : each} rpm`, onclick: () => setSpeed(each) }, String(each)));
+  const markSpeed = () => speedButtons.forEach((button, i) => button.setAttribute('aria-pressed', String(speeds[i] === speed)));
+  markSpeed();
 
-  const turning = disc.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], { duration: turnTime(record.format), iterations: Infinity });
+  const front = photoPages(record).find((page) => page.side === 'front');
+  const stage = h('div', { class: 'np-stage' },
+    h('div', { class: speeds.length > 2 ? 'np-head three' : 'np-head' },
+      h('div', { class: 'np-sleeve', 'aria-hidden': 'true' }, front ? picture(front.id, '') : cover()),
+      h('div', { class: 'np-speed', role: 'group', 'aria-label': 'Speed' }, h('span', { 'aria-hidden': 'true' }, 'rpm'), speedButtons)),
+    h('div', { class: 'np-deck', 'aria-hidden': 'true' }, deck));
+
+  // One turn at 33⅓, played faster for the other speeds.
+  const turning = disc.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], { duration: turnTime(33), iterations: Infinity });
   turning.pause();
   let isSpinning = false, ramp = 0;
-  /** The platter takes a moment to get going, and to stop. */
-  function spin(on) {
-    if (on === isSpinning || isCalm()) return;
-    isSpinning = on;
+  /** The platter takes a moment to get going, to stop and to change speed. */
+  function glide() {
     cancelAnimationFrame(ramp);
     const from = turning.playState === 'running' ? turning.playbackRate : 0, start = performance.now();
-    if (on) {
+    const to = isSpinning ? turnTime(33) / turnTime(speed) : 0;
+    if (isSpinning) {
       turning.playbackRate = from;
       turning.play();
     }
     const step = (now) => {
       const part = Math.min(1, (now - start) / 900);
-      turning.playbackRate = from + ((on ? 1 : 0) - from) * part;
+      turning.playbackRate = from + (to - from) * part;
       if (part < 1) ramp = requestAnimationFrame(step);
-      else if (!on) turning.pause();
+      else if (!isSpinning) turning.pause();
     };
     ramp = requestAnimationFrame(step);
+  }
+  function spin(on) {
+    if (on === isSpinning || isCalm()) return;
+    isSpinning = on;
+    glide();
+  }
+
+  /** Remembered for the record, unless it's the usual one, so a corrected format still counts. */
+  async function setSpeed(next) {
+    if (next === speed) return;
+    const before = record.rpm ?? null;
+    speed = next;
+    record.rpm = next === usual ? null : next;
+    markSpeed();
+    if (isSpinning) glide();
+    try {
+      await keep(record);
+      problem.textContent = '';
+    } catch {
+      record.rpm = before;
+      speed = before ?? usual;
+      markSpeed();
+      if (isSpinning) glide();
+      problem.textContent = 'The speed couldn’t be saved.';
+    }
   }
 
   /** Keeps the screen on while a side plays, where the phone allows it. */
