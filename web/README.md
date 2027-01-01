@@ -84,6 +84,8 @@ It picks from the crate and filters that are showing. Tap the line under the ree
 
 The app can't hear the music, so where it's got to is timed from when the needle went down. When the songs' lengths are known, the one playing is marked, tapping another moves the needle there, and the arm goes back to its rest at the end of the side. **Flip to side B** turns the record over.
 
+**Turntable**, at the top, changes the deck: the app's own wooden one, or one drawn after a Technics SL-1200, Rega Planar 3, Pro-Ject Debut Carbon EVO, Audio-Technica AT-LP120X or Fluance RT85. The choice is remembered, and kept in backups.
+
 Putting a side on notes it as played. **Don't count side A** takes it off again, and a play already noted with **Played it** isn't counted twice. The screen stays awake while a side plays.
 
 ## Tracks

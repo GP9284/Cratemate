@@ -1,6 +1,8 @@
 // A record on the turntable: its sleeve standing behind, and the vinyl turning with the arm working its way in.
 // The app can't hear the music, so where it's got to is timed from when the needle went down.
 import { byline, colorOf, coverElement, loadCover } from './cover.js';
+import { dress, openDecks } from './deck-picker.js';
+import { chooseDeck, chosenDeck } from './decks.js';
 import {
   ABOUT_A_SIDE, ARM, armAngle, elapsedOf, holdWatch, playingSides, releaseWatch, sideTracks, songAt, startWatch, timeline, turnTime,
 } from './needle.js';
@@ -17,17 +19,6 @@ const finished = (animation) => animation.finished.catch(() => {});
 
 /** What was last put on, kept while the app is open, so going back to it carries on where it had got to. */
 let last = null;
-
-/** The plinth from above. The platter's middle is at 43, 43, and the arm turns about 89, 14. */
-const DECK = `<svg viewBox="0 0 100 86">
-  <circle class="platter" cx="43" cy="43" r="40.5"/><circle class="dots" cx="43" cy="43" r="39.4"/>
-  <circle class="metal" cx="89" cy="14" r="6"/><rect class="rest" x="86.5" y="49" width="5" height="3" rx="1"/>
-  <circle class="metal" cx="84" cy="76" r="3.5"/><circle class="metal" cx="93" cy="76" r="3.5"/></svg>`;
-/** The arm on its rest, pointing straight down. Its shadow is the same shape. */
-const ARM_SHAPE = '<path class="tube" d="M89 6V62"/><rect x="86" y="3" width="6" height="7" rx="1.5"/>'
-  + '<path class="head" d="M87 61h4l.6 8.5h-5.2z"/>';
-const ARM_DRAWING = `<svg viewBox="0 0 100 86"><g class="shadow"><g class="arm">${ARM_SHAPE}</g></g>`
-  + `<g class="lift"><g class="arm">${ARM_SHAPE}<circle cx="89" cy="14" r="3"/></g></g></svg>`;
 
 /**
  * `history` is the library's, `picture(id, alt)` shows a photo, and `playID` is a play already noted on the
@@ -55,9 +46,12 @@ export function openNowPlaying(record, { history, picture, playID, closed }) {
 
   const disc = h('div', { class: 'np-disc' }, face(side));
   const vinyl = h('div', { class: 'np-record' }, disc);
-  const deck = h('div', { class: 'np-plinth' });
-  deck.innerHTML = DECK + ARM_DRAWING;
-  deck.firstChild.after(vinyl);
+  const deck = h('div', {}, vinyl);
+  dress(deck, chosenDeck());
+  const change = () => openDecks({ current: chosenDeck(), vinyl: discBackground(record.vinyl), choose: (id) => {
+    chooseDeck(id);
+    dress(deck, id);
+  } });
   const front = photoPages(record).find((page) => page.side === 'front');
   const stage = h('div', { class: 'np-stage', 'aria-hidden': 'true' },
     h('div', { class: 'np-sleeve' }, front ? picture(front.id, '') : cover()), h('div', { class: 'np-deck' }, deck));
@@ -247,7 +241,8 @@ export function openNowPlaying(record, { history, picture, playID, closed }) {
   const dialog = openDialog('screen playing', 'Now playing', [
     h('header', { class: 'bar' },
       h('button', { class: 'outline pill', onclick: () => dialog.close() }, icon('back'), 'Back'),
-      h('h2', {}, 'Now playing')),
+      h('h2', {}, 'Now playing'),
+      h('button', { class: 'outline pill', onclick: change }, 'Turntable')),
     h('div', { class: 'scroller' }, stage,
       h('div', { class: 'np-about' }, h('h3', {}, record.title), h('p', {}, byline(record))),
       song, progress, h('div', { class: 'row' }, main),

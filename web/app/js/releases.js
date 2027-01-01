@@ -7,6 +7,7 @@ export const RELEASES = [
       'Cover flow is now called Shelf. Your records stand upright along a wooden shelf, and each turns out to face you as you flick to it.',
       'This What’s new page.',
       'Now playing: tap Playing now on a record to watch it turn on a turntable, follow the songs on each side and flip it over.',
+      'A choice of turntables, drawn after Technics, Rega, Pro-Ject, Audio-Technica and Fluance models.',
     ],
   },
   {
